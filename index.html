@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kero AI</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+}
+
+header {
+    background: #172438;
+    padding: 20px;
+    text-align: center;
+    border-bottom: 1px solid #293950;
+}
+
+header h1 {
+    color: #48c6ef;
+    margin: 0;
+    font-size: 30px;
+}
+
+header p {
+    color: #b6c4d8;
+}
+
+.container {
+    max-width: 700px;
+    margin: 40px auto;
+    padding: 20px;
+    text-align: center;
+}
+
+h2 {
+    font-size: 27px;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 30px 0;
+}
+
+.card {
+    background: #1d2c42;
+    padding: 20px;
+    border-radius: 15px;
+    border: 1px solid #30435d;
+}
+
+.card span {
+    font-size: 28px;
+}
+
+.chat {
+    background: #1d2c42;
+    padding: 15px;
+    border-radius: 15px;
+}
+
+input {
+    width: 75%;
+    padding: 14px;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+}
+
+button {
+    padding: 14px;
+    background: #16a6d9;
+    color: white;
+    border: none;
+    border-radius: 10px;
+}
+
+#answer {
+    margin-top: 15px;
+    color: #48c6ef;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Kero AI 🤖</h1>
+    <p>مدرسك الذكي في رحلتك التعليمية</p>
+</header>
+
+<div class="container">
+
+    <h2>أهلاً بيك في Kero AI</h2>
+
+    <p>أنا مدرسك الذكي، جاهز أساعدك تفهم وتتعلم.</p>
+
+    <div class="cards">
+
+        <div class="card">
+            <span>📚</span>
+            <h3>شرح الدروس</h3>
+        </div>
+
+        <div class="card">
+            <span>📝</span>
+            <h3>تلخيص الدروس</h3>
+        </div>
+
+        <div class="card">
+            <span>🧠</span>
+            <h3>الامتحانات</h3>
+        </div>
+
+        <div class="card">
+            <span>📖</span>
+            <h3>المكتبة</h3>
+        </div>
+
+    </div>
+
+    <div class="chat">
+        <h3>اسأل مدرسك الذكي</h3>
+
+        <input id="question" type="text"
+        placeholder="اكتب سؤالك هنا...">
+
+        <button onclick="ask()">إرسال</button>
+
+        <div id="answer"></div>
+    </div>
+
+</div>
+
+<script>
+function ask() {
+    let q = document.getElementById("question").value;
+
+    if(q.trim() === "") {
+        alert("اكتب سؤالك الأول");
+        return;
+    }
+
+    document.getElementById("answer").innerText =
+    "وصل سؤالك! جاري تجهيز المدرس الذكي...";
+}
+</script>
+
+</body>
+</html>
