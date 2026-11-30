@@ -1024,14 +1024,17 @@ drawTracks();
   };
 })();
 </script>
-```<script>
+<script>
 (function () {
   var orig = window.fetchTtsChunk;
   if (typeof orig !== 'function') return;
-  window.fetchTtsChunk = function (c) {
-    return orig(c).catch(function () {
-      return new Promise(function (r) { setTimeout(r, 1600); }).then(function () { return orig(c); });
+  function attempt(c, n) {
+    return orig(c).catch(function (e) {
+      if (n >= 3) throw e;
+      var wait = n === 0 ? 2500 : n === 1 ? 7000 : 15000;
+      return new Promise(function (r) { setTimeout(r, wait); }).then(function () { return attempt(c, n + 1); });
     });
-  };
+  }
+  window.fetchTtsChunk = function (c) { return attempt(c, 0); };
 })();
-</script>```
+</script>
