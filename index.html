@@ -98,6 +98,7 @@ button.speak { display: block; margin-top: 6px; background: none; border: 1px so
 #liveLog .who { color: var(--accent2); font-weight: bold; }
 #liveEnd { background: var(--err); color: #000; border: none; border-radius: 30px; padding: 14px 34px; font-size: 16px; font-weight: bold; margin-top: 14px; }
 #liveHint { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: center; }
+#liveDiag { font-size: 12px; color: var(--muted); margin-top: 6px; text-align: center; direction: ltr; }
 #pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 #voiceBar { margin: 8px 14px 0; font-size: 13px; color: var(--muted); }
 #voiceSel { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 13px; max-width: 240px; }
@@ -192,6 +193,7 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
 <div id="liveCall" class="hidden">
   <div id="liveDot">🎙️</div>
   <div id="liveStatus">بنجهّز المكالمة...</div>
+  <div id="liveDiag"></div>
   <div id="liveLog"></div>
   <button id="liveEnd" type="button">إنهاء المكالمة</button>
   <div id="liveHint">المكالمة ليها حد أقصى ربع ساعة في المرة — لو قطعت، ابدأ واحدة تانية.</div>
@@ -695,7 +697,7 @@ function send() {
 $('go').onclick = send;
 $('q').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
 // ===== Live voice call (Gemini Live API, audio-to-audio) =====
-var LV = { ws: null, micCtx: null, playCtx: null, stream: null, proc: null, srcNode: null, sources: [], nextTime: 0, on: false };
+var LV = { ws: null, micCtx: null, playCtx: null, stream: null, proc: null, srcNode: null, sources: [], nextTime: 0, on: false, timer: null, setupDone: false };
 function lvB64(bytes) {
   var s = '';
   for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
@@ -718,6 +720,7 @@ function lvLog(who, text) {
 }
 function lvCleanup() {
   LV.on = false;
+  if (LV.timer) { clearTimeout(LV.timer); LV.timer = null; }
   if (LV.proc) { try { LV.proc.disconnect(); } catch (e) {} LV.proc = null; }
   if (LV.srcNode) { try { LV.srcNode.disconnect(); } catch (e) {} LV.srcNode = null; }
   if (LV.stream) { LV.stream.getTracks().forEach(function (t) { t.stop(); }); LV.stream = null; }
@@ -781,19 +784,40 @@ function startLive() {
   $('liveLog').innerHTML = '';
   $('liveCall').classList.remove('hidden');
   lvStatus('بنجهّز المكالمة...');
-  fetch('/api/live-token', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
-    if (!d.token) throw new Error('no-token');
+  $('liveDiag').textContent = '';
+  fetch('/api/live-token', { method: 'POST' })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+    .then(function (x) {
+    if (!x.ok || !x.d.token) {
+      lvStatus('مفيش مكالمة دلوقتي — مشكلة في السيرفر. جرب بعد شوية.');
+      $('liveDiag').textContent = 'token HTTP ' + x.status;
+      LV.on = false;
+      return;
+    }
+    var d = x.d;
     lvStatus('بيوصل...');
+    $('liveDiag').textContent = 'WS connecting (state 0)';
     var ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(d.token));
     LV.ws = ws;
+    LV.setupDone = false;
+    LV.timer = setTimeout(function () {
+      if (!LV.setupDone && LV.ws) {
+        lvStatus('الشبكة بتمنع الاتصال بجوجل — جرب شبكة تانية أو VPN.');
+        $('liveDiag').textContent = 'WS state ' + ws.readyState + ' after 10s, no setupComplete';
+      }
+    }, 10000);
     ws.onopen = function () {
+      $('liveDiag').textContent = 'WS open, setup sent';
       ws.send(JSON.stringify({ setup: {
         model: 'models/gemini-3.8-live',
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+        },
         systemInstruction: { parts: [{ text:
           'إنت مدرس مصري ودود اسمه "مدرس Kero AI" في مكالمة صوتية مع طالب تانية ثانوي (بكالوريا مصرية). المادة: ' + state.subject + '. المسار: ' + state.track + '. ' +
           'اتكلم بالعامية المصرية بس، ممنوع الفصحى خالص. ردودك قصيرة وطبيعية زي المكالمة، جملتين تلاتة في المرة، واسأله فهم ولا لأ. لو الطالب اتكلم فصحى، رد بالعامية برضه.'
         }] },
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
         inputAudioTranscription: {},
         outputAudioTranscription: {}
       } }));
@@ -802,6 +826,9 @@ function startLive() {
       var msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.setupComplete) {
+        LV.setupDone = true;
+        if (LV.timer) { clearTimeout(LV.timer); LV.timer = null; }
+        $('liveDiag').textContent = '';
         lvStatus('اتكلم، المدرس سامعك 🎙️');
         $('liveDot').classList.add('on');
         lvStartMic().then(function () {
@@ -824,14 +851,22 @@ function startLive() {
         if (sc.outputTranscription && sc.outputTranscription.text) lvLog('model', sc.outputTranscription.text);
       }
     };
-    ws.onerror = function () { lvStatus('حصلت مشكلة في الاتصال. جرب تاني.'); };
-    ws.onclose = function () {
-      var wasOn = LV.on;
-      lvCleanup();
-      if (wasOn && !$('liveCall').classList.contains('hidden')) lvStatus('المكالمة خلصت. دوس إنهاء وارجع للشات.');
+    ws.onerror = function () {
+      lvStatus('حصلت مشكلة في الاتصال. جرب تاني.');
+      $('liveDiag').textContent = 'WS error, state ' + ws.readyState;
     };
-  }).catch(function () {
-    lvStatus('مفيش مكالمة دلوقتي — في مشكلة في السيرفر. جرب بعد شوية.');
+    ws.onclose = function (ev) {
+      var wasOn = LV.on;
+      var diag = 'WS close code ' + ev.code + (ev.reason ? ' - ' + ev.reason : '');
+      lvCleanup();
+      if (wasOn && !$('liveCall').classList.contains('hidden')) {
+        lvStatus('المكالمة خلصت. دوس إنهاء وارجع للشات.');
+        $('liveDiag').textContent = diag;
+      }
+    };
+    }).catch(function () {
+    lvStatus('مفيش مكالمة دلوقتي — مشكلة في السيرفر. جرب بعد شوية.');
+    $('liveDiag').textContent = 'token fetch failed';
     LV.on = false;
   });
 }
@@ -844,12 +879,4 @@ $('liveEnd').onclick = endLive;
 
 var savedUser = loadUser();
 if (savedUser) {
-  if (savedUser.track && TRACKS.indexOf(savedUser.track) >= 0) state.track = savedUser.track;
-  if (savedUser.subject && SUBJECTS.indexOf(savedUser.subject) >= 0) state.subject = savedUser.subject;
-  enterApp(savedUser.name);
-}
-drawTracks();
-</script>
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
-</body>
-</html>
+  if (savedUser.track && TRACKS.indexOf(savedUser.track) >
