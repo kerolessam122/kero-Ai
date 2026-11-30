@@ -275,7 +275,12 @@ function refreshVoices() {
     $('voiceBar').classList.remove('hidden');
   }
 }
-function speakText(t) {
+var curAudio = null;
+function stopSpeech() {
+  if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function deviceSpeak(t) {
   if (!('speechSynthesis' in window)) { $('chatErr').textContent = 'المتصفح ده مش بيدعم القراءة الصوتية.'; return; }
   speechSynthesis.cancel();
   var u = new SpeechSynthesisUtterance(t);
@@ -289,10 +294,58 @@ function speakText(t) {
   if (v) { u.voice = v; u.lang = v.lang; }
   speechSynthesis.speak(u);
 }
+function b64Blob(b64, mime) {
+  var bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime || 'audio/wav' });
+}
+function splitForTts(t, max) {
+  var parts = t.match(/[^.!؟?\n]+[.!؟?\n]*/g) || [t];
+  var out = [], cur = '';
+  parts.forEach(function (p) {
+    if ((cur + p).length > max && cur) { out.push(cur); cur = p; }
+    else cur += p;
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function speakText(t, btn) {
+  stopSpeech();
+  var old = btn ? btn.textContent : '';
+  if (btn) btn.textContent = '⏳';
+  function restore() { if (btn) btn.textContent = old; }
+  var chunks = splitForTts(t, 1000);
+  var idx = 0, stopped = false;
+  curAudio = { pause: function () { stopped = true; } };
+  function nextChunk() {
+    if (stopped) return;
+    if (idx >= chunks.length) { restore(); return; }
+    var c = chunks[idx++];
+    fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: c }) })
+      .then(function (r) { if (!r.ok) throw new Error('tts'); return r.json(); })
+      .then(function (d) {
+        if (!d.audio) throw new Error('tts');
+        if (stopped) return;
+        var url = URL.createObjectURL(b64Blob(d.audio, d.mimeType));
+        var a = new Audio(url);
+        curAudio = a;
+        a.onended = function () { URL.revokeObjectURL(url); nextChunk(); };
+        a.onerror = function () { URL.revokeObjectURL(url); restore(); };
+        a.play().then(restore).catch(restore);
+      })
+      .catch(function () {
+        if (stopped) return;
+        curAudio = null;
+        restore();
+        deviceSpeak(chunks.slice(idx - 1).join(' '));
+      });
+  }
+  nextChunk();
+}
 if ('speechSynthesis' in window) { refreshVoices(); speechSynthesis.onvoiceschanged = refreshVoices; }
 function addSpeakBtn(p, text) {
   var sp = document.createElement('button'); sp.className = 'speak'; sp.textContent = '🔊 اسمع';
-  sp.onclick = function () { speakText(text); };
+  sp.onclick = function () { speakText(text, sp); };
   p.appendChild(sp);
 }
 function add(role, text, images, extras) {
@@ -597,4 +650,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-</html>
+  </html>
