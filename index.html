@@ -1434,3 +1434,43 @@ setInterval(ensure, 400);
 ensure();
 })();
   </script>
+<script>
+(function () {
+var K = 'keroHist', last = null;
+function rd() { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { return {}; } }
+function wr(o) { try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) {} }
+function restore(s) {
+var H = rd()[s];
+if (!H || !H.length) return;
+var m = document.getElementById('msgs');
+if (!m) return;
+m.innerHTML = '';
+H.forEach(function (it) {
+var p = add(it.role === 'user' ? 'user' : 'model', it.text);
+state.history.push({ role: it.role, text: it.text });
+if (it.role !== 'user') {
+var sp = document.createElement('button');
+sp.className = 'speak'; sp.textContent = '🔊 اسمع';
+sp.onclick = function () { speakText(it.text, sp); };
+p.appendChild(sp);
+}
+});
+m.scrollTop = m.scrollHeight;
+}
+setInterval(function () {
+try {
+if (!window.state || typeof add !== 'function') return;
+var s = state.subject;
+if (s !== last) {
+last = s;
+if (!state.history.length) restore(s);
+return;
+}
+if (state.busy || !state.history.length) return;
+var o = rd();
+o[s] = state.history.slice();
+wr(o);
+} catch (e) {}
+}, 800);
+})();
+</script>
