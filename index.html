@@ -1024,3 +1024,90 @@ drawTracks();
   };
 })();
 </script>
+<script>
+(function () {
+  var SYS = 'إنت قارئ. اقرا النص اللي هيوصلك حرفيًا زي ما هو بالعامية المصرية، من غير ما تضيف أو تغير أي كلمة، ومتسلمش ومتقولش أي حاجة تانية.';
+  function liveBlob(text) {
+    return new Promise(function (resolve, reject) {
+      fetch('/api/live-token', { method: 'POST' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.token) { reject(new Error('no-token')); return; }
+          var url = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(d.token);
+          var ws = new WebSocket(url);
+          ws.binaryType = 'arraybuffer';
+          var parts = [], done = false, timer = setTimeout(function () { end(new Error('timeout')); }, 30000);
+          function end(err) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { ws.close(); } catch (e) {}
+            if (err || !parts.length) { reject(err || new Error('no-audio')); return; }
+            var total = 0, i;
+            for (i = 0; i < parts.length; i++) total += parts[i].length;
+            var all = new Uint8Array(total), off = 0;
+            for (i = 0; i < parts.length; i++) { all.set(parts[i], off); off += parts[i].length; }
+            resolve(new Blob([all], { type: 'audio/pcm' }));
+          }
+          ws.onopen = function () {
+            ws.send(JSON.stringify({ setup: {
+              model: 'models/gemini-3.8-live',
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } }, languageCode: 'ar-EG' }
+              },
+              systemInstruction: { parts: [{ text: SYS }] },
+              outputAudioTranscription: {}
+            } }));
+          };
+          ws.onmessage = function (ev) {
+            var s = ev.data;
+            if (typeof s !== 'string') { try { s = new TextDecoder('utf-8').decode(new Uint8Array(s)); } catch (e) { return; } }
+            var m;
+            try { m = JSON.parse(s); } catch (e) { return; }
+            if (m.setupComplete) { ws.send(JSON.stringify({ realtimeInput: { text: text } })); return; }
+            var sc = m.serverContent;
+            if (!sc) return;
+            if (sc.modelTurn && sc.modelTurn.parts) {
+              sc.modelTurn.parts.forEach(function (p) {
+                if (p.inlineData && p.inlineData.data) {
+                  var bin = atob(p.inlineData.data), arr = new Uint8Array(bin.length);
+                  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                  parts.push(arr);
+                }
+              });
+            }
+            if (sc.turnComplete) end(null);
+          };
+          ws.onerror = function () { end(new Error('ws')); };
+        })
+        .catch(reject);
+    });
+  }
+  function wavBlob(pcmBlob) {
+    return pcmBlob.arrayBuffer().then(function (ab) {
+      var data = new Uint8Array(ab), n = data.length;
+      var buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+      function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+      str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE');
+      str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      str(36, 'data'); v.setUint32(40, n, true);
+      new Uint8Array(buf, 44).set(data);
+      return new Blob([buf], { type: 'audio/wav' });
+    });
+  }
+  window.fetchTtsChunk = function (c) { return liveBlob(c).then(wavBlob); };
+  window.prefetchTts = function () {};
+  window.splitForTts = function (t) {
+    var max = 1800;
+    var parts = t.match(/[^.!؟?\n]+[.!؟?\n]*/g) || [t];
+    var out = [], cur = '';
+    parts.forEach(function (p) {
+      if ((cur + p).length > max && cur) { out.push(cur); cur = p; } else cur += p;
+    });
+    if (cur) out.push(cur);
+    return out;
+  };
+})();
+</script>
