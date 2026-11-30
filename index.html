@@ -913,33 +913,57 @@ drawTracks();
   window.WebSocket = Patched;
 })();
 </script>
-<script>
-(function(){
-  var Cur = window.WebSocket;
-  function Patched2(url, p) {
-    var ws = p ? new Cur(url, p) : new Cur(url);
-    var origSend = ws.send.bind(ws);
-    var sent = false;
-    ws.send = function (data) {
-      if (!sent && typeof data === 'string') {
-        try {
-          var o = JSON.parse(data);
-          if (o && o.setup) {
-            sent = true;
-            o.setup.generationConfig = o.setup.generationConfig || {};
-            o.setup.generationConfig.speechConfig = o.setup.generationConfig.speechConfig || { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } };
-            o.setup.generationConfig.speechConfig.languageCode = 'ar-EG';
-            o.setup.inputAudioTranscription = { languageCodes: ['ar-EG'] };
-            o.setup.outputAudioTranscription = o.setup.outputAudioTranscription || {};
-            data = JSON.stringify(o);
-          }
-        } catch (e) {}
-      }
-      return origSend(data);
+```<script>
+(function () {
+  var origPlay = window.lvPlay;
+  if (typeof origPlay === 'function') {
+    window.lvPlay = function (b64) {
+      if (LV.dropUntil && Date.now() < LV.dropUntil) return;
+      try { if (LV.playCtx && LV.playCtx.state === 'suspended') LV.playCtx.resume(); } catch (e) {}
+      LV.talkUntil = Date.now() + 350;
+      return origPlay(b64);
     };
-    return ws;
   }
-  Patched2.prototype = Cur.prototype;
-  window.WebSocket = Patched2;
+  var origMic = window.lvStartMic;
+  if (typeof origMic === 'function') {
+    window.lvStartMic = function () {
+      return origMic().then(function (s) {
+        var inner = LV.proc.onaudioprocess;
+        LV.proc.onaudioprocess = function (e) {
+          if ((LV.sources && LV.sources.length > 0) || (LV.talkUntil && Date.now() < LV.talkUntil)) {
+            LV.talkUntil = Date.now() + 350;
+            return;
+          }
+          return inner(e);
+        };
+        return s;
+      });
+    };
+  }
+  function makeBtn() {
+    var b = document.getElementById('lvStopBtn');
+    if (b) return b;
+    b = document.createElement('button');
+    b.id = 'lvStopBtn';
+    b.textContent = '⏹ وقّف';
+    b.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 22px;border-radius:24px;border:none;background:#c62828;color:#fff;font:16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none';
+    b.onclick = function () {
+      LV.dropUntil = Date.now() + 2500;
+      LV.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+      LV.sources = [];
+      try { LV.nextTime = LV.playCtx ? LV.playCtx.currentTime : 0; } catch (e) {}
+    };
+    document.body.appendChild(b);
+    return b;
+  }
+  var btn = makeBtn();
+  setInterval(function () {
+    btn.style.display = (LV.on && LV.sources && LV.sources.length > 0) ? 'block' : 'none';
+  }, 250);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && LV.playCtx && LV.playCtx.state === 'suspended') {
+      try { LV.playCtx.resume(); } catch (e) {}
+    }
+  });
 })();
-</script>
+</script>```
