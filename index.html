@@ -62,6 +62,7 @@ a.book { display: inline-block; background: #243650; border: 1px solid #30435d; 
   <nav>
     <button id="tabChat" class="on">المدرس</button>
     <button id="tabLib">المكتبة</button>
+    <button id="tabQ">أسئلة</button>
   </nav>
 
   <div id="chat" class="card">
@@ -77,6 +78,8 @@ a.book { display: inline-block; background: #243650; border: 1px solid #30435d; 
   </div>
 
   <div id="lib" class="card hidden"></div>
+
+  <div id="quiz" class="card hidden"></div>
 </div>
 </div>
 
@@ -91,8 +94,25 @@ var FILES = {
   'الكيمياء': 'Chemistry-Ar-EB-part', 'إدارة الأعمال': 'Business-AR-EB-Part', 'اللغة الفرنسية': 'Frensh-L2-EB-part'
 };
 var QUICK = [['اشرح لي درس', 'اشرحلي درس في '], ['لخّص', 'لخصلي درس في '], ['امتحني', 'امتحني في ']];
+var ASSESS = {
+  'اللغة العربية': 'Arabic-EB-Assessments-1', 'اللغة الإنجليزية': 'Eng-L1-EB-Assessments-1', 'التاريخ': 'EgyptianHistory-Ar-EB-Assessments-1',
+  'البرمجة': 'Programming-ArtificialIntelligence-Ar-EB-Assessments-1', 'الفيزياء': 'Physics-Ar-EB-Assessments-1', 'الرياضيات': 'Mathematics-Ar-EB-Assessments-1',
+  'الكيمياء': 'Chemistry-Ar-EB-Assessments-1', 'إدارة الأعمال': 'Business-AR-EB-Assessments-1', 'اللغة الفرنسية': 'Frensh-L2-EB-Assessments-1'
+};
+// أسماء الوحدات والدروس دي متاخوذة من كتب الأداءات والتقييمات الرسمية للصف التاني بكالوريا (الجزء الأول).
+var LESSONS = {
+  'اللغة العربية': ['الوحدة الأولى: العلم والضمير', 'الوحدة الثانية: سلطان الكلمة الرقمية', 'الوحدة الثالثة: الإنسان وكرامته'],
+  'اللغة الإنجليزية': ['Unit 1: Living Well in a Complex World', 'Unit 2: Leisure Time', 'Unit 3: Echoes of the Past', 'Unit 4: The Power of Choice', 'Unit 5: The Greenhouse Effect'],
+  'التاريخ': ['الوحدة الأولى: مصر بين الماضي والحاضر', 'الوحدة الثانية: سياسات الاحتلال بمصر في العصر الحديث', 'الوحدة الثالثة: مصر وقضايا التحرر الوطني في الوطن العربي وإفريقيا'],
+  'البرمجة': ['الوحدة الأولى: تكنولوجيا المعلومات والمجتمع', 'الوحدة الثانية: الأمن السيبراني', 'الوحدة الثالثة: تطبيقات الويب', 'الوحدة الرابعة: تصميم الويب والوسائط'],
+  'الفيزياء': ['متجهات السرعة والسرعة النسبية', 'حركة المقذوفات الأفقية', 'حركة المقذوفات بزاوية', 'عزم القوة', 'اتزان القوة', 'القدرة والكفاءة', 'الحركة التوافقية البسيطة', 'تابع الحركة التوافقية البسيطة', 'البندول البسيط', 'الموجات الجيبية', 'تداخل الموجات والموجات الموقوفة', 'انكسار الموجات', 'تداخل موجات الصوت', 'تأثير دوبلر', 'تأثير دوبلر للضوء', 'الانكسار والانعكاس الكلي الداخلي', 'العدسات والصور', 'تجربة الشق المزدوج ليونغ'],
+  'الرياضيات': ['الفصل الأول: البراهين الجبرية', 'الفصل الثاني: المتتابعات', 'نظرية ذات الحدين', 'نظرية متعددة الحدود', 'قسمة كثيرات الحدود', 'خارج القسمة والباقي لكثيرات الحدود', 'ضرب وقسمة المقادير النسبية', 'جمع وطرح المقادير النسبية', 'الكسور المركبة', 'المتطابقات', 'إثبات المتطابقات', 'إثبات المتباينات', 'المتتابعات والحدود العامة', 'المتتابعة الحسابية', 'مجموع المتتابعة الحسابية', 'المتتابعة الهندسية', 'مجموع المتتابعة الهندسية'],
+  'الكيمياء': ['الوحدة الأولى', 'الوحدة الثانية'],
+  'إدارة الأعمال': ['الوحدة الأولى: مدخل إلى الأعمال وغايتها', 'الوحدة الثانية: أنواع منظمات الأعمال', 'الوحدة الثالثة: أهداف منظمات الأعمال', 'الوحدة الرابعة: البيئة الداخلية والخارجية', 'الوحدة الخامسة: الإدارة والقيادة'],
+  'اللغة الفرنسية': ['Unité 1 : Les repas et les habitudes alimentaires', 'Unité 2 : Le look quotidien', 'Unité 3 : Mon temps libre']
+};
 
-var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false };
+var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
 var $ = function (id) { return document.getElementById(id); };
 
 function chips(box, items, current, onPick) {
@@ -106,7 +126,7 @@ function chips(box, items, current, onPick) {
   });
 }
 function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { state.track = t; drawTracks(); }); }
-function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; $('msgs').innerHTML = ''; saveUser(); greet(); drawSubjects(); drawLib(); }); }
+function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; state.lesson = ''; $('msgs').innerHTML = ''; saveUser(); greet(); drawSubjects(); drawLib(); drawQuiz(); }); }
 function drawQuick() {
   var box = $('quick'); box.innerHTML = '';
   QUICK.forEach(function (q) {
@@ -142,9 +162,55 @@ function drawLib() {
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
   var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع المكتبة الإلكترونية للوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
 }
+function drawQuiz() {
+  var box = $('quiz'); box.innerHTML = '';
+  var h = document.createElement('h3'); h.textContent = 'أسئلة: ' + state.subject; box.appendChild(h);
+
+  var s1 = document.createElement('p'); s1.className = 'note'; s1.style.marginTop = '0';
+  s1.textContent = 'مصادر أسئلة رسمية (من الوزارة):'; box.appendChild(s1);
+  var a1 = document.createElement('a'); a1.className = 'book'; a1.target = '_blank'; a1.rel = 'noopener';
+  a1.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
+  a1.textContent = 'كتاب الأداءات والتقييمات (PDF)'; box.appendChild(a1);
+  var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
+  a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
+
+  var s2 = document.createElement('p'); s2.className = 'note'; s2.style.marginTop = '18px';
+  s2.textContent = 'أسئلة تدريب من المدرس الذكي:'; box.appendChild(s2);
+  var lc = document.createElement('div'); lc.className = 'row'; lc.id = 'lessonChips'; box.appendChild(lc);
+  chips(lc, LESSONS[state.subject] || [], state.lesson, function (l) {
+    state.lesson = (state.lesson === l) ? '' : l; $('lessonInput').value = state.lesson; drawQuiz();
+  });
+  var inp = document.createElement('input'); inp.type = 'text'; inp.id = 'lessonInput'; inp.autocomplete = 'off';
+  inp.placeholder = 'أو اكتب اسم الدرس بنفسك...'; inp.value = state.lesson; inp.style.marginTop = '10px';
+  inp.oninput = function () { state.lesson = inp.value; };
+  box.appendChild(inp);
+  var er = document.createElement('p'); er.className = 'err'; er.id = 'quizErr'; er.setAttribute('role', 'alert'); box.appendChild(er);
+  var row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '6px';
+  var b1 = document.createElement('button'); b1.className = 'chip'; b1.textContent = 'أسئلة تدريب متدرجة';
+  b1.onclick = function () { askAI('train'); };
+  var b2 = document.createElement('button'); b2.className = 'chip'; b2.textContent = 'كويز قصير';
+  b2.onclick = function () { askAI('quiz'); };
+  row.appendChild(b1); row.appendChild(b2); box.appendChild(row);
+  var n = document.createElement('p'); n.className = 'note';
+  n.textContent = 'الأسئلة والكويزات دي مولّدة بالذكاء الاصطناعي، مش من كتاب رسمي، وممكن يكون فيها غلط. الأسئلة الرسمية في كتاب الأداءات والتقييمات اللي فوق.';
+  box.appendChild(n);
+}
+function askAI(kind) {
+  var lesson = ($('lessonInput') && $('lessonInput').value.trim()) || state.lesson;
+  if (!lesson) { $('quizErr').textContent = 'اختار أو اكتب اسم الدرس الأول.'; return; }
+  state.lesson = lesson;
+  var trackBit = state.track ? ' (مسار ' + state.track + ')' : '';
+  var text;
+  if (kind === 'quiz') {
+    text = 'اعمللي كويز قصير (حوالي 6 أسئلة) على "' + lesson + '" في مادة ' + state.subject + trackBit + '. الأسئلة تكون متدرجة من السهل للصعب (سهل ← متوسط ← صعب) ومتنوعة الأنماط: اختيار من متعدد وصح وغلط وأكمل. متكتبش الإجابات غير لما أقولك "الإجابات". وابدأ ردك بسطر: "كويز مولّد بالذكاء الاصطناعي، مش من كتاب رسمي".';
+  } else {
+    text = 'اعمللي تدريب على "' + lesson + '" في مادة ' + state.subject + trackBit + ': مجموعة أسئلة متدرجة من السهل للصعب (سهل ← متوسط ← صعب)، ومتنوعة الأنماط: اختيار من متعدد وصح وغلط وأكمل ومسألة أو سؤال مقالي. اكتب مستوى كل سؤال جنبه، وبعد الأسئلة حط الإجابات النموذجية. وابدأ ردك بسطر: "أسئلة مولّدة بالذكاء الاصطناعي، مش من كتاب رسمي".';
+  }
+  tab('chat'); $('q').value = text; send();
+}
 function tab(which) {
-  $('chat').classList.toggle('hidden', which !== 'chat'); $('lib').classList.toggle('hidden', which !== 'lib');
-  $('tabChat').classList.toggle('on', which === 'chat'); $('tabLib').classList.toggle('on', which === 'lib');
+  $('chat').classList.toggle('hidden', which !== 'chat'); $('lib').classList.toggle('hidden', which !== 'lib'); $('quiz').classList.toggle('hidden', which !== 'quiz');
+  $('tabChat').classList.toggle('on', which === 'chat'); $('tabLib').classList.toggle('on', which === 'lib'); $('tabQ').classList.toggle('on', which === 'quiz');
 }
 
 function saveUser() {
@@ -157,7 +223,7 @@ function enterApp(name) {
   state.name = name;
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('hello').textContent = 'أهلاً بيك يا ' + name;
-  drawSubjects(); drawQuick(); drawLib(); greet();
+  drawSubjects(); drawQuick(); drawLib(); drawQuiz(); greet();
 }
 
 $('enter').onclick = function () {
@@ -169,6 +235,7 @@ $('enter').onclick = function () {
 };
 $('tabChat').onclick = function () { tab('chat'); };
 $('tabLib').onclick = function () { tab('lib'); };
+$('tabQ').onclick = function () { tab('quiz'); };
 $('logout').onclick = function (e) {
   e.preventDefault();
   try { localStorage.removeItem('keroUser'); } catch (err) {}
