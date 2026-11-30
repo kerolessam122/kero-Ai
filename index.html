@@ -162,7 +162,24 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
 
 <div id="app" class="hidden">
   <h2 id="hello"></h2>
-  <p style="margin:-8px 0 4px;font-size:13px"><a href="#" id="logout" style="color:var(--muted);">تسجيل خروج</a></p>
+  <p style="margin:-8px 0 4px;font-size:13px"><a href="#" id="acctBtn" style="color:var(--muted);">حسابي</a> · <a href="#" id="logout" style="color:var(--muted);">تسجيل خروج</a></p>
+  <div id="acct" class="card hidden">
+    <h3 style="margin-top:0">حسابي</h3>
+    <label for="acName">اسمك</label>
+    <input id="acName" type="text" autocomplete="off">
+    <label>مسارك</label>
+    <div class="row" id="acTracks"></div>
+    <p class="err" id="acErr" role="alert"></p>
+    <p id="acOk" style="color:#7fd67f;font-size:13px;margin:4px 0"></p>
+    <button id="acSave" class="primary">احفظ التعديلات</button>
+    <hr style="border-color:#2a2725;margin:14px 0">
+    <label for="acPw1">كلمة سر جديدة (٦ حروف أو أكتر)</label>
+    <input id="acPw1" type="password" dir="auto" autocomplete="new-password">
+    <label for="acPw2">تأكيد كلمة السر الجديدة</label>
+    <input id="acPw2" type="password" dir="auto" autocomplete="new-password">
+    <button id="acPw" class="primary">غيّر كلمة السر</button>
+    <p class="note">تغيير كلمة السر بيحصل فورًا من غير أي رسائل. لو نسيتها بعد كده مش هتقدر ترجع الحساب.</p>
+  </div>
   <p class="themeRow">المظهر: <button class="tbtn" data-t="night">ليلي</button>· <button class="tbtn" data-t="paper">ورقي</button>· <button class="tbtn" data-t="warm">دافئ</button>· <button class="tbtn" data-t="red">أحمر</button></p>
   <div class="card">
     <button id="subjBtn" class="picks"></button>
@@ -1650,7 +1667,18 @@ async function syncSubject(subject) {
 async function syncAll() {
   try { for (var i = 0; i < SUBJECTS.length; i++) await syncSubject(SUBJECTS[i]); } catch (e) {}
 }
-window.keroAuth = { signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail };
+async function updateProfile(name, track) {
+  var u = uid(); if (!u) return { ok: false, error: 'مفيش حساب مسجل.' };
+  var r = await client().from('profiles').update({ name: name, track: track, last_seen: new Date().toISOString() }).eq('id', u);
+  if (r.error) return { ok: false, error: 'مش قادرين نحفظ دلوقتي. جرب تاني.' };
+  return { ok: true };
+}
+async function updatePassword(pw) {
+  var r = await client().auth.updateUser({ password: pw });
+  if (r.error) return { ok: false, error: 'مش قادرين نغيّر كلمة السر دلوقتي. جرب تاني.' };
+  return { ok: true };
+}
+window.keroAuth = { updateProfile: updateProfile, updatePassword: updatePassword, signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail };
 })();
 </script>
 <script>
@@ -1687,6 +1715,40 @@ window.keroPostLogin = async function (user, prof) {
     await keroAuth.syncAll();
   } catch (e) {}
   location.reload();
+};
+var acctTrack = '';
+function drawAcTracks() { chips($('acTracks'), TRACKS, acctTrack, function (t) { acctTrack = t; drawAcTracks(); }); }
+$('acctBtn').onclick = function (e) {
+  e.preventDefault();
+  acctTrack = state.track; $('acName').value = state.name;
+  $('acErr').textContent = ''; $('acOk').textContent = '';
+  $('acPw1').value = ''; $('acPw2').value = '';
+  drawAcTracks();
+  $('acct').classList.toggle('hidden');
+};
+$('acSave').onclick = async function () {
+  var nm = $('acName').value.trim();
+  if (!nm) { $('acErr').textContent = 'اكتب اسمك الأول.'; return; }
+  if (!acctTrack) { $('acErr').textContent = 'اختار مسارك.'; return; }
+  $('acErr').textContent = ''; $('acOk').textContent = ''; $('acSave').disabled = true;
+  var r = await keroAuth.updateProfile(nm, acctTrack);
+  $('acSave').disabled = false;
+  if (!r.ok) { $('acErr').textContent = r.error; return; }
+  state.name = nm; state.track = acctTrack; saveUser();
+  $('hello').textContent = 'أهلاً بيك يا ' + nm;
+  drawSubjectBtn(); drawLib(); drawQuiz(); drawTracks();
+  $('acOk').textContent = 'اتحفظت ✅';
+};
+$('acPw').onclick = async function () {
+  var p1 = $('acPw1').value, p2 = $('acPw2').value;
+  if (p1.length < 6) { $('acErr').textContent = 'كلمة السر لازم 6 حروف أو أرقام على الأقل.'; return; }
+  if (p1 !== p2) { $('acErr').textContent = 'التأكيد مش مطابق كلمة السر.'; return; }
+  $('acErr').textContent = ''; $('acOk').textContent = ''; $('acPw').disabled = true;
+  var r = await keroAuth.updatePassword(p1);
+  $('acPw').disabled = false;
+  if (!r.ok) { $('acErr').textContent = r.error; return; }
+  $('acPw1').value = ''; $('acPw2').value = '';
+  $('acOk').textContent = 'كلمة السر اتغيّرت ✅';
 };
 (function boot() {
   var show = function () { $('login').classList.remove('hidden'); };
