@@ -75,7 +75,8 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 #chatView .send { padding: 6px 14px; }
 #chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
 #attachBtn { padding: 12px 14px; background: var(--nav); color: var(--text); border: 1px solid var(--border); }
-#pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--border); color: var(--accent2); padding: 8px 14px; font-size: 14px; font-weight: bold; }
+#pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--accent2); color: var(--accent2); padding: 8px 12px; font-size: 13px; font-weight: bold; }
+#pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 #thumbs { padding: 0 14px 4px; display: flex; gap: 8px; flex-wrap: wrap; }
 #thumbs .th { position: relative; }
 #thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
@@ -137,8 +138,9 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
   <div class="chatTop">
     <button id="backBtn">→ رجوع</button>
     <span class="subj" id="chatSubj"></span>
-    <button id="pdfBtn" type="button">PDF</button>
+    <button id="pdfBtn" type="button">🖨️ حفظ PDF</button>
   </div>
+  <div id="pdfHint" class="hidden">💡 عايز تحفظ الشرح ملف؟ دوس "حفظ PDF" اللي فوق.</div>
   <div id="msgs" aria-live="polite"></div>
   <div class="row" id="quick"></div>
   <div id="thumbs"></div>
@@ -365,6 +367,7 @@ function route() {
   if (inChat) {
     $('chatSubj').textContent = 'مدرسك في ' + state.subject;
     if (!$('msgs').children.length) greet();
+    try { if (!localStorage.getItem('keroPdfHint')) { $('pdfHint').classList.remove('hidden'); localStorage.setItem('keroPdfHint', '1'); } } catch (e) {}
   }
 }
 window.addEventListener('hashchange', route);
@@ -400,6 +403,7 @@ $('imgPick').onchange = function () {
   for (var i = 0; i < fs.length; i++) addImageFile(fs[i]);
   $('imgPick').value = '';
 };
+$('pdfHint').onclick = function () { $('pdfHint').classList.add('hidden'); };
 $('pdfBtn').onclick = function () {
   if (!state.history.length) { $('chatErr').textContent = 'مفيش كلام لسه يتحفظ.'; return; }
   var pv = $('printView'); pv.innerHTML = '';
@@ -456,4 +460,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-</html>
+  </html>
