@@ -1502,3 +1502,33 @@ return r;
 };
 })();
 </script>
+<script>
+(function () {
+var oldBtn = document.getElementById('attCam');
+if (oldBtn) oldBtn.parentNode.removeChild(oldBtn);
+var oldInp = document.getElementById('imgCam');
+if (oldInp) oldInp.parentNode.removeChild(oldInp);
+var sheet = document.getElementById('attSheet');
+var attImg = document.getElementById('attImg');
+if (!sheet || !attImg || typeof addImageFile !== 'function') return;
+attImg.textContent = '🖼️ صورة من المعرض';
+var inp = document.createElement('input');
+inp.type = 'file';
+inp.id = 'imgCam';
+inp.accept = 'image/*';
+inp.setAttribute('capture', 'environment');
+inp.style.display = 'none';
+document.body.appendChild(inp);
+var cam = document.createElement('button');
+cam.type = 'button';
+cam.id = 'attCam';
+cam.textContent = '📷 تصوير بالكاميرا';
+sheet.insertBefore(cam, attImg);
+cam.onclick = function () { sheet.classList.add('hidden'); inp.click(); };
+inp.onchange = function () {
+var fs = inp.files;
+for (var i = 0; i < fs.length; i++) addImageFile(fs[i]);
+inp.value = '';
+};
+})();
+</script>
