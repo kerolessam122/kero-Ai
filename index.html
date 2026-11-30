@@ -75,6 +75,10 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 #chatView .send { padding: 6px 14px; }
 #chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
 #micBtn.recOn { background: var(--err); color: #000; }
+.send button { padding-left: 9px; padding-right: 9px; }
+#attachBtn, #micBtn { background: var(--nav); color: var(--text); border: 1px solid var(--border); }
+#attSheet { position: fixed; bottom: 92px; left: 14px; right: 14px; z-index: 60; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 10px 32px rgba(0,0,0,.45); }
+#attSheet button { background: var(--nav); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 15px; text-align: right; cursor: pointer; }
 #recInd { padding: 0 14px 4px; font-size: 13px; color: var(--err); }
 #thumbs .pill { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 6px 10px; font-size: 13px; color: var(--text); }
 #thumbs .pill .x { position: static; width: 18px; height: 18px; font-size: 12px; }
@@ -83,6 +87,8 @@ button.speak { display: block; margin-top: 6px; background: none; border: 1px so
 .bubfile { display: block; font-size: 13px; margin-bottom: 6px; }
 #pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--accent2); color: var(--accent2); padding: 8px 12px; font-size: 13px; font-weight: bold; }
 #pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
+#voiceBar { margin: 8px 14px 0; font-size: 13px; color: var(--muted); }
+#voiceSel { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 13px; max-width: 240px; }
 #thumbs { padding: 0 14px 4px; display: flex; gap: 8px; flex-wrap: wrap; }
 #thumbs .th { position: relative; }
 #thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
@@ -147,14 +153,20 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
     <button id="pdfBtn" type="button">🖨️ حفظ PDF</button>
   </div>
   <div id="pdfHint" class="hidden">💡 عايز تحفظ الشرح ملف؟ دوس "حفظ PDF" اللي فوق.</div>
+  <div id="voiceBar" class="hidden">صوت القراءة: <select id="voiceSel"></select></div>
   <div id="msgs" aria-live="polite"></div>
   <div class="row" id="quick"></div>
   <div id="recInd" class="hidden"></div>
   <div id="thumbs"></div>
   <div class="send">
     <input id="q" type="text" placeholder="اكتب سؤالك..." autocomplete="off">
+    <button id="attachBtn" type="button" title="ابعت صورة أو ملف">📎</button>
     <button id="micBtn" type="button" title="سجل صوتك">🎙️</button>
     <button id="go">إرسال</button>
+  </div>
+  <div id="attSheet" class="hidden">
+    <button id="attImg" type="button">🖼️ صورة (كاميرا / معرض)</button>
+    <button id="attPdf" type="button">📄 ملف PDF</button>
   </div>
   <input type="file" id="imgPick" accept="image/*" multiple style="display:none">
   <input type="file" id="pdfPick" accept="application/pdf" style="display:none">
@@ -237,11 +249,6 @@ function drawQuick() {
     b.onclick = function () { $('q').value = q[1] + state.subject + ': '; $('q').focus(); };
     box.appendChild(b);
   });
-  var bImg = document.createElement('button'); bImg.className = 'chip'; bImg.textContent = '📎 صورة';
-  bImg.onclick = function () { $('imgPick').click(); };
-  var bPdf = document.createElement('button'); bPdf.className = 'chip'; bPdf.textContent = '📄 ملف PDF';
-  bPdf.onclick = function () { $('pdfPick').click(); };
-  box.appendChild(bImg); box.appendChild(bPdf);
 }
 function clean(t) {
   return String(t)
@@ -253,19 +260,35 @@ function clean(t) {
     .replace(/\\\(|\\\)|\\\[|\\\]/g, '')
     .replace(/\^\{([^}]*)\}/g, '^$1');
 }
+var arVoices = [];
+function refreshVoices() {
+  if (!('speechSynthesis' in window)) return;
+  arVoices = speechSynthesis.getVoices().filter(function (v) { return /^ar/i.test(v.lang); });
+  var hasEG = arVoices.some(function (v) { return /ar[-_]eg/i.test(v.lang); });
+  if (arVoices.length > 1 && !hasEG) {
+    var sel = $('voiceSel'); sel.innerHTML = '';
+    arVoices.forEach(function (v) {
+      var o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name; sel.appendChild(o);
+    });
+    try { var sv = localStorage.getItem('keroVoice'); if (sv) sel.value = sv; } catch (e) {}
+    $('voiceBar').classList.remove('hidden');
+  }
+}
 function speakText(t) {
   if (!('speechSynthesis' in window)) { $('chatErr').textContent = 'المتصفح ده مش بيدعم القراءة الصوتية.'; return; }
   speechSynthesis.cancel();
   var u = new SpeechSynthesisUtterance(t);
   u.lang = 'ar-EG';
-  var vs = speechSynthesis.getVoices();
+  var saved = '';
+  try { saved = localStorage.getItem('keroVoice') || ''; } catch (e) {}
   var v = null;
-  for (var i = 0; i < vs.length; i++) { if (/ar[-_]eg/i.test(vs[i].lang)) { v = vs[i]; break; } }
-  if (!v) { for (var j = 0; j < vs.length; j++) { if (/^ar/i.test(vs[j].lang)) { v = vs[j]; break; } } }
-  if (v) u.voice = v;
+  if (saved) { for (var s = 0; s < arVoices.length; s++) { if (arVoices[s].voiceURI === saved) { v = arVoices[s]; break; } } }
+  if (!v) { for (var i = 0; i < arVoices.length; i++) { if (/ar[-_]eg/i.test(arVoices[i].lang)) { v = arVoices[i]; break; } } }
+  if (!v && arVoices.length) v = arVoices[0];
+  if (v) { u.voice = v; u.lang = v.lang; }
   speechSynthesis.speak(u);
 }
-if ('speechSynthesis' in window) { speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) { refreshVoices(); speechSynthesis.onvoiceschanged = refreshVoices; }
 function addSpeakBtn(p, text) {
   var sp = document.createElement('button'); sp.className = 'speak'; sp.textContent = '🔊 اسمع';
   sp.onclick = function () { speakText(text); };
@@ -449,6 +472,15 @@ $('tabQ').onclick = function () { tab('quiz'); };
 $('subjBtn').onclick = function () { openSheet('اختار المادة', SUBJECTS, state.subject, pickSubject); };
 $('openChat').onclick = function () { location.hash = '#chat'; route(); };
 $('backBtn').onclick = function () { if (history.length > 1) history.back(); else location.hash = ''; };
+$('attachBtn').onclick = function (e) {
+  e.stopPropagation();
+  $('attSheet').classList.toggle('hidden');
+};
+$('attImg').onclick = function () { $('attSheet').classList.add('hidden'); $('imgPick').click(); };
+$('attPdf').onclick = function () { $('attSheet').classList.add('hidden'); $('pdfPick').click(); };
+document.addEventListener('click', function (e) {
+  if (!$('attSheet').classList.contains('hidden') && !$('attSheet').contains(e.target)) $('attSheet').classList.add('hidden');
+});
 $('pdfPick').onchange = function () {
   var f = $('pdfPick').files[0]; $('pdfPick').value = '';
   if (!f) return;
@@ -502,6 +534,7 @@ $('imgPick').onchange = function () {
   $('imgPick').value = '';
 };
 $('pdfHint').onclick = function () { $('pdfHint').classList.add('hidden'); };
+$('voiceSel').onchange = function () { try { localStorage.setItem('keroVoice', $('voiceSel').value); } catch (e) {} };
 $('pdfBtn').onclick = function () {
   if (!state.history.length) { $('chatErr').textContent = 'مفيش كلام لسه يتحفظ.'; return; }
   var pv = $('printView'); pv.innerHTML = '';
@@ -563,4 +596,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-  </html>
+    </html>
