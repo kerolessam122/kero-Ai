@@ -49,11 +49,12 @@ a.book { display: inline-block; background: #243650; border: 1px solid #30435d; 
   <div class="row" id="tracks"></div>
   <p class="err" id="loginErr" role="alert"></p>
   <button id="enter">دخول</button>
-  <p class="note">الاسم والرقم مش بيتبعتوا لأي حد ومش بيتخزنوا. بيفضلوا على الصفحة بس لحد ما تقفلها. الذكاء الاصطناعي بيستلم سؤالك والمادة والمسار بس.</p>
+  <p class="note">الاسم والرقم بيتخزنوا على جهازك انت بس، مش على السيرفر، وعشان كده مش هتحتاج تسجل كل مرة. الذكاء الاصطناعي بيستلم سؤالك والمادة والمسار بس.</p>
 </div>
 
 <div id="app" class="hidden">
   <h2 id="hello"></h2>
+  <p style="margin:-8px 0 14px;font-size:13px"><a href="#" id="logout" style="color:#7d8ea6;">تسجيل خروج</a></p>
   <div class="card">
     <h3>المادة</h3>
     <div class="row" id="subjects"></div>
@@ -105,7 +106,7 @@ function chips(box, items, current, onPick) {
   });
 }
 function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { state.track = t; drawTracks(); }); }
-function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; $('msgs').innerHTML = ''; greet(); drawSubjects(); drawLib(); }); }
+function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; $('msgs').innerHTML = ''; saveUser(); greet(); drawSubjects(); drawLib(); }); }
 function drawQuick() {
   var box = $('quick'); box.innerHTML = '';
   QUICK.forEach(function (q) {
@@ -136,18 +137,33 @@ function tab(which) {
   $('tabChat').classList.toggle('on', which === 'chat'); $('tabLib').classList.toggle('on', which === 'lib');
 }
 
+function saveUser() {
+  try { localStorage.setItem('keroUser', JSON.stringify({ name: state.name, track: state.track, subject: state.subject })); } catch (e) {}
+}
+function loadUser() {
+  try { var u = JSON.parse(localStorage.getItem('keroUser') || 'null'); return (u && u.name) ? u : null; } catch (e) { return null; }
+}
+function enterApp(name) {
+  state.name = name;
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('hello').textContent = 'أهلاً بيك يا ' + name;
+  drawSubjects(); drawQuick(); drawLib(); greet();
+}
+
 $('enter').onclick = function () {
   var name = $('name').value.trim(), digits = $('phone').value.replace(/\D/g, '');
   if (!name) { $('loginErr').textContent = 'اكتب اسمك الأول.'; return; }
   if (digits.length < 10) { $('loginErr').textContent = 'اكتب رقم موبايل صحيح.'; return; }
   if (!state.track) { $('loginErr').textContent = 'اختار مسارك.'; return; }
-  state.name = name; $('phone').value = '';
-  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('hello').textContent = 'أهلاً بيك يا ' + name;
-  drawSubjects(); drawQuick(); drawLib(); greet();
+  state.name = name; $('phone').value = ''; saveUser(); enterApp(name);
 };
 $('tabChat').onclick = function () { tab('chat'); };
 $('tabLib').onclick = function () { tab('lib'); };
+$('logout').onclick = function (e) {
+  e.preventDefault();
+  try { localStorage.removeItem('keroUser'); } catch (err) {}
+  location.reload();
+};
 
 function send() {
   if (state.busy) return;
@@ -170,6 +186,12 @@ function send() {
 }
 $('go').onclick = send;
 $('q').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+var savedUser = loadUser();
+if (savedUser) {
+  if (savedUser.track && TRACKS.indexOf(savedUser.track) >= 0) state.track = savedUser.track;
+  if (savedUser.subject && SUBJECTS.indexOf(savedUser.subject) >= 0) state.subject = savedUser.subject;
+  enterApp(savedUser.name);
+}
 drawTracks();
 </script>
 <footer style="text-align:center;color:#7d8ea6;font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:#48c6ef;text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
