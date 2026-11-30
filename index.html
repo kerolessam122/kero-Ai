@@ -1126,3 +1126,162 @@ drawTracks();
   };
 })();
 </script>
+<script>
+(function () {
+var LOG = 'keroEvalLog', RES = 'keroEvalRes';
+function read(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function write(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+var ASK = 'قيّمني في المادة دي بناءً على اللي فات من المحادثة. اكتب بالعامية المصرية ومختصر: الدرجة من 10، وبعدها الحاجات اللي غلطت فيها، وبعدها إيه اللي المفروض أحسنه بالظبط.';
+var ob = window.addSpeakBtn;
+if (typeof ob === 'function') {
+window.addSpeakBtn = function (p, text) {
+try {
+var s = (window.state && state.subject) || 'عام';
+var L = read(LOG); L[s] = L[s] || [];
+L[s].push(String(text).slice(0, 1500));
+if (L[s].length > 30) L[s] = L[s].slice(-30);
+write(LOG, L);
+var h = (window.state && state.history) || [];
+var pr = h.length > 1 ? h[h.length - 2] : null;
+if (pr && pr.role === 'user' && String(pr.text).indexOf('قيّمني') !== -1) {
+var R = read(RES); R[s] = { text: String(text), at: Date.now() }; write(RES, R);
+}
+} catch (e) {}
+return ob(p, text);
+};
+}
+var box = null;
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function build() {
+if (box) return box;
+box = document.createElement('div');
+box.id = 'evalBox';
+box.innerHTML = '<style>' +
+'#evalBox{position:fixed;inset:0;z-index:9998;background:#12100f;color:#eee;padding:18px;overflow:auto;direction:rtl;display:none}' +
+'#evalBox .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}' +
+'#evalBox .top b{font-size:20px}' +
+'#evalBox .cl{background:#2a2725;color:#eee;border:0;border-radius:10px;padding:8px 14px;font-size:15px}' +
+'#evalBox .it{background:#1c1a18;border-radius:14px;padding:14px;margin-bottom:12px}' +
+'#evalBox .h{color:#ff6b6b;font-weight:700;margin-bottom:6px}' +
+'#evalBox .tx{white-space:pre-wrap;line-height:1.9}' +
+'#evalBox .go{width:100%;margin-top:6px;background:#f5b400;color:#111;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:700}' +
+'</style><div class="top"><b>تقييمي 📊</b><button class="cl" id="evalClose">إغلاق</button></div><div id="evalBody"></div>';
+document.body.appendChild(box);
+box.querySelector('#evalClose').onclick = function () { box.style.display = 'none'; };
+return box;
+}
+function render() {
+var R = read(RES), cur = (window.state && state.subject) || '';
+var keys = Object.keys(R), h = '';
+if (!keys.length) h += '<p class="tx" style="color:#bbb">لسه مفيش تقييم. دوس "قيّمني دلوقتي" والمدرس هيقيّمك في المادة اللي انت فيها.</p>';
+keys.forEach(function (k) {
+var it = R[k], w = '';
+try { w = new Date(it.at).toLocaleDateString('ar-EG'); } catch (e) {}
+h += '<div class="it"><div class="h">' + esc(k) + (w ? ' — ' + w : '') + '</div><div class="tx">' + esc(it.text) + '</div></div>';
+});
+h += '<button class="go" id="evalGo">قيّمني دلوقتي في ' + esc(cur) + '</button>';
+box.querySelector('#evalBody').innerHTML = h;
+box.querySelector('#evalGo').onclick = function () {
+box.style.display = 'none';
+var q = document.getElementById('q'), g = document.getElementById('go');
+if (q && g) { q.value = ASK; g.click(); }
+};
+}
+function open() { build(); render(); box.style.display = 'block'; }
+var n = 0, t = setInterval(function () {
+if (++n > 40) { clearInterval(t); return; }
+var pdf = document.getElementById('pdfBtn');
+if (pdf && pdf.parentNode && !document.getElementById('evalOpenBtn')) {
+clearInterval(t);
+var b = document.createElement('button');
+b.id = 'evalOpenBtn'; b.type = 'button'; b.textContent = '📊 تقييمي'; b.onclick = open;
+pdf.parentNode.insertBefore(b, pdf.nextSibling);
+}
+}, 250);
+})();
+</script>
+<script>
+(function () {
+var BK = 'keroBooks', SM = 'keroSumm', tgt = null, box = null;
+function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function wr(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function cur() { return (window.state && state.subject) || 'عام'; }
+var ob = window.addSpeakBtn;
+if (typeof ob === 'function') {
+window.addSpeakBtn = function (p, text) {
+try {
+if (tgt && String(text).length > 120) {
+var S = rd(SM), s = tgt.s;
+S[s] = S[s] || [];
+S[s].unshift({ t: tgt.t, x: String(text) });
+wr(SM, S); tgt = null;
+if (box && box.style.display === 'block') render();
+}
+} catch (e) {}
+return ob(p, text);
+};
+}
+function build() {
+if (box) return box;
+box = document.createElement('div');
+box.id = 'bkPanel';
+box.innerHTML = '<style>' +
+'#bkPanel{position:fixed;inset:0;z-index:9997;background:#12100f;color:#eee;padding:16px;overflow:auto;direction:rtl;display:none}' +
+'#bkPanel b{font-size:20px}' +
+'#bkPanel .cl{float:left;background:#2a2725;color:#eee;border:0;border-radius:10px;padding:8px 14px;font-size:15px}' +
+'#bkPanel h4{color:#ff6b6b;margin:16px 0 8px;font-size:16px}' +
+'#bkPanel .row{background:#1c1a18;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.8}' +
+'#bkPanel .sm{float:left;background:#f5b400;color:#111;border:0;border-radius:9px;padding:7px 12px;font-size:14px;font-weight:700}' +
+'#bkPanel .ad{width:100%;margin-top:6px;background:#f5b400;color:#111;border:0;border-radius:12px;padding:12px;font-weight:700;font-size:15px}' +
+'#bkPanel .tx{white-space:pre-wrap;line-height:1.9;color:#ddd}' +
+'#bkPanel .em{color:#999;line-height:1.9}' +
+'</style><div><b>الكتب والملخصات 📚</b><button class="cl" id="bkClose">إغلاق</button></div><div style="clear:both" id="bkBody"></div>';
+document.body.appendChild(box);
+box.querySelector('#bkClose').onclick = function () { box.style.display = 'none'; };
+return box;
+}
+function render() {
+var s = cur(), books = rd(BK)[s] || [], sums = rd(SM)[s] || [], h = '';
+h += '<h4>كتب مادة ' + esc(s) + '</h4>';
+h += books.length ? '' : '<div class="em">ضيف اسم الكتاب اللي بتدرسه وأنا ألخصهولك.</div>';
+books.forEach(function (b, i) {
+h += '<div class="row"><button class="sm" data-i="' + i + '">لخّصه</button>' + esc(b.t) + '</div>';
+});
+h += '<button class="ad" id="bkAdd">+ ضيف كتاب</button>';
+h += '<h4>الملخصات</h4>';
+h += sums.length ? '' : '<div class="em">لسه مفيش ملخصات. دوس "لخّصه" جنب أي كتاب.</div>';
+sums.forEach(function (m) {
+h += '<div class="row"><b style="color:#f5b400">' + esc(m.t) + '</b><div class="tx">' + esc(m.x) + '</div></div>';
+});
+box.querySelector('#bkBody').innerHTML = h;
+box.querySelector('#bkAdd').onclick = function () {
+var v = prompt('اسم الكتاب؟');
+if (!v) return;
+var B2 = rd(BK); B2[s] = B2[s] || []; B2[s].push({ t: v.trim() }); wr(BK, B2); render();
+};
+Array.prototype.forEach.call(box.querySelectorAll('.sm'), function (btn) {
+btn.onclick = function () {
+var b = (rd(BK)[s] || [])[+btn.getAttribute('data-i')];
+if (!b) return;
+tgt = { s: s, t: b.t };
+box.style.display = 'none';
+var q = document.getElementById('q'), g = document.getElementById('go');
+if (q && g) { q.value = 'لخّص كتاب ' + b.t + ' لمادة ' + s + ' في نقاط واضحة بالعامية المصرية، وأهم ١٠ أفكار بتتسأل في الامتحان.'; g.click(); }
+};
+});
+}
+function open() { build(); render(); box.style.display = 'block'; }
+var n = 0, t = setInterval(function () {
+if (++n > 40) { clearInterval(t); return; }
+var pdf = document.getElementById('pdfBtn');
+if (pdf && pdf.parentNode && !document.getElementById('bkOpenBtn')) {
+clearInterval(t);
+var b = document.createElement('button');
+b.id = 'bkOpenBtn'; b.type = 'button'; b.textContent = '📚 كتب'; b.onclick = open;
+var prev = document.getElementById('evalOpenBtn') || pdf;
+prev.parentNode.insertBefore(b, prev.nextSibling);
+}
+}, 250);
+})();
+  </script>
