@@ -33,6 +33,17 @@ body[data-theme=red] {
 }
 body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
 header { background: var(--panel); padding: 18px; text-align: center; border-bottom: 1px solid var(--border); }
+header { position: relative; }
+#topacct { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; z-index: 5; }
+#topacct button { background: var(--card); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-family: inherit; cursor: pointer; line-height: 1.5; }
+#topacct button:hover { color: var(--text); border-color: var(--accent2); }
+@media (max-width: 520px) { #topacct button span { display: none; } #topacct button { padding: 6px 10px; font-size: 14px; } }
+#themeMenu { position: absolute; top: 46px; left: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px; z-index: 6; min-width: 150px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+#themeMenu p { margin: 2px 6px 8px; font-size: 12px; color: var(--muted); }
+#themeMenu .tbtn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; background: none; border: none; color: var(--text); padding: 8px 10px; font-size: 13px; text-decoration: none; border-radius: 8px; font-family: inherit; cursor: pointer; }
+#themeMenu .tbtn:hover { background: var(--panel); }
+#themeMenu .tbtn i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid var(--border); flex: none; }
+#themeMenu .tbtn.on { background: var(--panel); font-weight: bold; }
 header h1 { color: var(--accent2); margin: 0; font-size: 28px; }
 header p { color: var(--muted); margin: 6px 0 0; }
 .wrap { max-width: 700px; margin: 0 auto; padding: 16px; }
@@ -128,7 +139,9 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
 window.keroEpoch = 1;
 window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {} return u ? b + ':' + u : b; };
 </script>
-<header><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p></header>
+<header><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p>
+<div id="topacct" class="hidden"><button id="acctBtn" type="button" title="حسابي" aria-label="حسابي">👤 <span>حسابي</span></button><button id="themeBtn" type="button" title="تغيير اللون" aria-label="تغيير اللون">🎨 <span>تغيير اللون</span></button><button id="logout" type="button" title="تسجيل خروج" aria-label="تسجيل خروج">🚪 <span>خروج</span></button></div>
+<div id="themeMenu" class="hidden"><p>تغيير اللون</p><button class="tbtn" data-t="night" type="button"><i style="background:#48c6ef"></i>ليلي</button><button class="tbtn" data-t="paper" type="button"><i style="background:#f0ead8"></i>ورقي</button><button class="tbtn" data-t="warm" type="button"><i style="background:#d9a05b"></i>دافئ</button><button class="tbtn" data-t="red" type="button"><i style="background:#e05252"></i>أحمر</button></div></header>
 <div class="wrap">
 
 <div id="login" class="card hidden">
@@ -162,7 +175,6 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
 
 <div id="app" class="hidden">
   <h2 id="hello"></h2>
-  <p style="margin:-8px 0 4px;font-size:13px"><a href="#" id="acctBtn" style="color:var(--muted);">حسابي</a> · <a href="#" id="logout" style="color:var(--muted);">تسجيل خروج</a></p>
   <div id="acct" class="card hidden">
     <h3 style="margin-top:0">حسابي</h3>
     <label for="acName">اسمك</label>
@@ -180,7 +192,6 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <button id="acPw" class="primary">غيّر كلمة السر</button>
     <p class="note">تغيير كلمة السر بيحصل فورًا من غير أي رسائل. لو نسيتها بعد كده مش هتقدر ترجع الحساب.</p>
   </div>
-  <p class="themeRow">المظهر: <button class="tbtn" data-t="night">ليلي</button>· <button class="tbtn" data-t="paper">ورقي</button>· <button class="tbtn" data-t="warm">دافئ</button>· <button class="tbtn" data-t="red">أحمر</button></p>
   <div class="card">
     <button id="subjBtn" class="picks"></button>
   </div>
@@ -579,7 +590,7 @@ function loadUser() {
 }
 function enterApp(name) {
   state.name = name;
-  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('topacct').classList.remove('hidden');
   $('hello').textContent = 'أهلاً بيك يا ' + name;
   drawSubjectBtn(); drawQuick(); drawLib(); drawQuiz(); greet(); route();
 }
@@ -1718,6 +1729,13 @@ window.keroPostLogin = async function (user, prof) {
 };
 var acctTrack = '';
 function drawAcTracks() { chips($('acTracks'), TRACKS, acctTrack, function (t) { acctTrack = t; drawAcTracks(); }); }
+$('themeBtn').onclick = function (e) { e.preventDefault(); e.stopPropagation(); $('themeMenu').classList.toggle('hidden'); };
+document.addEventListener('click', function (e) {
+  var m = $('themeMenu');
+  if (m.classList.contains('hidden')) return;
+  if (m.contains(e.target)) { if (e.target.closest('.tbtn')) m.classList.add('hidden'); return; }
+  if (e.target !== $('themeBtn') && !$('themeBtn').contains(e.target)) m.classList.add('hidden');
+});
 $('acctBtn').onclick = function (e) {
   e.preventDefault();
   acctTrack = state.track; $('acName').value = state.name;
