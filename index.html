@@ -4,158 +4,172 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kero AI</title>
-
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: #101827;
-    color: white;
-}
-
-header {
-    background: #172438;
-    padding: 20px;
-    text-align: center;
-    border-bottom: 1px solid #293950;
-}
-
-header h1 {
-    color: #48c6ef;
-    margin: 0;
-    font-size: 30px;
-}
-
-header p {
-    color: #b6c4d8;
-}
-
-.container {
-    max-width: 700px;
-    margin: 40px auto;
-    padding: 20px;
-    text-align: center;
-}
-
-h2 {
-    font-size: 27px;
-}
-
-.cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin: 30px 0;
-}
-
-.card {
-    background: #1d2c42;
-    padding: 20px;
-    border-radius: 15px;
-    border: 1px solid #30435d;
-}
-
-.card span {
-    font-size: 28px;
-}
-
-.chat {
-    background: #1d2c42;
-    padding: 15px;
-    border-radius: 15px;
-}
-
-input {
-    width: 75%;
-    padding: 14px;
-    border-radius: 10px;
-    border: none;
-    outline: none;
-}
-
-button {
-    padding: 14px;
-    background: #16a6d9;
-    color: white;
-    border: none;
-    border-radius: 10px;
-}
-
-#answer {
-    margin-top: 15px;
-    color: #48c6ef;
-}
-
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #101827; color: #fff; }
+header { background: #172438; padding: 18px; text-align: center; border-bottom: 1px solid #293950; }
+header h1 { color: #48c6ef; margin: 0; font-size: 28px; }
+header p { color: #b6c4d8; margin: 6px 0 0; }
+.wrap { max-width: 700px; margin: 0 auto; padding: 16px; }
+.card { background: #1d2c42; border: 1px solid #30435d; border-radius: 15px; padding: 16px; margin-bottom: 14px; }
+h2, h3 { margin: 0 0 10px; }
+label { display: block; margin: 10px 0 4px; color: #b6c4d8; }
+input[type=text], input[type=tel] { width: 100%; padding: 14px; border-radius: 10px; border: none; outline: none; font-size: 16px; }
+button { padding: 12px 16px; background: #16a6d9; color: #fff; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
+button.chip { background: #243650; border: 1px solid #30435d; margin: 4px 0 0 6px; }
+button.chip.on { background: #16a6d9; border-color: #16a6d9; }
+.row { display: flex; flex-wrap: wrap; }
+.note { color: #b6c4d8; font-size: 13px; margin-top: 10px; }
+.err { color: #ff8a8a; margin: 8px 0 0; min-height: 1em; }
+#msgs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 55vh; overflow-y: auto; }
+.m { margin: 0; padding: 10px 14px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; line-height: 1.7; }
+.m.t { background: #172438; align-self: flex-start; border: 1px solid #30435d; }
+.m.u { background: #16a6d9; align-self: flex-end; }
+.send { display: flex; gap: 8px; }
+.send input { flex: 1; }
+nav { display: flex; gap: 8px; margin-bottom: 14px; }
+nav button { flex: 1; background: #243650; }
+nav button.on { background: #16a6d9; }
+a.book { display: inline-block; background: #243650; border: 1px solid #30435d; color: #fff; text-decoration: none; padding: 12px 16px; border-radius: 10px; margin: 6px 0 0 8px; }
+.hidden { display: none; }
 </style>
 </head>
-
 <body>
+<header><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p></header>
+<div class="wrap">
 
-<header>
-    <h1>Kero AI 🤖</h1>
-    <p>مدرسك الذكي في رحلتك التعليمية</p>
-</header>
+<div id="login" class="card">
+  <h2>تسجيل الدخول</h2>
+  <label for="name">الاسم</label>
+  <input id="name" type="text" autocomplete="off">
+  <label for="phone">رقم الموبايل</label>
+  <input id="phone" type="tel" autocomplete="off">
+  <label>المسار</label>
+  <div class="row" id="tracks"></div>
+  <p class="err" id="loginErr" role="alert"></p>
+  <button id="enter">دخول</button>
+  <p class="note">الاسم والرقم مش بيتبعتوا لأي حد ومش بيتخزنوا. بيفضلوا على الصفحة بس لحد ما تقفلها. الذكاء الاصطناعي بيستلم سؤالك والمادة والمسار بس.</p>
+</div>
 
-<div class="container">
+<div id="app" class="hidden">
+  <h2 id="hello"></h2>
+  <div class="card">
+    <h3>المادة</h3>
+    <div class="row" id="subjects"></div>
+  </div>
+  <nav>
+    <button id="tabChat" class="on">المدرس</button>
+    <button id="tabLib">المكتبة</button>
+  </nav>
 
-    <h2>أهلاً بيك في Kero AI</h2>
-
-    <p>أنا مدرسك الذكي، جاهز أساعدك تفهم وتتعلم.</p>
-
-    <div class="cards">
-
-        <div class="card">
-            <span>📚</span>
-            <h3>شرح الدروس</h3>
-        </div>
-
-        <div class="card">
-            <span>📝</span>
-            <h3>تلخيص الدروس</h3>
-        </div>
-
-        <div class="card">
-            <span>🧠</span>
-            <h3>الامتحانات</h3>
-        </div>
-
-        <div class="card">
-            <span>📖</span>
-            <h3>المكتبة</h3>
-        </div>
-
+  <div id="chat" class="card">
+    <h3>اسأل مدرسك الذكي</h3>
+    <div class="row" id="quick"></div>
+    <div id="msgs" aria-live="polite"></div>
+    <div class="send">
+      <input id="q" type="text" placeholder="اكتب سؤالك هنا..." autocomplete="off">
+      <button id="go">إرسال</button>
     </div>
+    <p class="err" id="chatErr" role="alert"></p>
+    <p class="note">المدرس ذكاء اصطناعي وممكن يغلط. راجع المعلومة المهمة في كتابك.</p>
+  </div>
 
-    <div class="chat">
-        <h3>اسأل مدرسك الذكي</h3>
-
-        <input id="question" type="text"
-        placeholder="اكتب سؤالك هنا...">
-
-        <button onclick="ask()">إرسال</button>
-
-        <div id="answer"></div>
-    </div>
-
+  <div id="lib" class="card hidden"></div>
+</div>
 </div>
 
 <script>
-function ask() {
-    let q = document.getElementById("question").value;
+var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية'];
+var TRACKS = ['الطب وعلوم الحياة', 'الهندسة وعلوم الحاسب', 'الأعمال', 'الآداب والفنون'];
+var BASE = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
+var HUB = 'https://ellibrary.moe.gov.eg/EgyptianBaccalaureate/';
+var FILES = {
+  'اللغة العربية': 'Arabic-EB-part', 'اللغة الإنجليزية': 'Eng-L1-EB-Part', 'التاريخ': 'EgyptianHistory-Ar-EB-part',
+  'البرمجة': 'Programming-ArtificialIntelligence-Ar-EB-part', 'الفيزياء': 'Physics-Ar-EB-part', 'الرياضيات': 'Mathematics-Ar-EB-Part',
+  'الكيمياء': 'Chemistry-Ar-EB-part', 'إدارة الأعمال': 'Business-AR-EB-Part', 'اللغة الفرنسية': 'Frensh-L2-EB-part'
+};
+var QUICK = [['اشرح لي درس', 'اشرحلي درس في '], ['لخّص', 'لخصلي درس في '], ['امتحني', 'امتحني في ']];
 
-    if(q.trim() === "") {
-        alert("اكتب سؤالك الأول");
-        return;
-    }
+var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false };
+var $ = function (id) { return document.getElementById(id); };
 
-    document.getElementById("answer").innerText =
-    "وصل سؤالك! جاري تجهيز المدرس الذكي...";
+function chips(box, items, current, onPick) {
+  box.innerHTML = '';
+  items.forEach(function (it) {
+    var b = document.createElement('button');
+    b.className = 'chip' + (it === current ? ' on' : '');
+    b.textContent = it;
+    b.onclick = function () { onPick(it); };
+    box.appendChild(b);
+  });
 }
-</script>
+function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { state.track = t; drawTracks(); }); }
+function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; $('msgs').innerHTML = ''; greet(); drawSubjects(); drawLib(); }); }
+function drawQuick() {
+  var box = $('quick'); box.innerHTML = '';
+  QUICK.forEach(function (q) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = q[0];
+    b.onclick = function () { $('q').value = q[1] + state.subject + ': '; $('q').focus(); };
+    box.appendChild(b);
+  });
+}
+function add(role, text) {
+  var p = document.createElement('p'); p.className = 'm ' + (role === 'user' ? 'u' : 't'); p.textContent = text;
+  $('msgs').appendChild(p); $('msgs').scrollTop = $('msgs').scrollHeight; return p;
+}
+function greet() { add('model', 'أهلاً بيك! أنا مدرسك في ' + state.subject + '. اسألني أو اختار من الأزرار اللي فوق.'); }
+function drawLib() {
+  var box = $('lib'); box.innerHTML = '';
+  var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
+  var p = document.createElement('p'); p.textContent = 'كتاب الطالب للصف التاني بكالوريا (ملفات PDF لكتب الوزارة).'; box.appendChild(p);
+  [1, 2].forEach(function (n) {
+    var a = document.createElement('a'); a.className = 'book'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = BASE + FILES[state.subject] + n + '.pdf'; a.textContent = n === 1 ? 'الجزء الأول' : 'الجزء التاني'; box.appendChild(a);
+  });
+  var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
+  a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
+  var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع المكتبة الإلكترونية للوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
+}
+function tab(which) {
+  $('chat').classList.toggle('hidden', which !== 'chat'); $('lib').classList.toggle('hidden', which !== 'lib');
+  $('tabChat').classList.toggle('on', which === 'chat'); $('tabLib').classList.toggle('on', which === 'lib');
+}
 
+$('enter').onclick = function () {
+  var name = $('name').value.trim(), digits = $('phone').value.replace(/\D/g, '');
+  if (!name) { $('loginErr').textContent = 'اكتب اسمك الأول.'; return; }
+  if (digits.length < 10) { $('loginErr').textContent = 'اكتب رقم موبايل صحيح.'; return; }
+  if (!state.track) { $('loginErr').textContent = 'اختار مسارك.'; return; }
+  state.name = name; $('phone').value = '';
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('hello').textContent = 'أهلاً بيك يا ' + name;
+  drawSubjects(); drawQuick(); drawLib(); greet();
+};
+$('tabChat').onclick = function () { tab('chat'); };
+$('tabLib').onclick = function () { tab('lib'); };
+
+function send() {
+  if (state.busy) return;
+  var text = $('q').value.trim();
+  if (!text) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
+  $('chatErr').textContent = ''; $('q').value = '';
+  add('user', text); state.history.push({ role: 'user', text: text });
+  state.busy = true; $('go').disabled = true;
+  var wait = add('model', '...');
+  fetch('/api/chat', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ subject: state.subject, track: state.track, messages: state.history.slice(-10) })
+  }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
+      wait.textContent = x.j.text; state.history.push({ role: 'model', text: x.j.text });
+    })
+    .catch(function (e) { wait.remove(); state.history.pop(); $('chatErr').textContent = e.message || 'حصلت مشكلة. جرب تاني.'; })
+    .then(function () { state.busy = false; $('go').disabled = false; });
+}
+$('go').onclick = send;
+$('q').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+drawTracks();
+</script>
 </body>
 </html>
