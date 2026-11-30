@@ -74,7 +74,13 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 #chatView #quick { padding: 0 14px 4px; }
 #chatView .send { padding: 6px 14px; }
 #chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
-#attachBtn { padding: 12px 14px; background: var(--nav); color: var(--text); border: 1px solid var(--border); }
+#micBtn.recOn { background: var(--err); color: #000; }
+#recInd { padding: 0 14px 4px; font-size: 13px; color: var(--err); }
+#thumbs .pill { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 6px 10px; font-size: 13px; color: var(--text); }
+#thumbs .pill .x { position: static; width: 18px; height: 18px; font-size: 12px; }
+audio.bub { display: block; width: 100%; margin-bottom: 6px; }
+button.speak { display: block; margin-top: 6px; background: none; border: 1px solid var(--border); color: var(--accent2); padding: 4px 10px; font-size: 12px; border-radius: 14px; }
+.bubfile { display: block; font-size: 13px; margin-bottom: 6px; }
 #pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--accent2); color: var(--accent2); padding: 8px 12px; font-size: 13px; font-weight: bold; }
 #pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 #thumbs { padding: 0 14px 4px; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -143,13 +149,15 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
   <div id="pdfHint" class="hidden">💡 عايز تحفظ الشرح ملف؟ دوس "حفظ PDF" اللي فوق.</div>
   <div id="msgs" aria-live="polite"></div>
   <div class="row" id="quick"></div>
+  <div id="recInd" class="hidden"></div>
   <div id="thumbs"></div>
   <div class="send">
     <input id="q" type="text" placeholder="اكتب سؤالك..." autocomplete="off">
-    <button id="attachBtn" type="button" title="ابعت صورة">📎</button>
+    <button id="micBtn" type="button" title="سجل صوتك">🎙️</button>
     <button id="go">إرسال</button>
   </div>
   <input type="file" id="imgPick" accept="image/*" multiple style="display:none">
+  <input type="file" id="pdfPick" accept="application/pdf" style="display:none">
   <p class="err" id="chatErr" role="alert"></p>
   <p class="note">ممكن المدرس يغلط، فراجع المعلومة المهمة في كتابك.</p>
 </div>
@@ -187,6 +195,8 @@ var LESSONS = {
 
 var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
 var pending = [];
+var pendingAudio = null, pendingFile = null;
+var rec = null, recChunks = [], recTimer = null, recStart = 0;
 var $ = function (id) { return document.getElementById(id); };
 
 function applyTheme(t) {
@@ -227,6 +237,11 @@ function drawQuick() {
     b.onclick = function () { $('q').value = q[1] + state.subject + ': '; $('q').focus(); };
     box.appendChild(b);
   });
+  var bImg = document.createElement('button'); bImg.className = 'chip'; bImg.textContent = '📎 صورة';
+  bImg.onclick = function () { $('imgPick').click(); };
+  var bPdf = document.createElement('button'); bPdf.className = 'chip'; bPdf.textContent = '📄 ملف PDF';
+  bPdf.onclick = function () { $('pdfPick').click(); };
+  box.appendChild(bImg); box.appendChild(bPdf);
 }
 function clean(t) {
   return String(t)
@@ -238,14 +253,39 @@ function clean(t) {
     .replace(/\\\(|\\\)|\\\[|\\\]/g, '')
     .replace(/\^\{([^}]*)\}/g, '^$1');
 }
-function add(role, text, images) {
+function speakText(t) {
+  if (!('speechSynthesis' in window)) { $('chatErr').textContent = 'المتصفح ده مش بيدعم القراءة الصوتية.'; return; }
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(t);
+  u.lang = 'ar-EG';
+  var vs = speechSynthesis.getVoices();
+  var v = null;
+  for (var i = 0; i < vs.length; i++) { if (/ar[-_]eg/i.test(vs[i].lang)) { v = vs[i]; break; } }
+  if (!v) { for (var j = 0; j < vs.length; j++) { if (/^ar/i.test(vs[j].lang)) { v = vs[j]; break; } } }
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) { speechSynthesis.getVoices(); }
+function addSpeakBtn(p, text) {
+  var sp = document.createElement('button'); sp.className = 'speak'; sp.textContent = '🔊 اسمع';
+  sp.onclick = function () { speakText(text); };
+  p.appendChild(sp);
+}
+function add(role, text, images, extras) {
   var p = document.createElement('p'); p.className = 'm ' + (role === 'user' ? 'u' : 't');
   if (images && images.length) {
     images.forEach(function (im) {
       var g = document.createElement('img'); g.src = im.url; g.className = 'bub'; p.appendChild(g);
     });
   }
+  if (extras && extras.audio) {
+    var au = document.createElement('audio'); au.controls = true; au.src = extras.audio; au.className = 'bub'; p.appendChild(au);
+  }
+  if (extras && extras.fileName) {
+    var f = document.createElement('span'); f.className = 'bubfile'; f.textContent = '📄 ' + extras.fileName; p.appendChild(f);
+  }
   if (text) p.appendChild(document.createTextNode(text));
+  if (role === 'model' && text && text !== '...') addSpeakBtn(p, text);
   $('msgs').appendChild(p); $('msgs').scrollTop = $('msgs').scrollHeight; return p;
 }
 function drawThumbs() {
@@ -257,6 +297,18 @@ function drawThumbs() {
     x.onclick = function () { pending.splice(i, 1); drawThumbs(); };
     d.appendChild(x); box.appendChild(d);
   });
+  if (pendingAudio) {
+    var a = document.createElement('span'); a.className = 'pill'; a.textContent = '🎙️ تسجيل صوتي جاهز ';
+    var ax = document.createElement('button'); ax.className = 'x'; ax.textContent = '×';
+    ax.onclick = function () { pendingAudio = null; drawThumbs(); };
+    a.appendChild(ax); box.appendChild(a);
+  }
+  if (pendingFile) {
+    var pf = document.createElement('span'); pf.className = 'pill'; pf.textContent = '📄 ' + pendingFile.name + ' ';
+    var fx = document.createElement('button'); fx.className = 'x'; fx.textContent = '×';
+    fx.onclick = function () { pendingFile = null; drawThumbs(); };
+    pf.appendChild(fx); box.appendChild(pf);
+  }
 }
 function addImageFile(file) {
   if (!file) return;
@@ -397,7 +449,53 @@ $('tabQ').onclick = function () { tab('quiz'); };
 $('subjBtn').onclick = function () { openSheet('اختار المادة', SUBJECTS, state.subject, pickSubject); };
 $('openChat').onclick = function () { location.hash = '#chat'; route(); };
 $('backBtn').onclick = function () { if (history.length > 1) history.back(); else location.hash = ''; };
-$('attachBtn').onclick = function () { $('imgPick').click(); };
+$('pdfPick').onchange = function () {
+  var f = $('pdfPick').files[0]; $('pdfPick').value = '';
+  if (!f) return;
+  if (f.type !== 'application/pdf') { $('chatErr').textContent = 'الملف لازم يبقى PDF.'; return; }
+  if (f.size > 1800000) { $('chatErr').textContent = 'الملف كبير أوي (أكتر من 1.8 ميجا). صوّر الصفحة أحسن.'; return; }
+  var rd = new FileReader();
+  rd.onload = function () {
+    pendingFile = { data: String(rd.result).split(',')[1], mimeType: 'application/pdf', name: f.name };
+    $('chatErr').textContent = ''; drawThumbs();
+  };
+  rd.readAsDataURL(f);
+};
+$('micBtn').onclick = function () {
+  if (rec) { rec.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { $('chatErr').textContent = 'المتصفح ده مش بيدعم تسجيل الصوت.'; return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var mime = '';
+    ['audio/webm', 'audio/mp4', 'audio/ogg'].forEach(function (m) { if (!mime && MediaRecorder.isTypeSupported(m)) mime = m; });
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+    catch (e) { rec = new MediaRecorder(stream); }
+    recChunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    rec.onstop = function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      clearInterval(recTimer); $('recInd').classList.add('hidden');
+      $('micBtn').textContent = '🎙️'; $('micBtn').classList.remove('recOn');
+      var blob = new Blob(recChunks, { type: rec.mimeType || mime || 'audio/webm' });
+      rec = null;
+      if (blob.size > 1400000) { $('chatErr').textContent = 'التسجيل طويل أوي. خليه أقل من دقيقة تقريباً.'; return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        pendingAudio = { data: String(rd.result).split(',')[1], mimeType: blob.type.split(';')[0], url: URL.createObjectURL(blob) };
+        drawThumbs();
+      };
+      rd.readAsDataURL(blob);
+    };
+    rec.start();
+    recStart = Date.now();
+    $('recInd').classList.remove('hidden');
+    $('micBtn').textContent = '⏹️'; $('micBtn').classList.add('recOn');
+    recTimer = setInterval(function () {
+      var s = Math.floor((Date.now() - recStart) / 1000);
+      $('recInd').textContent = '🔴 بيسجل... ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + ' — دوس ⏹️ لما تخلص';
+      if (s >= 90 && rec) rec.stop();
+    }, 1000);
+  }).catch(function () { $('chatErr').textContent = 'مقدرتش أفتح المايك. اسمح بالمايكروفون من إعدادات المتصفح.'; });
+};
 $('imgPick').onchange = function () {
   var fs = $('imgPick').files;
   for (var i = 0; i < fs.length; i++) addImageFile(fs[i]);
@@ -428,14 +526,18 @@ function send() {
   if (state.busy) return;
   var text = $('q').value.trim();
   var imgs = pending.slice();
-  if (!text && !imgs.length) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
-  if (!text) text = 'اشرحلي اللي في الصورة دي.';
+  var aud = pendingAudio, fl = pendingFile;
+  if (!text && !imgs.length && !aud && !fl) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
+  if (!text) text = aud ? 'ده تسجيل صوتي مني. اسمعه ورد عليا.' : (fl ? 'ده ملف PDF. اقراه وساعدني فيه.' : 'اشرحلي اللي في الصورة دي.');
   $('chatErr').textContent = ''; $('q').value = '';
-  add('user', text, imgs); state.history.push({ role: 'user', text: text });
+  add('user', text, imgs, { audio: aud ? aud.url : null, fileName: fl ? fl.name : null });
+  state.history.push({ role: 'user', text: text });
   state.busy = true; $('go').disabled = true;
   var wait = add('model', '...');
   var payload = { subject: state.subject, track: state.track, messages: state.history.slice(-10) };
   if (imgs.length) payload.images = imgs.map(function (im) { return { data: im.data, mimeType: im.mimeType }; });
+  if (aud) payload.audio = { data: aud.data, mimeType: aud.mimeType };
+  if (fl) payload.file = { data: fl.data, mimeType: fl.mimeType, name: fl.name };
   fetch('/api/chat', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload)
@@ -443,7 +545,8 @@ function send() {
     .then(function (x) {
       if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
       var reply = clean(x.j.text); wait.textContent = reply; state.history.push({ role: 'model', text: reply });
-      pending = []; drawThumbs();
+      addSpeakBtn(wait, reply);
+      pending = []; pendingAudio = null; pendingFile = null; drawThumbs();
     })
     .catch(function (e) { wait.remove(); state.history.pop(); $('chatErr').textContent = e.message || 'حصلت مشكلة. جرب تاني.'; })
     .then(function () { state.busy = false; $('go').disabled = false; });
