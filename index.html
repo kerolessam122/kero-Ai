@@ -7,31 +7,93 @@
 <title>Kero AI</title>
 <style>
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #101827; color: #fff; }
-header { background: #172438; padding: 18px; text-align: center; border-bottom: 1px solid #293950; }
-header h1 { color: #48c6ef; margin: 0; font-size: 28px; }
-header p { color: #b6c4d8; margin: 6px 0 0; }
+:root, body[data-theme=night] {
+  --bg: #0e1626; --panel: #16233a; --card: #1b2a40; --border: #30435d; --border-soft: #22344c;
+  --text: #f2f6fb; --muted: #9db1c7; --accent: #16a6d9; --accent2: #48c6ef; --on-accent: #fff;
+  --nav: #243650; --input-bg: #0f1a2b; --input-text: #fff; --err: #ff8a8a; --overlay: rgba(4,10,18,.72);
+  --tab-on: var(--accent); --tab-on-text: var(--on-accent);
+}
+body[data-theme=paper] {
+  --bg: #f6f3ea; --panel: #fffdf6; --card: #ffffff; --border: #e0d9c6; --border-soft: #eae4d3;
+  --text: #22303c; --muted: #6f7d89; --accent: #0f766e; --accent2: #0f766e; --on-accent: #fff;
+  --nav: #ece6d4; --input-bg: #ffffff; --input-text: #22303c; --err: #c0452f; --overlay: rgba(60,55,40,.45);
+  --tab-on: var(--accent); --tab-on-text: var(--on-accent);
+}
+body[data-theme=warm] {
+  --bg: #17120c; --panel: #211a11; --card: #251d13; --border: #40351f; --border-soft: #322918;
+  --text: #f6efe1; --muted: #bda888; --accent: #d9a441; --accent2: #ecc16a; --on-accent: #241a05;
+  --nav: #2c2314; --input-bg: #120d07; --input-text: #f6efe1; --err: #ff9a7a; --overlay: rgba(10,7,3,.72);
+  --tab-on: var(--accent); --tab-on-text: var(--on-accent);
+}
+body[data-theme=red] {
+  --bg: #131013; --panel: #1d1819; --card: #211b1c; --border: #3d3234; --border-soft: #2c2426;
+  --text: #f7f0f0; --muted: #b3a1a3; --accent: #f0b429; --accent2: #e5484d; --on-accent: #2a1c05;
+  --nav: #292122; --input-bg: #0e0b0c; --input-text: #f7f0f0; --err: #ff8a8a; --overlay: rgba(8,5,6,.74);
+  --tab-on: #c0392b; --tab-on-text: #fff;
+}
+body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
+header { background: var(--panel); padding: 18px; text-align: center; border-bottom: 1px solid var(--border); }
+header h1 { color: var(--accent2); margin: 0; font-size: 28px; }
+header p { color: var(--muted); margin: 6px 0 0; }
 .wrap { max-width: 700px; margin: 0 auto; padding: 16px; }
-.card { background: #1d2c42; border: 1px solid #30435d; border-radius: 15px; padding: 16px; margin-bottom: 14px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 16px; margin-bottom: 14px; }
 h2, h3 { margin: 0 0 10px; }
-label { display: block; margin: 10px 0 4px; color: #b6c4d8; }
-input[type=text], input[type=tel] { width: 100%; padding: 14px; border-radius: 10px; border: none; outline: none; font-size: 16px; }
-button { padding: 12px 16px; background: #16a6d9; color: #fff; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
-button.chip { background: #243650; border: 1px solid #30435d; margin: 4px 0 0 6px; }
-button.chip.on { background: #16a6d9; border-color: #16a6d9; }
+label { display: block; margin: 10px 0 4px; color: var(--muted); }
+input[type=text], input[type=tel] { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--border); outline: none; font-size: 16px; background: var(--input-bg); color: var(--input-text); }
+button { padding: 12px 16px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
+button.chip { background: transparent; border: 1px solid var(--border); color: var(--muted); margin: 4px 0 0 6px; padding: 10px 14px; font-size: 14px; }
+button.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary { width: 100%; padding: 14px; font-size: 16px; font-weight: bold; margin-top: 10px; }
+button.picks { display: block; width: 100%; text-align: right; background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 14px; font-size: 16px; margin: 0; }
+button.picks::after { content: ' ▾'; color: var(--accent2); }
+.sheetWrap { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.sheet { background: var(--panel); border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto; padding: 14px 14px 24px; }
+.sheet h3 { margin: 2px 0 8px; font-size: 16px; color: var(--accent2); }
+.sheet button.opt { display: block; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--border-soft); border-radius: 0; color: var(--text); padding: 13px 6px; font-size: 15px; }
+.sheet button.opt.on { color: var(--accent2); font-weight: bold; }
+.sheet button.cancel { width: 100%; margin-top: 12px; background: var(--nav); color: var(--text); }
 .row { display: flex; flex-wrap: wrap; }
-.note { color: #b6c4d8; font-size: 13px; margin-top: 10px; }
-.err { color: #ff8a8a; margin: 8px 0 0; min-height: 1em; }
+.note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.err { color: var(--err); margin: 8px 0 0; min-height: 1em; }
 #msgs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 55vh; overflow-y: auto; }
 .m { margin: 0; padding: 10px 14px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; line-height: 1.7; }
-.m.t { background: #172438; align-self: flex-start; border: 1px solid #30435d; }
-.m.u { background: #16a6d9; align-self: flex-end; }
+.m.t { background: var(--panel); align-self: flex-start; border: 1px solid var(--border); color: var(--text); }
+.m.u { background: var(--accent); align-self: flex-end; color: var(--on-accent); }
 .send { display: flex; gap: 8px; }
 .send input { flex: 1; }
 nav { display: flex; gap: 8px; margin-bottom: 14px; }
-nav button { flex: 1; background: #243650; }
-nav button.on { background: #16a6d9; }
-a.book { display: inline-block; background: #243650; border: 1px solid #30435d; color: #fff; text-decoration: none; padding: 12px 16px; border-radius: 10px; margin: 6px 0 0 8px; }
+nav button { flex: 1; background: var(--nav); color: var(--text); }
+nav button.on { background: var(--tab-on); color: var(--tab-on-text); }
+a.book { display: inline-block; background: var(--nav); border: 1px solid var(--border); color: var(--text); text-decoration: none; padding: 12px 16px; border-radius: 10px; margin: 6px 0 0 8px; }
+#chatView { position: fixed; inset: 0; height: 100dvh; background: var(--bg); z-index: 40; display: flex; flex-direction: column; }
+#chatView.hidden { display: none; }
+.chatTop { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.chatTop .subj { color: var(--accent2); font-size: 14px; font-weight: bold; }
+#backBtn { background: none; border: 1px solid var(--border); color: var(--text); padding: 8px 14px; font-size: 14px; }
+#chatView #msgs { flex: 1; max-height: none; overflow-y: auto; padding: 14px; margin: 0; }
+#chatView #quick { padding: 0 14px 4px; }
+#chatView .send { padding: 6px 14px; }
+#chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
+#attachBtn { padding: 12px 14px; background: var(--nav); color: var(--text); border: 1px solid var(--border); }
+#pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--border); color: var(--accent2); padding: 8px 14px; font-size: 14px; font-weight: bold; }
+#thumbs { padding: 0 14px 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+#thumbs .th { position: relative; }
+#thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+#thumbs .x { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--err); color: #000; font-size: 13px; line-height: 1; }
+img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6px; }
+#printView { display: none; }
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  body > *:not(#printView) { display: none !important; }
+  #printView { display: block; direction: rtl; color: #000; background: #fff; font-family: Tahoma, Arial, sans-serif; padding: 20px; }
+  #printView h1 { font-size: 20px; margin: 0 0 4px; }
+  #printView .pdate { color: #444; font-size: 13px; margin: 0 0 16px; }
+  #printView .pq { font-weight: bold; margin: 14px 0 4px; }
+  #printView .pa { margin: 0 0 6px; line-height: 1.9; white-space: pre-wrap; }
+}
+.themeRow { margin: -8px 0 14px; font-size: 13px; color: var(--muted); }
+.tbtn { background: none; border: none; color: var(--accent2); padding: 2px 6px; font-size: 13px; text-decoration: underline; }
+.tbtn.on { font-weight: bold; color: var(--text); text-decoration: none; }
 .hidden { display: none; }
 </style>
 </head>
@@ -40,48 +102,57 @@ a.book { display: inline-block; background: #243650; border: 1px solid #30435d; 
 <div class="wrap">
 
 <div id="login" class="card">
-  <h2>تسجيل الدخول</h2>
-  <label for="name">الاسم</label>
+  <h2>أهلاً بيك 👋</h2>
+  <label for="name">اسمك</label>
   <input id="name" type="text" autocomplete="off">
-  <label for="phone">رقم الموبايل</label>
+  <label for="phone">موبايلك</label>
   <input id="phone" type="tel" autocomplete="off">
-  <label>المسار</label>
+  <label>مسارك</label>
   <div class="row" id="tracks"></div>
   <p class="err" id="loginErr" role="alert"></p>
-  <button id="enter">دخول</button>
-  <p class="note">الاسم والمسار والمادة بيتخزنوا على جهازك انت بس، مش على السيرفر، وعشان كده مش هتحتاج تسجل كل مرة. رقم الموبايل مش بيتخزن ولا بيتبعت لأي حد. الذكاء الاصطناعي بيستلم سؤالك والمادة والمسار بس.</p>
+  <button id="enter" class="primary">يلا نبدأ</button>
+  <p class="note">اسمك ومسارك ومادتك بيتخزنوا على جهازك بس، مش على سيرفر، عشان متسجلش كل مرة. رقم الموبايل مش بيتخزن خالص، والمدرس بيوصله سؤالك والمادة والمسار بس.</p>
 </div>
 
 <div id="app" class="hidden">
   <h2 id="hello"></h2>
-  <p style="margin:-8px 0 14px;font-size:13px"><a href="#" id="logout" style="color:#7d8ea6;">تسجيل خروج</a></p>
+  <p style="margin:-8px 0 4px;font-size:13px"><a href="#" id="logout" style="color:var(--muted);">تسجيل خروج</a></p>
+  <p class="themeRow">المظهر: <button class="tbtn" data-t="night">ليلي</button>· <button class="tbtn" data-t="paper">ورقي</button>· <button class="tbtn" data-t="warm">دافئ</button>· <button class="tbtn" data-t="red">أحمر</button></p>
   <div class="card">
-    <h3>المادة</h3>
-    <div class="row" id="subjects"></div>
+    <button id="subjBtn" class="picks"></button>
   </div>
+  <button id="openChat" class="primary" style="margin:0 0 14px;">💬 كلم مدرسك</button>
   <nav>
-    <button id="tabChat" class="on">المدرس</button>
-    <button id="tabLib">المكتبة</button>
+    <button id="tabLib" class="on">المكتبة</button>
     <button id="tabQ">أسئلة</button>
   </nav>
 
-  <div id="chat" class="card">
-    <h3>اسأل مدرسك الذكي</h3>
-    <div class="row" id="quick"></div>
-    <div id="msgs" aria-live="polite"></div>
-    <div class="send">
-      <input id="q" type="text" placeholder="اكتب سؤالك هنا..." autocomplete="off">
-      <button id="go">إرسال</button>
-    </div>
-    <p class="err" id="chatErr" role="alert"></p>
-    <p class="note">المدرس ذكاء اصطناعي وممكن يغلط. راجع المعلومة المهمة في كتابك.</p>
-  </div>
-
-  <div id="lib" class="card hidden"></div>
+  <div id="lib" class="card"></div>
 
   <div id="quiz" class="card hidden"></div>
 </div>
 </div>
+
+<div id="chatView" class="hidden">
+  <div class="chatTop">
+    <button id="backBtn">→ رجوع</button>
+    <span class="subj" id="chatSubj"></span>
+    <button id="pdfBtn" type="button">PDF</button>
+  </div>
+  <div id="msgs" aria-live="polite"></div>
+  <div class="row" id="quick"></div>
+  <div id="thumbs"></div>
+  <div class="send">
+    <input id="q" type="text" placeholder="اكتب سؤالك..." autocomplete="off">
+    <button id="attachBtn" type="button" title="ابعت صورة">📎</button>
+    <button id="go">إرسال</button>
+  </div>
+  <input type="file" id="imgPick" accept="image/*" multiple style="display:none">
+  <p class="err" id="chatErr" role="alert"></p>
+  <p class="note">ممكن المدرس يغلط، فراجع المعلومة المهمة في كتابك.</p>
+</div>
+
+<div id="printView"></div>
 
 <script>
 var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية'];
@@ -113,7 +184,23 @@ var LESSONS = {
 };
 
 var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
+var pending = [];
 var $ = function (id) { return document.getElementById(id); };
+
+function applyTheme(t) {
+  if (['night', 'paper', 'warm', 'red'].indexOf(t) < 0) t = 'red';
+  document.body.setAttribute('data-theme', t);
+  try { localStorage.setItem('keroTheme', t); } catch (e) {}
+  var bs = document.querySelectorAll('.tbtn');
+  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-t') === t);
+}
+var themeBtns = document.querySelectorAll('.tbtn');
+for (var ti = 0; ti < themeBtns.length; ti++) {
+  themeBtns[ti].onclick = function () { applyTheme(this.getAttribute('data-t')); };
+}
+var savedTheme = 'red';
+try { savedTheme = localStorage.getItem('keroTheme') || 'red'; } catch (e) {}
+applyTheme(savedTheme);
 
 function chips(box, items, current, onPick) {
   box.innerHTML = '';
@@ -126,7 +213,11 @@ function chips(box, items, current, onPick) {
   });
 }
 function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { state.track = t; drawTracks(); }); }
-function drawSubjects() { chips($('subjects'), SUBJECTS, state.subject, function (s) { state.subject = s; state.history = []; state.lesson = ''; $('msgs').innerHTML = ''; saveUser(); greet(); drawSubjects(); drawLib(); drawQuiz(); }); }
+function drawSubjectBtn() { $('subjBtn').textContent = 'المادة: ' + state.subject; }
+function pickSubject(s) {
+  state.subject = s; state.history = []; state.lesson = ''; $('msgs').innerHTML = '';
+  saveUser(); greet(); drawSubjectBtn(); drawLib(); drawQuiz(); route();
+}
 function drawQuick() {
   var box = $('quick'); box.innerHTML = '';
   QUICK.forEach(function (q) {
@@ -145,29 +236,78 @@ function clean(t) {
     .replace(/\\\(|\\\)|\\\[|\\\]/g, '')
     .replace(/\^\{([^}]*)\}/g, '^$1');
 }
-function add(role, text) {
-  var p = document.createElement('p'); p.className = 'm ' + (role === 'user' ? 'u' : 't'); p.textContent = text;
+function add(role, text, images) {
+  var p = document.createElement('p'); p.className = 'm ' + (role === 'user' ? 'u' : 't');
+  if (images && images.length) {
+    images.forEach(function (im) {
+      var g = document.createElement('img'); g.src = im.url; g.className = 'bub'; p.appendChild(g);
+    });
+  }
+  if (text) p.appendChild(document.createTextNode(text));
   $('msgs').appendChild(p); $('msgs').scrollTop = $('msgs').scrollHeight; return p;
 }
-function greet() { add('model', 'أهلاً بيك! أنا مدرسك في ' + state.subject + '. اسألني أو اختار من الأزرار اللي فوق.'); }
+function drawThumbs() {
+  var box = $('thumbs'); box.innerHTML = '';
+  pending.forEach(function (im, i) {
+    var d = document.createElement('div'); d.className = 'th';
+    var g = document.createElement('img'); g.src = im.url; d.appendChild(g);
+    var x = document.createElement('button'); x.className = 'x'; x.textContent = '×';
+    x.onclick = function () { pending.splice(i, 1); drawThumbs(); };
+    d.appendChild(x); box.appendChild(d);
+  });
+}
+function addImageFile(file) {
+  if (!file) return;
+  if (pending.length >= 2) { $('chatErr').textContent = 'صورتين بحد أقصى.'; return; }
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function () {
+    var s = Math.min(1, 1024 / Math.max(img.width, img.height));
+    var w = Math.max(1, Math.round(img.width * s)), h = Math.max(1, Math.round(img.height * s));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    var dataUrl = c.toDataURL('image/jpeg', 0.8);
+    pending.push({ data: dataUrl.split(',')[1], mimeType: 'image/jpeg', url: dataUrl });
+    $('chatErr').textContent = ''; drawThumbs();
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); $('chatErr').textContent = 'الصورة دي مش شغالة. جرب صورة تانية.'; };
+  img.src = url;
+}
+function greet() { add('model', 'أهلاً! أنا مدرسك في ' + state.subject + '. اسألني أي حاجة أو اختار زرار من فوق.'); }
 function drawLib() {
   var box = $('lib'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
-  var p = document.createElement('p'); p.textContent = 'كتاب الطالب للصف التاني بكالوريا (ملفات PDF لكتب الوزارة).'; box.appendChild(p);
+  var p = document.createElement('p'); p.textContent = 'كتب الوزارة للصف التاني بكالوريا، PDF.'; box.appendChild(p);
   [1, 2].forEach(function (n) {
     var a = document.createElement('a'); a.className = 'book'; a.target = '_blank'; a.rel = 'noopener';
     a.href = BASE + FILES[state.subject] + n + '.pdf'; a.textContent = n === 1 ? 'الجزء الأول' : 'الجزء التاني'; box.appendChild(a);
   });
   var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
-  var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع المكتبة الإلكترونية للوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
+  var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع الوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
+}
+function closeSheet() { var w = $('sheetWrap'); if (w) w.remove(); }
+function openSheet(title, items, current, onPick) {
+  closeSheet();
+  var w = document.createElement('div'); w.className = 'sheetWrap'; w.id = 'sheetWrap';
+  w.onclick = function (e) { if (e.target === w) closeSheet(); };
+  var s = document.createElement('div'); s.className = 'sheet';
+  var h = document.createElement('h3'); h.textContent = title; s.appendChild(h);
+  items.forEach(function (it) {
+    var b = document.createElement('button'); b.className = 'opt' + (it === current ? ' on' : ''); b.textContent = it;
+    b.onclick = function () { onPick(it); closeSheet(); };
+    s.appendChild(b);
+  });
+  var c = document.createElement('button'); c.className = 'cancel'; c.textContent = 'إلغاء'; c.onclick = closeSheet;
+  s.appendChild(c); w.appendChild(s); document.body.appendChild(w);
 }
 function drawQuiz() {
   var box = $('quiz'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'أسئلة: ' + state.subject; box.appendChild(h);
 
   var s1 = document.createElement('p'); s1.className = 'note'; s1.style.marginTop = '0';
-  s1.textContent = 'مصادر أسئلة رسمية (من الوزارة):'; box.appendChild(s1);
+  s1.textContent = 'أسئلة رسمية من الوزارة:'; box.appendChild(s1);
   var a1 = document.createElement('a'); a1.className = 'book'; a1.target = '_blank'; a1.rel = 'noopener';
   a1.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
   a1.textContent = 'كتاب الأداءات والتقييمات (PDF)'; box.appendChild(a1);
@@ -175,24 +315,31 @@ function drawQuiz() {
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
 
   var s2 = document.createElement('p'); s2.className = 'note'; s2.style.marginTop = '18px';
-  s2.textContent = 'أسئلة تدريب من المدرس الذكي:'; box.appendChild(s2);
-  var lc = document.createElement('div'); lc.className = 'row'; lc.id = 'lessonChips'; box.appendChild(lc);
-  chips(lc, LESSONS[state.subject] || [], state.lesson, function (l) {
-    state.lesson = (state.lesson === l) ? '' : l; $('lessonInput').value = state.lesson; drawQuiz();
-  });
+  s2.textContent = 'تدريب من المدرس:'; box.appendChild(s2);
+  var lb = document.createElement('button'); lb.className = 'picks'; lb.id = 'lessonBtn';
+  lb.textContent = state.lesson ? ('الدرس: ' + state.lesson) : 'اختار الدرس';
+  lb.onclick = function () {
+    openSheet('اختار الدرس', LESSONS[state.subject] || [], state.lesson, function (l) {
+      state.lesson = l; drawQuiz();
+    });
+  };
+  box.appendChild(lb);
   var inp = document.createElement('input'); inp.type = 'text'; inp.id = 'lessonInput'; inp.autocomplete = 'off';
-  inp.placeholder = 'أو اكتب اسم الدرس بنفسك...'; inp.value = state.lesson; inp.style.marginTop = '10px';
-  inp.oninput = function () { state.lesson = inp.value; };
+  inp.placeholder = 'أو اكتب اسم الدرس...'; inp.value = state.lesson; inp.style.marginTop = '10px';
+  inp.oninput = function () {
+    state.lesson = inp.value;
+    var v = inp.value.trim(); lb.textContent = v ? ('الدرس: ' + v) : 'اختار الدرس';
+  };
   box.appendChild(inp);
   var er = document.createElement('p'); er.className = 'err'; er.id = 'quizErr'; er.setAttribute('role', 'alert'); box.appendChild(er);
   var row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '6px';
-  var b1 = document.createElement('button'); b1.className = 'chip'; b1.textContent = 'أسئلة تدريب متدرجة';
+  var b1 = document.createElement('button'); b1.className = 'primary'; b1.textContent = 'أسئلة تدريب متدرجة';
   b1.onclick = function () { askAI('train'); };
-  var b2 = document.createElement('button'); b2.className = 'chip'; b2.textContent = 'كويز قصير';
+  var b2 = document.createElement('button'); b2.className = 'chip'; b2.style.width = '100%'; b2.textContent = 'كويز قصير';
   b2.onclick = function () { askAI('quiz'); };
   row.appendChild(b1); row.appendChild(b2); box.appendChild(row);
   var n = document.createElement('p'); n.className = 'note';
-  n.textContent = 'الأسئلة والكويزات دي مولّدة بالذكاء الاصطناعي، مش من كتاب رسمي، وممكن يكون فيها غلط. الأسئلة الرسمية في كتاب الأداءات والتقييمات اللي فوق.';
+  n.textContent = 'التدريب والكويز مولّدين بالذكاء الاصطناعي، مش من كتاب رسمي، وممكن يغلطوا. الأسئلة الرسمية في الكتاب اللي فوق.';
   box.appendChild(n);
 }
 function askAI(kind) {
@@ -206,12 +353,21 @@ function askAI(kind) {
   } else {
     text = 'اعمللي تدريب على "' + lesson + '" في مادة ' + state.subject + trackBit + ': مجموعة أسئلة متدرجة من السهل للصعب (سهل ← متوسط ← صعب)، ومتنوعة الأنماط: اختيار من متعدد وصح وغلط وأكمل ومسألة أو سؤال مقالي. اكتب مستوى كل سؤال جنبه، وبعد الأسئلة حط الإجابات النموذجية. وابدأ ردك بسطر: "أسئلة مولّدة بالذكاء الاصطناعي، مش من كتاب رسمي".';
   }
-  tab('chat'); $('q').value = text; send();
+  location.hash = '#chat'; route(); $('q').value = text; send();
 }
 function tab(which) {
-  $('chat').classList.toggle('hidden', which !== 'chat'); $('lib').classList.toggle('hidden', which !== 'lib'); $('quiz').classList.toggle('hidden', which !== 'quiz');
-  $('tabChat').classList.toggle('on', which === 'chat'); $('tabLib').classList.toggle('on', which === 'lib'); $('tabQ').classList.toggle('on', which === 'quiz');
+  $('lib').classList.toggle('hidden', which !== 'lib'); $('quiz').classList.toggle('hidden', which !== 'quiz');
+  $('tabLib').classList.toggle('on', which === 'lib'); $('tabQ').classList.toggle('on', which === 'quiz');
 }
+function route() {
+  var inChat = location.hash === '#chat' && !$('app').classList.contains('hidden');
+  $('chatView').classList.toggle('hidden', !inChat);
+  if (inChat) {
+    $('chatSubj').textContent = 'مدرسك في ' + state.subject;
+    if (!$('msgs').children.length) greet();
+  }
+}
+window.addEventListener('hashchange', route);
 
 function saveUser() {
   try { localStorage.setItem('keroUser', JSON.stringify({ name: state.name, track: state.track, subject: state.subject })); } catch (e) {}
@@ -223,19 +379,41 @@ function enterApp(name) {
   state.name = name;
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('hello').textContent = 'أهلاً بيك يا ' + name;
-  drawSubjects(); drawQuick(); drawLib(); drawQuiz(); greet();
+  drawSubjectBtn(); drawQuick(); drawLib(); drawQuiz(); greet(); route();
 }
 
 $('enter').onclick = function () {
   var name = $('name').value.trim(), digits = $('phone').value.replace(/\D/g, '');
   if (!name) { $('loginErr').textContent = 'اكتب اسمك الأول.'; return; }
-  if (digits.length < 10) { $('loginErr').textContent = 'اكتب رقم موبايل صحيح.'; return; }
+  if (digits.length < 10) { $('loginErr').textContent = 'اكتب رقم موبايل صح.'; return; }
   if (!state.track) { $('loginErr').textContent = 'اختار مسارك.'; return; }
   state.name = name; $('phone').value = ''; saveUser(); enterApp(name);
 };
-$('tabChat').onclick = function () { tab('chat'); };
 $('tabLib').onclick = function () { tab('lib'); };
 $('tabQ').onclick = function () { tab('quiz'); };
+$('subjBtn').onclick = function () { openSheet('اختار المادة', SUBJECTS, state.subject, pickSubject); };
+$('openChat').onclick = function () { location.hash = '#chat'; route(); };
+$('backBtn').onclick = function () { if (history.length > 1) history.back(); else location.hash = ''; };
+$('attachBtn').onclick = function () { $('imgPick').click(); };
+$('imgPick').onchange = function () {
+  var fs = $('imgPick').files;
+  for (var i = 0; i < fs.length; i++) addImageFile(fs[i]);
+  $('imgPick').value = '';
+};
+$('pdfBtn').onclick = function () {
+  if (!state.history.length) { $('chatErr').textContent = 'مفيش كلام لسه يتحفظ.'; return; }
+  var pv = $('printView'); pv.innerHTML = '';
+  var h1 = document.createElement('h1'); h1.textContent = 'Kero AI — مذاكرة ' + state.subject; pv.appendChild(h1);
+  var d = document.createElement('p'); d.className = 'pdate';
+  d.textContent = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + (state.name ? ' — ' + state.name : '');
+  pv.appendChild(d);
+  state.history.forEach(function (m) {
+    var p = document.createElement('p'); p.className = m.role === 'user' ? 'pq' : 'pa';
+    var b = document.createElement('strong'); b.textContent = m.role === 'user' ? 'سؤالك: ' : 'المدرس: ';
+    p.appendChild(b); p.appendChild(document.createTextNode(m.text)); pv.appendChild(p);
+  });
+  window.print();
+};
 $('logout').onclick = function (e) {
   e.preventDefault();
   try { localStorage.removeItem('keroUser'); } catch (err) {}
@@ -245,18 +423,23 @@ $('logout').onclick = function (e) {
 function send() {
   if (state.busy) return;
   var text = $('q').value.trim();
-  if (!text) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
+  var imgs = pending.slice();
+  if (!text && !imgs.length) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
+  if (!text) text = 'اشرحلي اللي في الصورة دي.';
   $('chatErr').textContent = ''; $('q').value = '';
-  add('user', text); state.history.push({ role: 'user', text: text });
+  add('user', text, imgs); state.history.push({ role: 'user', text: text });
   state.busy = true; $('go').disabled = true;
   var wait = add('model', '...');
+  var payload = { subject: state.subject, track: state.track, messages: state.history.slice(-10) };
+  if (imgs.length) payload.images = imgs.map(function (im) { return { data: im.data, mimeType: im.mimeType }; });
   fetch('/api/chat', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ subject: state.subject, track: state.track, messages: state.history.slice(-10) })
+    body: JSON.stringify(payload)
   }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) {
       if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
       var reply = clean(x.j.text); wait.textContent = reply; state.history.push({ role: 'model', text: reply });
+      pending = []; drawThumbs();
     })
     .catch(function (e) { wait.remove(); state.history.pop(); $('chatErr').textContent = e.message || 'حصلت مشكلة. جرب تاني.'; })
     .then(function () { state.busy = false; $('go').disabled = false; });
@@ -271,6 +454,6 @@ if (savedUser) {
 }
 drawTracks();
 </script>
-<footer style="text-align:center;color:#7d8ea6;font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:#48c6ef;text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
 </html>
