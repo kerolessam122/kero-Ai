@@ -1006,4 +1006,21 @@ drawTracks();
     };
   }
 })();
-</script>```
+</script>
+```<script>
+(function () {
+  var origMic = window.lvStartMic;
+  if (typeof origMic !== 'function') return;
+  window.lvStartMic = function () {
+    return origMic().then(function (s) {
+      var inner = LV.proc.onaudioprocess;
+      LV.proc.onaudioprocess = function (e) {
+        if (LV.sources && LV.sources.length > 0) { LV.talkUntil = Date.now() + 900; return; }
+        if (LV.talkUntil && Date.now() < LV.talkUntil) return;
+        return inner(e);
+      };
+      return s;
+    });
+  };
+})();
+</script>
