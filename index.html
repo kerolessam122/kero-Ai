@@ -967,3 +967,43 @@ drawTracks();
   });
 })();
 </script>
+```<script>
+(function () {
+  var origPlay = window.lvPlay;
+  if (typeof origPlay !== 'function') return;
+  window.lvPlay = function (b64) {
+    try {
+      if (LV.playCtx && LV.playCtx.state === 'suspended') LV.playCtx.resume();
+      if (LV.playCtx) {
+        var now = LV.playCtx.currentTime;
+        if (!LV.nextTime || LV.nextTime < now + 0.12) LV.nextTime = now + 0.12;
+      }
+    } catch (e) {}
+    return origPlay(b64);
+  };
+})();
+</script>```
+```<script>
+(function () {
+  var origPlay = window.lvPlay;
+  if (typeof origPlay === 'function') {
+    window.lvPlay = function (b64) { var r = origPlay(b64); LV.talkUntil = Date.now() + 1200; return r; };
+  }
+  var origMic = window.lvStartMic;
+  if (typeof origMic === 'function') {
+    window.lvStartMic = function () {
+      return origMic().then(function (s) {
+        var inner = LV.proc.onaudioprocess;
+        LV.proc.onaudioprocess = function (e) {
+          if ((LV.sources && LV.sources.length > 0) || (LV.talkUntil && Date.now() < LV.talkUntil)) {
+            LV.talkUntil = Date.now() + 1200;
+            return;
+          }
+          return inner(e);
+        };
+        return s;
+      });
+    };
+  }
+})();
+</script>```
