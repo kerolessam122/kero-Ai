@@ -1024,3 +1024,14 @@ drawTracks();
   };
 })();
 </script>
+```<script>
+(function () {
+  var orig = window.fetchTtsChunk;
+  if (typeof orig !== 'function') return;
+  window.fetchTtsChunk = function (c) {
+    return orig(c).catch(function () {
+      return new Promise(function (r) { setTimeout(r, 1600); }).then(function () { return orig(c); });
+    });
+  };
+})();
+</script>```
