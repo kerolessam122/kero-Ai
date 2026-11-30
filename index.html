@@ -913,3 +913,33 @@ drawTracks();
   window.WebSocket = Patched;
 })();
 </script>
+<script>
+(function(){
+  var Cur = window.WebSocket;
+  function Patched2(url, p) {
+    var ws = p ? new Cur(url, p) : new Cur(url);
+    var origSend = ws.send.bind(ws);
+    var sent = false;
+    ws.send = function (data) {
+      if (!sent && typeof data === 'string') {
+        try {
+          var o = JSON.parse(data);
+          if (o && o.setup) {
+            sent = true;
+            o.setup.generationConfig = o.setup.generationConfig || {};
+            o.setup.generationConfig.speechConfig = o.setup.generationConfig.speechConfig || { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } };
+            o.setup.generationConfig.speechConfig.languageCode = 'ar-EG';
+            o.setup.inputAudioTranscription = { languageCodes: ['ar-EG'] };
+            o.setup.outputAudioTranscription = o.setup.outputAudioTranscription || {};
+            data = JSON.stringify(o);
+          }
+        } catch (e) {}
+      }
+      return origSend(data);
+    };
+    return ws;
+  }
+  Patched2.prototype = Cur.prototype;
+  window.WebSocket = Patched2;
+})();
+</script>
