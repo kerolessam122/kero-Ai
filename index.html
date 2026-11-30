@@ -789,12 +789,11 @@ function startLive() {
     ws.onopen = function () {
       ws.send(JSON.stringify({ setup: {
         model: 'models/gemini-3.8-live',
-        responseModalities: ['AUDIO'],
         systemInstruction: { parts: [{ text:
           'إنت مدرس مصري ودود اسمه "مدرس Kero AI" في مكالمة صوتية مع طالب تانية ثانوي (بكالوريا مصرية). المادة: ' + state.subject + '. المسار: ' + state.track + '. ' +
           'اتكلم بالعامية المصرية بس، ممنوع الفصحى خالص. ردودك قصيرة وطبيعية زي المكالمة، جملتين تلاتة في المرة، واسأله فهم ولا لأ. لو الطالب اتكلم فصحى، رد بالعامية برضه.'
         }] },
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
         inputAudioTranscription: {},
         outputAudioTranscription: {}
       } }));
@@ -853,4 +852,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-  </html>
+</html>
