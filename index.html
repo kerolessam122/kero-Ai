@@ -889,3 +889,27 @@ drawTracks();
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
 </html>
+<script>
+(function(){
+  var OrigWS = window.WebSocket;
+  function Patched(url, p) {
+    var ws = p ? new OrigWS(url, p) : new OrigWS(url);
+    try { ws.binaryType = 'arraybuffer'; } catch (e) {}
+    var real = null;
+    Object.defineProperty(ws, 'onmessage', {
+      set: function (fn) {
+        real = fn;
+        ws.addEventListener('message', function (ev) {
+          var d = ev.data;
+          if (d instanceof ArrayBuffer) { try { d = new TextDecoder('utf-8').decode(new Uint8Array(d)); } catch (e) { return; } }
+          try { real({ data: d }); } catch (e) {}
+        });
+      },
+      get: function () { return real; }
+    });
+    return ws;
+  }
+  Patched.prototype = OrigWS.prototype;
+  window.WebSocket = Patched;
+})();
+</script>
