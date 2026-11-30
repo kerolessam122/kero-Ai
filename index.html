@@ -87,6 +87,17 @@ audio.bub { display: block; width: 100%; margin-bottom: 6px; }
 button.speak { display: block; margin-top: 6px; background: none; border: 1px solid var(--border); color: var(--accent2); padding: 4px 10px; font-size: 12px; border-radius: 14px; }
 .bubfile { display: block; font-size: 13px; margin-bottom: 6px; }
 #pdfBtn { margin-inline-start: auto; background: none; border: 1px solid var(--accent2); color: var(--accent2); padding: 8px 12px; font-size: 13px; font-weight: bold; }
+#liveBtn { background: none; border: 1px solid #4caf50; color: #4caf50; padding: 8px 12px; font-size: 13px; font-weight: bold; }
+#liveCall { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; align-items: center; padding: 60px 20px 30px; }
+#liveCall.hidden { display: none; }
+#liveStatus { font-size: 16px; color: var(--text); margin-bottom: 18px; text-align: center; }
+#liveDot { width: 90px; height: 90px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 18px; }
+#liveDot.on { animation: pulse 1.6s infinite; }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+#liveLog { flex: 1; width: 100%; max-width: 560px; overflow-y: auto; font-size: 15px; line-height: 1.9; color: var(--text); }
+#liveLog .who { color: var(--accent2); font-weight: bold; }
+#liveEnd { background: var(--err); color: #000; border: none; border-radius: 30px; padding: 14px 34px; font-size: 16px; font-weight: bold; margin-top: 14px; }
+#liveHint { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: center; }
 #pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 #voiceBar { margin: 8px 14px 0; font-size: 13px; color: var(--muted); }
 #voiceSel { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 13px; max-width: 240px; }
@@ -151,6 +162,7 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
   <div class="chatTop">
     <button id="backBtn">→ رجوع</button>
     <span class="subj" id="chatSubj"></span>
+    <button id="liveBtn" type="button">📞 مكالمة</button>
     <button id="pdfBtn" type="button">🖨️ حفظ PDF</button>
   </div>
   <div id="pdfHint" class="hidden">💡 عايز تحفظ الشرح ملف؟ دوس "حفظ PDF" اللي فوق.</div>
@@ -176,6 +188,14 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
 </div>
 
 <div id="printView"></div>
+
+<div id="liveCall" class="hidden">
+  <div id="liveDot">🎙️</div>
+  <div id="liveStatus">بنجهّز المكالمة...</div>
+  <div id="liveLog"></div>
+  <button id="liveEnd" type="button">إنهاء المكالمة</button>
+  <div id="liveHint">المكالمة ليها حد أقصى ربع ساعة في المرة — لو قطعت، ابدأ واحدة تانية.</div>
+</div>
 
 <script>
 var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية'];
@@ -674,6 +694,155 @@ function send() {
 }
 $('go').onclick = send;
 $('q').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+// ===== Live voice call (Gemini Live API, audio-to-audio) =====
+var LV = { ws: null, micCtx: null, playCtx: null, stream: null, proc: null, srcNode: null, sources: [], nextTime: 0, on: false };
+function lvB64(bytes) {
+  var s = '';
+  for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+function lvStatus(t) { $('liveStatus').textContent = t; }
+function lvLog(who, text) {
+  var log = $('liveLog');
+  var last = log.lastElementChild;
+  if (last && last.dataset.who === who) { last.querySelector('.txt').textContent += text; }
+  else {
+    var d = document.createElement('div');
+    d.dataset.who = who;
+    var w = document.createElement('span'); w.className = 'who'; w.textContent = who === 'user' ? 'انت: ' : 'المدرس: ';
+    var t = document.createElement('span'); t.className = 'txt'; t.textContent = text;
+    d.appendChild(w); d.appendChild(t);
+    log.appendChild(d);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function lvCleanup() {
+  LV.on = false;
+  if (LV.proc) { try { LV.proc.disconnect(); } catch (e) {} LV.proc = null; }
+  if (LV.srcNode) { try { LV.srcNode.disconnect(); } catch (e) {} LV.srcNode = null; }
+  if (LV.stream) { LV.stream.getTracks().forEach(function (t) { t.stop(); }); LV.stream = null; }
+  if (LV.micCtx) { try { LV.micCtx.close(); } catch (e) {} LV.micCtx = null; }
+  LV.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+  LV.sources = []; LV.nextTime = 0;
+  if (LV.playCtx) { try { LV.playCtx.close(); } catch (e) {} LV.playCtx = null; }
+  if (LV.ws) { try { LV.ws.close(); } catch (e) {} LV.ws = null; }
+  $('liveDot').classList.remove('on');
+}
+function lvPlay(b64) {
+  try {
+    if (!LV.playCtx) {
+      try { LV.playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 }); }
+      catch (e) { LV.playCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    }
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var i16 = new Int16Array(bytes.buffer);
+    var f32 = new Float32Array(i16.length);
+    for (var j = 0; j < i16.length; j++) f32[j] = i16[j] / 32768;
+    var buf = LV.playCtx.createBuffer(1, f32.length, 24000);
+    buf.getChannelData(0).set(f32);
+    var s = LV.playCtx.createBufferSource();
+    s.buffer = buf; s.connect(LV.playCtx.destination);
+    var t = Math.max(LV.playCtx.currentTime, LV.nextTime);
+    s.start(t);
+    LV.nextTime = t + buf.duration;
+    LV.sources.push(s);
+    s.onended = function () { var k = LV.sources.indexOf(s); if (k >= 0) LV.sources.splice(k, 1); };
+  } catch (e) {}
+}
+function lvStartMic() {
+  return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+    LV.stream = stream;
+    LV.micCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var rate = LV.micCtx.sampleRate;
+    LV.srcNode = LV.micCtx.createMediaStreamSource(stream);
+    LV.proc = LV.micCtx.createScriptProcessor(4096, 1, 1);
+    LV.srcNode.connect(LV.proc);
+    LV.proc.connect(LV.micCtx.destination);
+    LV.proc.onaudioprocess = function (e) {
+      if (!LV.on || !LV.ws || LV.ws.readyState !== 1) return;
+      var inp = e.inputBuffer.getChannelData(0);
+      var f = inp;
+      if (rate !== 16000) {
+        var ratio = rate / 16000, out = new Float32Array(Math.floor(inp.length / ratio));
+        for (var i = 0; i < out.length; i++) out[i] = inp[Math.floor(i * ratio)];
+        f = out;
+      }
+      var i16 = new Int16Array(f.length);
+      for (var j = 0; j < f.length; j++) { var v = Math.max(-1, Math.min(1, f[j])); i16[j] = v < 0 ? v * 32768 : v * 32767; }
+      LV.ws.send(JSON.stringify({ realtimeInput: { audio: { data: lvB64(new Uint8Array(i16.buffer)), mimeType: 'audio/pcm;rate=16000' } } }));
+    };
+  });
+}
+function startLive() {
+  if (LV.on) return;
+  if (!navigator.mediaDevices || !window.WebSocket) { $('chatErr').textContent = 'المتصفح ده مش بيدعم المكالمة الصوتية.'; return; }
+  LV.on = true;
+  $('liveLog').innerHTML = '';
+  $('liveCall').classList.remove('hidden');
+  lvStatus('بنجهّز المكالمة...');
+  fetch('/api/live-token', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.token) throw new Error('no-token');
+    lvStatus('بيوصل...');
+    var ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(d.token));
+    LV.ws = ws;
+    ws.onopen = function () {
+      ws.send(JSON.stringify({ setup: {
+        model: 'models/gemini-3.8-live',
+        responseModalities: ['AUDIO'],
+        systemInstruction: { parts: [{ text:
+          'إنت مدرس مصري ودود اسمه "مدرس Kero AI" في مكالمة صوتية مع طالب تانية ثانوي (بكالوريا مصرية). المادة: ' + state.subject + '. المسار: ' + state.track + '. ' +
+          'اتكلم بالعامية المصرية بس، ممنوع الفصحى خالص. ردودك قصيرة وطبيعية زي المكالمة، جملتين تلاتة في المرة، واسأله فهم ولا لأ. لو الطالب اتكلم فصحى، رد بالعامية برضه.'
+        }] },
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {}
+      } }));
+    };
+    ws.onmessage = function (ev) {
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg.setupComplete) {
+        lvStatus('اتكلم، المدرس سامعك 🎙️');
+        $('liveDot').classList.add('on');
+        lvStartMic().then(function () {
+          ws.send(JSON.stringify({ realtimeInput: { text: 'سلم عليا بجملة واحدة بالعامية المصرية' } }));
+        }).catch(function () { lvStatus('مقدرتش أفتح المايك. اسمح بالمايكروفون وابدأ مكالمة تانية.'); });
+        return;
+      }
+      var sc = msg.serverContent;
+      if (sc) {
+        if (sc.interrupted) {
+          LV.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+          LV.sources = []; LV.nextTime = 0;
+        }
+        if (sc.modelTurn && sc.modelTurn.parts) {
+          sc.modelTurn.parts.forEach(function (p) {
+            if (p.inlineData && p.inlineData.data) lvPlay(p.inlineData.data);
+          });
+        }
+        if (sc.inputTranscription && sc.inputTranscription.text) lvLog('user', sc.inputTranscription.text);
+        if (sc.outputTranscription && sc.outputTranscription.text) lvLog('model', sc.outputTranscription.text);
+      }
+    };
+    ws.onerror = function () { lvStatus('حصلت مشكلة في الاتصال. جرب تاني.'); };
+    ws.onclose = function () {
+      var wasOn = LV.on;
+      lvCleanup();
+      if (wasOn && !$('liveCall').classList.contains('hidden')) lvStatus('المكالمة خلصت. دوس إنهاء وارجع للشات.');
+    };
+  }).catch(function () {
+    lvStatus('مفيش مكالمة دلوقتي — في مشكلة في السيرفر. جرب بعد شوية.');
+    LV.on = false;
+  });
+}
+function endLive() {
+  lvCleanup();
+  $('liveCall').classList.add('hidden');
+}
+$('liveBtn').onclick = startLive;
+$('liveEnd').onclick = endLive;
+
 var savedUser = loadUser();
 if (savedUser) {
   if (savedUser.track && TRACKS.indexOf(savedUser.track) >= 0) state.track = savedUser.track;
@@ -684,4 +853,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-      </html>
+  </html>
