@@ -6,7 +6,7 @@
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
 const VOICE = process.env.GEMINI_TTS_VOICE || 'Kore';
 const MAX_CHARS = 1200; // per request; the page splits long replies into chunks
-const PER_MINUTE = 10;
+const PER_MINUTE = 60;
 
 const hits = new Map(); // best-effort limit per server instance
 function limited(ip) {
