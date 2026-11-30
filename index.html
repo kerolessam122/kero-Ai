@@ -1285,3 +1285,152 @@ prev.parentNode.insertBefore(b, prev.nextSibling);
 }, 250);
 })();
   </script>
+<script>
+(function () {
+var QB = 'keroQbank', tgt = null, box = null;
+function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function wr(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function cur() { return (window.state && state.subject) || 'عام'; }
+var ob = window.addSpeakBtn;
+if (typeof ob === 'function') {
+window.addSpeakBtn = function (p, text) {
+try {
+if (tgt && String(text).length > 100) {
+var Q = rd(QB), s = tgt.s;
+Q[s] = Q[s] || [];
+Q[s].unshift({ t: tgt.t, x: String(text) });
+wr(QB, Q); tgt = null;
+if (box && box.style.display === 'block') render();
+}
+} catch (e) {}
+return ob(p, text);
+};
+}
+function build() {
+if (box) return box;
+box = document.createElement('div');
+box.id = 'qbPanel';
+box.innerHTML = '<style>' +
+'#qbPanel{position:fixed;inset:0;z-index:9996;background:#12100f;color:#eee;padding:16px;overflow:auto;direction:rtl;display:none}' +
+'#qbPanel b{font-size:20px}' +
+'#qbPanel .cl{float:left;background:#2a2725;color:#eee;border:0;border-radius:10px;padding:8px 14px;font-size:15px}' +
+'#qbPanel h4{color:#ff6b6b;margin:16px 0 8px;font-size:16px}' +
+'#qbPanel .row{background:#1c1a18;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.8}' +
+'#qbPanel .tx{white-space:pre-wrap;line-height:1.9;color:#ddd;margin-top:6px;font-size:15px}' +
+'#qbPanel .go{width:100%;margin-top:6px;background:#f5b400;color:#111;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:700}' +
+'#qbPanel .em{color:#999;line-height:1.9}' +
+'</style><div><b>بنك الأسئلة ❓</b><button class="cl" id="qbClose">إغلاق</button></div><div style="clear:both" id="qbBody"></div>';
+document.body.appendChild(box);
+box.querySelector('#qbClose').onclick = function () { box.style.display = 'none'; };
+return box;
+}
+function render() {
+var s = cur(), sets = rd(QB)[s] || [], h = '';
+h += '<button class="go" id="qbGo">امتحني دلوقتي في ' + esc(s) + '</button>';
+h += '<h4>أسئلة محفوظة — ' + esc(s) + '</h4>';
+h += sets.length ? '' : '<div class="em">دوس "امتحني" والمدرس هيعملك أسئلة امتحان بإجاباتها وتتحفظ هنا.</div>';
+sets.forEach(function (q) {
+h += '<div class="row"><b style="color:#f5b400">' + esc(q.t) + '</b><div class="tx">' + esc(q.x) + '</div></div>';
+});
+box.querySelector('#qbBody').innerHTML = h;
+box.querySelector('#qbGo').onclick = function () {
+tgt = { s: s, t: 'امتحان ' + new Date().toLocaleDateString('ar-EG') };
+box.style.display = 'none';
+var q = document.getElementById('q'), g = document.getElementById('go');
+if (q && g) { q.value = 'امتحني في مادة ' + s + ': اعمل لي ١٠ أسئلة امتحان على شكل أسئلة متعددة الاختيارات، وبعد كل سؤال الإجابة الصح في سطر لوحدها، بالعامية المصرية.'; g.click(); }
+};
+}
+function open() { build(); render(); box.style.display = 'block'; }
+var n = 0, t = setInterval(function () {
+if (++n > 40) { clearInterval(t); return; }
+var pdf = document.getElementById('pdfBtn');
+if (pdf && pdf.parentNode && !document.getElementById('qbOpenBtn')) {
+clearInterval(t);
+var b = document.createElement('button');
+b.id = 'qbOpenBtn'; b.type = 'button'; b.textContent = '❓ أسئلة'; b.onclick = open;
+var prev = document.getElementById('bkOpenBtn') || document.getElementById('evalOpenBtn') || pdf;
+prev.parentNode.insertBefore(b, prev.nextSibling);
+}
+}, 250);
+})();
+  </script>
+  <script>
+(function () {
+var LG = 'keroEvalLog', RS = 'keroEvalRes', box = null;
+function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function cur() { return (window.state && state.subject) || 'عام'; }
+function build() {
+if (box) return box;
+box = document.createElement('div');
+box.id = 'pgPanel';
+box.innerHTML = '<style>' +
+'#pgPanel{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px;overflow:auto;direction:rtl;display:none}' +
+'#pgPanel b{font-size:20px}' +
+'#pgPanel .cl{float:left;background:#2a2725;color:#eee;border:0;border-radius:10px;padding:8px 14px;font-size:15px}' +
+'#pgPanel h4{color:#ff6b6b;margin:16px 0 8px;font-size:16px}' +
+'#pgPanel .row{background:#1c1a18;border-radius:12px;padding:12px;margin-bottom:10px;line-height:1.9}' +
+'#pgPanel .n{color:#f5b400;font-weight:700}' +
+'#pgPanel .tx{white-space:pre-wrap;line-height:1.9;color:#ddd;margin-top:6px;font-size:15px}' +
+'#pgPanel .em{color:#999;line-height:1.9}' +
+'</style><div><b>تقدمي 📈</b><button class="cl" id="pgClose">إغلاق</button></div><div style="clear:both" id="pgBody"></div>';
+document.body.appendChild(box);
+box.querySelector('#pgClose').onclick = function () { box.style.display = 'none'; };
+return box;
+}
+function render() {
+var L = rd(LG), R = rd(RS), s = cur();
+var keys = {}, i;
+for (i in L) keys[i] = 1;
+for (i in R) keys[i] = 1;
+var list = Object.keys(keys), h = '';
+var me = L[s] || [], my = R[s];
+h += '<div class="row">مادة <span class="n">' + esc(s) + '</span><br>كلام المدرس معاك: <span class="n">' + me.length + '</span> رد<br>تقييمات محفوظة: <span class="n">' + (my ? 1 : 0) + '</span></div>';
+if (my) h += '<div class="row"><b style="color:#f5b400">آخر تقييم ليك</b><div class="tx">' + esc(my.text) + '</div></div>';
+h += '<h4>كل المواد</h4>';
+h += list.length ? '' : '<div class="em">لسه مفيش نشاط. اتكلم مع المدرس أو اطلب تقييم من صفحة تقييمي.</div>';
+list.forEach(function (k) {
+var n = (L[k] || []).length, e = R[k] ? ' — فيه تقييم' : '';
+h += '<div class="row"><b>' + esc(k) + '</b><br>ردود: <span class="n">' + n + '</span>' + e + '</div>';
+});
+box.querySelector('#pgBody').innerHTML = h;
+}
+function open() { build(); render(); box.style.display = 'block'; }
+var n = 0, t = setInterval(function () {
+if (++n > 40) { clearInterval(t); return; }
+var pdf = document.getElementById('pdfBtn');
+if (pdf && pdf.parentNode && !document.getElementById('pgOpenBtn')) {
+clearInterval(t);
+var b = document.createElement('button');
+b.id = 'pgOpenBtn'; b.type = 'button'; b.textContent = '📈 تقدمي'; b.onclick = open;
+var prev = document.getElementById('qbOpenBtn') || document.getElementById('bkOpenBtn') || document.getElementById('evalOpenBtn') || pdf;
+prev.parentNode.insertBefore(b, prev.nextSibling);
+}
+}, 250);
+})();
+  </script>
+  <script>
+(function () {
+var IDS = ['evalOpenBtn', 'bkOpenBtn', 'qbOpenBtn', 'pgOpenBtn'];
+function ensure() {
+var top = document.querySelector('#chatView .chatTop');
+if (!top) return;
+var bar = document.getElementById('pageBar');
+if (!bar) {
+bar = document.createElement('div');
+bar.id = 'pageBar';
+bar.style.cssText = 'display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border);direction:rtl';
+top.parentNode.insertBefore(bar, top.nextSibling);
+}
+IDS.forEach(function (id) {
+var b = document.getElementById(id);
+if (!b) return;
+b.style.cssText = 'white-space:nowrap;padding:7px 12px;border-radius:10px;border:1px solid var(--accent2);background:none;color:var(--accent2);font-size:13px;font-weight:bold;font-family:inherit';
+if (b.parentNode !== bar) bar.appendChild(b);
+});
+}
+setInterval(ensure, 400);
+ensure();
+})();
+  </script>
