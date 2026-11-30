@@ -124,20 +124,40 @@ img.bub { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6p
 </style>
 </head>
 <body>
+<script>
+window.keroEpoch = 1;
+window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {} return u ? b + ':' + u : b; };
+</script>
 <header><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p></header>
 <div class="wrap">
 
-<div id="login" class="card">
+<div id="login" class="card hidden">
   <h2>أهلاً بيك 👋</h2>
-  <label for="name">اسمك</label>
-  <input id="name" type="text" autocomplete="off">
-  <label for="phone">موبايلك</label>
-  <input id="phone" type="tel" autocomplete="off">
-  <label>مسارك</label>
-  <div class="row" id="tracks"></div>
-  <p class="err" id="loginErr" role="alert"></p>
-  <button id="enter" class="primary">يلا نبدأ</button>
-  <p class="note">اسمك ومسارك ومادتك بيتخزنوا على جهازك بس، مش على سيرفر، عشان متسجلش كل مرة. رقم الموبايل مش بيتخزن خالص، والمدرس بيوصله سؤالك والمادة والمسار بس.</p>
+  <nav style="margin:0 0 12px;">
+    <button id="tabIn" class="on" type="button">تسجيل الدخول</button>
+    <button id="tabUp" type="button">إنشاء حساب</button>
+  </nav>
+  <div id="paneIn">
+    <label for="emL">إيميلك</label>
+    <input id="emL" type="email" dir="auto" autocomplete="email">
+    <label for="pwL">كلمة السر</label>
+    <input id="pwL" type="password" dir="auto" autocomplete="current-password">
+    <p class="err" id="loginErr" role="alert"></p>
+    <button id="enter" class="primary">دخول</button>
+  </div>
+  <div id="paneUp" class="hidden">
+    <label for="name">اسمك</label>
+    <input id="name" type="text" autocomplete="off">
+    <label for="emS">إيميلك</label>
+    <input id="emS" type="email" dir="auto" autocomplete="email">
+    <label for="pwS">كلمة السر (٦ حروف أو أكتر)</label>
+    <input id="pwS" type="password" dir="auto" autocomplete="new-password">
+    <label>مسارك</label>
+    <div class="row" id="tracks"></div>
+    <p class="err" id="signupErr" role="alert"></p>
+    <button id="make" class="primary">إنشاء الحساب</button>
+    <p class="note">بإنشاء الحساب، محادثاتك بتتحفظ في حسابك وبتفتح من أي جهاز، ومحدش غيرك يقدر يشوفها. مفيش رسائل تأكيد ولا استعادة: لو نسيت كلمة السر مش هتقدر ترجع الحساب، فاحفظها كويس.</p>
+  </div>
 </div>
 
 <div id="app" class="hidden">
@@ -547,13 +567,10 @@ function enterApp(name) {
   drawSubjectBtn(); drawQuick(); drawLib(); drawQuiz(); greet(); route();
 }
 
-$('enter').onclick = function () {
-  var name = $('name').value.trim(), digits = $('phone').value.replace(/\D/g, '');
-  if (!name) { $('loginErr').textContent = 'اكتب اسمك الأول.'; return; }
-  if (digits.length < 10) { $('loginErr').textContent = 'اكتب رقم موبايل صح.'; return; }
-  if (!state.track) { $('loginErr').textContent = 'اختار مسارك.'; return; }
-  state.name = name; $('phone').value = ''; saveUser(); enterApp(name);
-};
+$('tabIn').onclick = function () { $('tabIn').classList.add('on'); $('tabUp').classList.remove('on'); $('paneIn').classList.remove('hidden'); $('paneUp').classList.add('hidden'); };
+$('tabUp').onclick = function () { $('tabUp').classList.add('on'); $('tabIn').classList.remove('on'); $('paneUp').classList.remove('hidden'); $('paneIn').classList.add('hidden'); };
+$('enter').onclick = function () { if (window.keroSignIn) keroSignIn(); };
+$('make').onclick = function () { if (window.keroSignUp) keroSignUp(); };
 $('tabLib').onclick = function () { tab('lib'); };
 $('tabQ').onclick = function () { tab('quiz'); };
 $('subjBtn').onclick = function () { openSheet('اختار المادة', SUBJECTS, state.subject, pickSubject); };
@@ -658,9 +675,11 @@ $('pdfBtn').onclick = function () {
   });
   window.print();
 };
-$('logout').onclick = function (e) {
+$('logout').onclick = async function (e) {
   e.preventDefault();
-  try { localStorage.removeItem('keroUser'); } catch (err) {}
+  window.keroEpoch++;
+  try { if (window.keroAuth) await keroAuth.signOut(); } catch (err) {}
+  try { localStorage.removeItem('keroUser'); localStorage.removeItem('keroAuthUid'); } catch (err) {}
   location.reload();
 };
 
@@ -675,6 +694,8 @@ function send() {
   add('user', text, imgs, { audio: aud ? aud.url : null, fileName: fl ? fl.name : null });
   state.history.push({ role: 'user', text: text });
   state.busy = true; $('go').disabled = true;
+  var __ep = window.keroEpoch;
+  if (window.keroAuth && keroAuth.uid()) { try { keroAuth.saveChat(state.subject, 'user', text); } catch (e) {} }
   var wait = add('model', '...');
   var payload = { subject: state.subject, track: state.track, messages: state.history.slice(-10) };
   if (imgs.length) payload.images = imgs.map(function (im) { return { data: im.data, mimeType: im.mimeType }; });
@@ -685,8 +706,10 @@ function send() {
     body: JSON.stringify(payload)
   }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (x) {
+      if (__ep !== window.keroEpoch) return;
       if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
       var reply = clean(x.j.text); wait.textContent = reply; state.history.push({ role: 'model', text: reply });
+      if (window.keroAuth && keroAuth.uid()) { try { keroAuth.saveChat(state.subject, 'model', reply); } catch (e) {} }
       addSpeakBtn(wait, reply);
       prefetchTts(reply);
       pending = []; pendingAudio = null; pendingFile = null; drawThumbs();
@@ -879,10 +902,8 @@ $('liveEnd').onclick = endLive;
 
 var savedUser = loadUser();
 if (savedUser) {
-  if (savedUser.track && TRACKS.indexOf(savedUser.track) >
-0) state.track = savedUser.track;
+  if (savedUser.track && TRACKS.indexOf(savedUser.track) > 0) state.track = savedUser.track;
   if (savedUser.subject && SUBJECTS.indexOf(savedUser.subject) >= 0) state.subject = savedUser.subject;
-  enterApp(savedUser.name);
 }
 drawTracks();
 </script>
@@ -1128,7 +1149,7 @@ drawTracks();
 </script>
 <script>
 (function () {
-var LOG = 'keroEvalLog', RES = 'keroEvalRes';
+var LOG = keroKey('keroEvalLog'), RES = keroKey('keroEvalRes');
 function read(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
 function write(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
 var ASK = 'قيّمني في المادة دي بناءً على اللي فات من المحادثة. اكتب بالعامية المصرية ومختصر: الدرجة من 10، وبعدها الحاجات اللي غلطت فيها، وبعدها إيه اللي المفروض أحسنه بالظبط.';
@@ -1202,7 +1223,7 @@ pdf.parentNode.insertBefore(b, pdf.nextSibling);
 </script>
 <script>
 (function () {
-var BK = 'keroBooks', SM = 'keroSumm', tgt = null, box = null;
+var BK = keroKey('keroBooks'), SM = keroKey('keroSumm'), tgt = null, box = null;
 function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
 function wr(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -1287,7 +1308,7 @@ prev.parentNode.insertBefore(b, prev.nextSibling);
   </script>
 <script>
 (function () {
-var QB = 'keroQbank', tgt = null, box = null;
+var QB = keroKey('keroQbank'), tgt = null, box = null;
 function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
 function wr(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -1357,7 +1378,7 @@ prev.parentNode.insertBefore(b, prev.nextSibling);
   </script>
   <script>
 (function () {
-var LG = 'keroEvalLog', RS = 'keroEvalRes', box = null;
+var LG = keroKey('keroEvalLog'), RS = keroKey('keroEvalRes'), box = null;
 function rd(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function cur() { return (window.state && state.subject) || 'عام'; }
@@ -1436,7 +1457,7 @@ ensure();
   </script>
 <script>
 (function () {
-var K = 'keroHist', last = null;
+var K = keroKey('keroHist'), last = null;
 function rd() { try { return JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { return {}; } }
 function wr(o) { try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) {} }
 function restore(s) {
@@ -1530,5 +1551,160 @@ var fs = inp.files;
 for (var i = 0; i < fs.length; i++) addImageFile(fs[i]);
 inp.value = '';
 };
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+window.KERO_SUPABASE = { url: 'https://avurkgprptfpyxmyvrif.supabase.co', key: 'sb_publishable_rK4v7yQAXdXFF70i0oarUw_BpdJHVR-' };
+</script>
+<script>
+// Kero AI auth module (email+password, no verification/recovery messages) + per-account chat sync.
+(function () {
+var sb = null;
+function client() {
+  if (!sb) sb = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key);
+  return sb;
+}
+function normEmail(raw) {
+  var s = String(raw || '').trim().toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return { type: 'email', value: s };
+  return { type: 'invalid', value: '' };
+}
+var GENERIC_IN = 'الإيميل أو كلمة السر غلط.';
+var GENERIC_UP = 'مش قادرين نعمل الحساب بالبيانات دي. لو عندك حساب قبل كده، جرب تسجل دخول.';
+var BAD_EMAIL = 'اكتب إيميل صح (زي name@example.com).';
+var cur = null;
+
+client0();
+function client0() {
+  try { client().auth.onAuthStateChange(function (ev, session) { cur = session && session.user ? session.user : null; }); } catch (e) {}
+}
+
+async function signUp(emailRaw, password, name, track) {
+  var id = normEmail(emailRaw);
+  if (id.type === 'invalid') return { ok: false, error: BAD_EMAIL };
+  if (String(password).length < 6) return { ok: false, error: 'كلمة السر لازم 6 حروف أو أرقام على الأقل.' };
+  var r = await client().auth.signUp({ email: id.value, password: password, options: { data: { name: name, track: track } } });
+  if (r.error || !r.data.user) return { ok: false, error: GENERIC_UP };
+  try { await client().from('profiles').insert({ id: r.data.user.id, name: name, track: track }); } catch (e) {}
+  return { ok: true, user: r.data.user };
+}
+async function signIn(emailRaw, password) {
+  var id = normEmail(emailRaw);
+  if (id.type === 'invalid') return { ok: false, error: GENERIC_IN };
+  var r = await client().auth.signInWithPassword({ email: id.value, password: password });
+  if (r.error) return { ok: false, error: GENERIC_IN };
+  try {
+    await client().from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', r.data.user.id);
+    var day = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+      .reduce(function (o, p) { o[p.type] = p.value; return o; }, {});
+    // daily rows are presence-only: insert once per day, a same-day duplicate (409) is expected and fine
+    await client().from('daily').insert({ day: day.year + '-' + day.month + '-' + day.day, user_id: r.data.user.id });
+  } catch (e) {}
+  return { ok: true, user: r.data.user };
+}
+function signOut() { cur = null; return client().auth.signOut(); }
+async function session() { var r = await client().auth.getSession(); return r.data.session; }
+function uid() { if (cur) return cur.id; try { return localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+async function getProfile(id) {
+  try {
+    var r = await client().from('profiles').select('name,track').eq('id', id).limit(1);
+    if (r.data && r.data[0]) return r.data[0];
+  } catch (e) {}
+  return null;
+}
+
+// per-account chat sync (RLS enforces ownership server-side; failures never block the UI)
+async function saveChat(subject, role, text) {
+  var u = uid(); if (!u) return;
+  try { await client().from('chats').insert({ user_id: u, subject: subject, role: role, text: text }); } catch (e) {}
+}
+async function loadChats(subject) {
+  var u = uid(); if (!u) return [];
+  try {
+    var r = await client().from('chats').select('role,text,created_at').eq('subject', subject).order('created_at', { ascending: true });
+    return r.data || [];
+  } catch (e) { return []; }
+}
+// merge remote (source of truth) with any unsynced local tail; never clobber remote with empty local
+async function syncSubject(subject) {
+  var key = keroKey('keroHist');
+  var all = {}; try { all = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var local = all[subject] || [];
+  var remote = await loadChats(subject);
+  var merged = remote.map(function (m) { return { role: m.role, text: m.text }; });
+  if (local.length > merged.length) {
+    var prefix = true;
+    for (var i = 0; i < merged.length; i++) {
+      if (!local[i] || local[i].text !== merged[i].text || local[i].role !== merged[i].role) { prefix = false; break; }
+    }
+    if (prefix) {
+      for (var j = merged.length; j < local.length; j++) await saveChat(subject, local[j].role, local[j].text);
+      merged = local;
+    }
+  }
+  all[subject] = merged;
+  try { localStorage.setItem(key, JSON.stringify(all)); } catch (e) {}
+}
+async function syncAll() {
+  try { for (var i = 0; i < SUBJECTS.length; i++) await syncSubject(SUBJECTS[i]); } catch (e) {}
+}
+window.keroAuth = { signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail };
+})();
+</script>
+<script>
+// auth UI + boot
+window.keroSignIn = async function () {
+  var err = $('loginErr'); err.textContent = '';
+  $('enter').disabled = true;
+  try {
+    var r = await keroAuth.signIn($('emL').value, $('pwL').value);
+    if (!r.ok) { err.textContent = r.error; $('enter').disabled = false; return; }
+    keroPostLogin(r.user, null);
+  } catch (e) { err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني.'; $('enter').disabled = false; }
+};
+window.keroSignUp = async function () {
+  var err = $('signupErr'); err.textContent = '';
+  var nm = $('name').value.trim();
+  if (!nm) { err.textContent = 'اكتب اسمك الأول.'; return; }
+  if (!state.track) { err.textContent = 'اختار مسارك.'; return; }
+  $('make').disabled = true;
+  try {
+    var r = await keroAuth.signUp($('emS').value, $('pwS').value, nm, state.track);
+    if (!r.ok) { err.textContent = r.error; $('make').disabled = false; return; }
+    keroPostLogin(r.user, { name: nm, track: state.track });
+  } catch (e) { err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني.'; $('make').disabled = false; }
+};
+window.keroPostLogin = async function (user, prof) {
+  window.keroEpoch++;
+  try {
+    localStorage.setItem('keroAuthUid', user.id);
+    var p = prof || await keroAuth.getProfile(user.id);
+    state.name = (p && p.name) || 'صديقي';
+    if (p && p.track && TRACKS.indexOf(p.track) > 0) state.track = p.track;
+    saveUser();
+    await keroAuth.syncAll();
+  } catch (e) {}
+  location.reload();
+};
+(function boot() {
+  var show = function () { $('login').classList.remove('hidden'); };
+  keroAuth.session().then(async function (sess) {
+    if (sess && sess.user) {
+      var stored = ''; try { stored = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+      if (stored !== sess.user.id) { try { localStorage.setItem('keroAuthUid', sess.user.id); } catch (e) {} location.reload(); return; }
+      var p = await keroAuth.getProfile(sess.user.id);
+      state.name = (p && p.name) || 'صديقي';
+      if (p && p.track && TRACKS.indexOf(p.track) > 0) state.track = p.track;
+      saveUser();
+      await keroAuth.syncSubject(state.subject);
+      enterApp(state.name);
+      keroAuth.syncAll();
+    } else {
+      if (stored) { try { localStorage.removeItem('keroAuthUid'); } catch (e) {} location.reload(); return; }
+      show();
+    }
+  }).catch(show);
 })();
 </script>
