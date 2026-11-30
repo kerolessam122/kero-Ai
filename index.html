@@ -309,38 +309,49 @@ function splitForTts(t, max) {
   if (cur) out.push(cur);
   return out;
 }
+var ttsPre = null; // single-slot prefetch: {text, chunks, first}
+function fetchTtsChunk(c) {
+  return fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: c }) })
+    .then(function (r) { if (!r.ok) throw new Error('tts'); return r.json(); })
+    .then(function (d) { if (!d.audio) throw new Error('tts'); return b64Blob(d.audio, d.mimeType); });
+}
+function prefetchTts(t) {
+  try {
+    var chunks = splitForTts(t, 1000);
+    var p = fetchTtsChunk(chunks[0]);
+    p.catch(function () {});
+    ttsPre = { text: t, chunks: chunks, first: p };
+  } catch (e) {}
+}
 function speakText(t, btn) {
   stopSpeech();
   var old = btn ? btn.textContent : '';
   if (btn) btn.textContent = '⏳';
   function restore() { if (btn) btn.textContent = old; }
-  var chunks = splitForTts(t, 1000);
+  var chunks, firstP = null;
+  if (ttsPre && ttsPre.text === t) { chunks = ttsPre.chunks; firstP = ttsPre.first; }
+  else chunks = splitForTts(t, 1000);
   var idx = 0, stopped = false;
   curAudio = { pause: function () { stopped = true; } };
-  function nextChunk() {
+  function fail() {
     if (stopped) return;
-    if (idx >= chunks.length) { restore(); return; }
-    var c = chunks[idx++];
-    fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: c }) })
-      .then(function (r) { if (!r.ok) throw new Error('tts'); return r.json(); })
-      .then(function (d) {
-        if (!d.audio) throw new Error('tts');
-        if (stopped) return;
-        var url = URL.createObjectURL(b64Blob(d.audio, d.mimeType));
-        var a = new Audio(url);
-        curAudio = a;
-        a.onended = function () { URL.revokeObjectURL(url); nextChunk(); };
-        a.onerror = function () { URL.revokeObjectURL(url); restore(); };
-        a.play().then(restore).catch(restore);
-      })
-      .catch(function () {
-        if (stopped) return;
-        curAudio = null;
-        restore();
-        deviceSpeak(chunks.slice(idx - 1).join(' '));
-      });
+    curAudio = null; restore();
+    deviceSpeak(chunks.slice(idx).join(' '));
   }
-  nextChunk();
+  function step(p) {
+    p.then(function (blob) {
+      if (stopped) return;
+      idx++;
+      var ahead = (idx < chunks.length) ? fetchTtsChunk(chunks[idx]) : null;
+      var url = URL.createObjectURL(blob);
+      var a = new Audio(url);
+      curAudio = a;
+      a.onended = function () { URL.revokeObjectURL(url); if (stopped) return; if (ahead) step(ahead); else restore(); };
+      a.onerror = function () { URL.revokeObjectURL(url); restore(); };
+      a.play().then(restore).catch(restore);
+    }).catch(function () { fail(); });
+  }
+  step(firstP || fetchTtsChunk(chunks[0]));
 }
 if ('speechSynthesis' in window) { refreshVoices(); speechSynthesis.onvoiceschanged = refreshVoices; }
 function addSpeakBtn(p, text) {
@@ -557,17 +568,39 @@ $('micBtn').onclick = function () {
     catch (e) { rec = new MediaRecorder(stream); }
     recChunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    // silence detection: after 5 quiet seconds it stops and sends by itself;
+    // tapping ⏹️ stops without sending (he presses إرسال himself)
+    var actx = null, vad = null, speechMs = 0, silentMs = 0, autoSend = false;
+    try {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      var src = actx.createMediaStreamSource(stream);
+      var an = actx.createAnalyser(); an.fftSize = 2048;
+      src.connect(an);
+      var buf = new Uint8Array(an.fftSize);
+      vad = setInterval(function () {
+        an.getByteTimeDomainData(buf);
+        var sum = 0;
+        for (var i = 0; i < buf.length; i++) { var d = buf[i] - 128; sum += d * d; }
+        var rms = Math.sqrt(sum / buf.length);
+        if (rms > 8) { speechMs += 200; silentMs = 0; } else { silentMs += 200; }
+        if (speechMs > 500 && silentMs > 5000 && rec) { autoSend = true; rec.stop(); }
+      }, 200);
+    } catch (e) {}
     rec.onstop = function () {
       stream.getTracks().forEach(function (t) { t.stop(); });
+      if (vad) clearInterval(vad);
+      if (actx) { try { actx.close(); } catch (e) {} }
       clearInterval(recTimer); $('recInd').classList.add('hidden');
       $('micBtn').textContent = '🎙️'; $('micBtn').classList.remove('recOn');
       var blob = new Blob(recChunks, { type: rec.mimeType || mime || 'audio/webm' });
       rec = null;
       if (blob.size > 1400000) { $('chatErr').textContent = 'التسجيل طويل أوي. خليه أقل من دقيقة تقريباً.'; return; }
+      if (blob.size < 3000) { $('chatErr').textContent = 'الصوت قصير أوي. جرب تاني.'; return; }
       var rd = new FileReader();
       rd.onload = function () {
         pendingAudio = { data: String(rd.result).split(',')[1], mimeType: blob.type.split(';')[0], url: URL.createObjectURL(blob) };
         drawThumbs();
+        if (autoSend) send(); // وقّف لوحده بعد 5 ثواني سكوت → يبعت لوحده
       };
       rd.readAsDataURL(blob);
     };
@@ -577,7 +610,7 @@ $('micBtn').onclick = function () {
     $('micBtn').textContent = '⏹️'; $('micBtn').classList.add('recOn');
     recTimer = setInterval(function () {
       var s = Math.floor((Date.now() - recStart) / 1000);
-      $('recInd').textContent = '🔴 بيسجل... ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + ' — دوس ⏹️ لما تخلص';
+      $('recInd').textContent = '🔴 بيسجل... اسكت 5 ثواني وهيبعت لوحده، أو دوس ⏹️ وبعدين إرسال';
       if (s >= 90 && rec) rec.stop();
     }, 1000);
   }).catch(function () { $('chatErr').textContent = 'مقدرتش أفتح المايك. اسمح بالمايكروفون من إعدادات المتصفح.'; });
@@ -633,6 +666,7 @@ function send() {
       if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
       var reply = clean(x.j.text); wait.textContent = reply; state.history.push({ role: 'model', text: reply });
       addSpeakBtn(wait, reply);
+      prefetchTts(reply);
       pending = []; pendingAudio = null; pendingFile = null; drawThumbs();
     })
     .catch(function (e) { wait.remove(); state.history.pop(); $('chatErr').textContent = e.message || 'حصلت مشكلة. جرب تاني.'; })
@@ -650,4 +684,4 @@ drawTracks();
 </script>
 <footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
 </body>
-  </html>
+      </html>
