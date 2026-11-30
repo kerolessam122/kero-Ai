@@ -7,6 +7,9 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_MESSAGES = 10;
 const MAX_CHARS = 800;
 const PER_MINUTE = 8;
+const OK_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGES = 2;
+const MAX_IMAGE_B64 = 1500000; // ≈1.1MB decoded per image, stays well under Vercel's 4.5MB body limit
 
 const hits = new Map(); // best-effort limit per server instance
 function limited(ip) {
@@ -50,12 +53,26 @@ module.exports = async (req, res) => {
   const subject = body && body.subject;
   const track = body && body.track;
   const messages = body && body.messages;
+  const images = body && body.images;
   if (!SUBJECTS.includes(subject) || !Array.isArray(messages) || messages.length === 0) return fail(res, 400, 'بيانات غلط.');
+
+  if (images !== undefined) {
+    if (!Array.isArray(images) || images.length === 0 || images.length > MAX_IMAGES) return fail(res, 400, 'ممكن تبعت صورة أو اتنين بحد أقصى.');
+    for (const im of images) {
+      if (!im || typeof im.data !== 'string' || !OK_MIME.includes(im.mimeType)) return fail(res, 400, 'نوع الصورة مش مدعوم. ابعت JPEG أو PNG أو WebP.');
+      if (im.data.length > MAX_IMAGE_B64) return fail(res, 413, 'الصورة كبيرة أوي. جرب صورة أصغر أو سكرينشوت.');
+    }
+  }
 
   const contents = messages.slice(-MAX_MESSAGES)
     .filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string' && m.text.trim())
     .map(m => ({ role: m.role, parts: [{ text: m.text.slice(0, MAX_CHARS) }] }));
   if (contents.length === 0 || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'بيانات غلط.');
+
+  if (images && images.length) {
+    const last = contents[contents.length - 1];
+    last.parts = images.map(im => ({ inline_data: { mime_type: im.mimeType, data: im.data } })).concat(last.parts);
+  }
 
   let upstream;
   try {
