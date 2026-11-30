@@ -1111,3 +1111,18 @@ drawTracks();
   };
 })();
 </script>
+<script>
+(function () {
+  var slow = window.fetchTtsChunk;
+  window.fetchTtsChunk = function (c) {
+    return fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: c })
+    })
+      .then(function (r) { if (!r.ok) throw new Error('tts'); return r.json(); })
+      .then(function (d) { if (!d.audio) throw new Error('tts'); return b64Blob(d.audio, d.mimeType); })
+      .catch(function () { return slow(c); });
+  };
+})();
+</script>
