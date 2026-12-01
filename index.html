@@ -15404,6 +15404,235 @@ var L = REVQ[S].lessons[i];
   else setTimeout(boot, 1200);
 })();
 
+// notifications bell in the header: personal notices, suggestion replies, announcements, and admin events.
+(function () {
+  var PANEL = 'keroNotifPanel', BTN = 'keroNotifBtn';
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function base() { return SB().url + '/rest/v1/'; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function tok() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function RK() { return 'keroNotifRead:' + (uid() || 'anon'); }
+  function readIds() { try { var a = JSON.parse(localStorage.getItem(RK()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function markRead(ids) {
+    var cur = readIds();
+    ids.forEach(function (i) { if (cur.indexOf(i) < 0) cur.push(i); });
+    try { localStorage.setItem(RK(), JSON.stringify(cur.slice(-400))); } catch (e) {}
+  }
+  function when(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts), now = new Date(), diff = (now - d) / 1000;
+      if (diff < 60) return 'دلوقتي';
+      if (diff < 3600) return Math.floor(diff / 60) + ' دقيقة';
+      if (diff < 86400) return Math.floor(diff / 3600) + ' ساعة';
+      if (diff < 604800) return Math.floor(diff / 86400) + ' يوم';
+      return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    } catch (e) { return ''; }
+  }
+
+  async function isAdmin() {
+    var u = uid(), t = await tok();
+    if (!u || !t) return false;
+    try {
+      var r = await fetch(base() + 'admins?select=user_id&user_id=eq.' + encodeURIComponent(u) + '&limit=1', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (!r.ok) return false;
+      var a = await r.json();
+      return Array.isArray(a) && a.length > 0;
+    } catch (e) { return false; }
+  }
+
+  // ---- sources ----
+  async function announcement() {
+    try {
+      var r = await fetch(base() + 'site_settings?select=value&key=eq.site', { headers: { apikey: SB().key } });
+      if (!r.ok) return null;
+      var a = await r.json(), v = (a && a[0] && a[0].value) || {};
+      var txt = typeof v.announcement === 'string' ? v.announcement.trim() : '';
+      return txt ? { id: 'ann:' + txt.slice(0, 40), icon: '📣', title: 'إعلان من الإدارة', body: txt, ts: '', kind: 'ann' } : null;
+    } catch (e) { return null; }
+  }
+  async function notices() {
+    var u = uid(), t = await tok(); if (!u) return [];
+    try {
+      var r = await fetch(base() + 'notices?select=id,body,created_at,seen&user_id=eq.' + encodeURIComponent(u) + '&order=created_at.desc&limit=20', { headers: { apikey: SB().key, Authorization: 'Bearer ' + (t || SB().key || '') } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return (Array.isArray(a) ? a : []).map(function (x) { return { id: 'nt:' + x.id, raw: x.id, icon: '🔔', title: 'تنبيه من الإدارة', body: x.body, ts: x.created_at, kind: 'notice' }; });
+    } catch (e) { return []; }
+  }
+  async function replies() {
+    var u = uid(); if (!u) return [];
+    try {
+      var r = await fetch(base() + 'suggestions?select=id,body,reply,replied_at&user_id=eq.' + encodeURIComponent(u) + '&reply=not.is.null&order=replied_at.desc&limit=10', { headers: { apikey: SB().key } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return (Array.isArray(a) ? a : []).map(function (x) { return { id: 'rp:' + x.id + ':' + (x.replied_at || ''), icon: '💬', title: 'رد على مقترحك', body: x.reply, ts: x.replied_at, kind: 'reply' }; });
+    } catch (e) { return []; }
+  }
+  async function adminItems() {
+    var t = await tok(); if (!t) return [];
+    var out = [];
+    try {
+      var r = await fetch(base() + 'rpc/kero_admin_pending', { method: 'POST', headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' });
+      if (r.ok) {
+        var a = await r.json();
+        (Array.isArray(a) ? a : []).slice(0, 8).forEach(function (x) {
+          out.push({ id: 'pd:' + x.id, icon: '🧑‍🎓', title: 'طلب حساب جديد', body: (x.name || 'من غير اسم') + (x.track ? ' • ' + x.track : ''), ts: x.created_at, kind: 'admin' });
+        });
+      }
+    } catch (e) {}
+    try {
+      var r2 = await fetch(base() + 'suggestions?select=id,body,created_at&reply=is.null&order=created_at.desc&limit=8', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (r2.ok) {
+        var b = await r2.json();
+        (Array.isArray(b) ? b : []).forEach(function (x) {
+          out.push({ id: 'sg:' + x.id, icon: '📝', title: 'مقترح جديد', body: x.body, ts: x.created_at, kind: 'admin' });
+        });
+      }
+    } catch (e) {}
+    try {
+      var r3 = await fetch(base() + 'site_settings?select=value&key=eq.autoapprove', { headers: { apikey: SB().key } });
+      if (r3.ok) {
+        var c = await r3.json();
+        var v = (c && c[0] && c[0].value) || {};
+        if (v.on === true) out.push({ id: 'aa:on', icon: '⚡', title: 'القبول التلقائي مفعّل', body: 'أي حساب جديد بيتقبل من غير موافقة يدوية.', ts: '', kind: 'admin' });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  async function collect() {
+    var list = [];
+    var ann = await announcement(); if (ann) list.push(ann);
+    var n = await notices(); list = list.concat(n);
+    var rp = await replies(); list = list.concat(rp);
+    if (await isAdmin()) { var ad = await adminItems(); list = list.concat(ad); }
+    list.sort(function (a, b) { return (new Date(b.ts || 0)) - (new Date(a.ts || 0)); });
+    return list;
+  }
+
+  // ---- ui ----
+  function css() {
+    if (document.getElementById('keroNotifCss')) return;
+    var s = document.createElement('style'); s.id = 'keroNotifCss';
+    s.textContent =
+      '#' + BTN + '{position:relative;background:#1f1b1b;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:16px;cursor:pointer;line-height:1}' +
+      '#' + BTN + ' .dot{position:absolute;top:-4px;left:-4px;min-width:17px;height:17px;border-radius:9px;background:#e05252;color:#fff;font-size:11px;line-height:17px;text-align:center;padding:0 4px;font-weight:bold;display:none}' +
+      '#' + PANEL + '{position:fixed;inset:0;z-index:9990;background:rgba(10,8,8,.72);display:none;direction:rtl}' +
+      '#' + PANEL + ' .sheet{position:absolute;top:0;left:0;right:0;max-height:78vh;overflow:auto;background:#161313;border-bottom:1px solid #2e2a2b;border-radius:0 0 18px 18px;padding:14px 14px 18px;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
+      '#' + PANEL + ' .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
+      '#' + PANEL + ' .hd b{font-size:16px;color:#eee}' +
+      '#' + PANEL + ' .hd button{background:none;border:1px solid #3a3435;color:#c9bfc0;border-radius:10px;padding:7px 12px;font-family:inherit;font-size:13px;cursor:pointer}' +
+      '#' + PANEL + ' .it{display:flex;gap:10px;padding:11px 10px;border-radius:12px;background:#1b1817;border:1px solid #262122;margin-bottom:8px}' +
+      '#' + PANEL + ' .it.unread{border-color:#f0b42966;background:#221d17}' +
+      '#' + PANEL + ' .it .ic{font-size:18px;line-height:1.3}' +
+      '#' + PANEL + ' .it .tx{flex:1;min-width:0}' +
+      '#' + PANEL + ' .it .t{font-size:14px;font-weight:bold;color:#eee;margin-bottom:3px}' +
+      '#' + PANEL + ' .it .b{font-size:13px;color:#c9bfc0;line-height:1.8;word-break:break-word}' +
+      '#' + PANEL + ' .it .d{font-size:11px;color:#8b8182;margin-top:4px}' +
+      '#' + PANEL + ' .empty{text-align:center;color:#9a8f90;font-size:14px;padding:26px 10px}';
+    document.head.appendChild(s);
+  }
+
+  function button() {
+    var b = document.getElementById(BTN);
+    if (b) return b;
+    var host = document.getElementById('topacct') || document.querySelector('header');
+    if (!host) return null;
+    b = document.createElement('button');
+    b.id = BTN; b.type = 'button'; b.title = 'الإشعارات'; b.setAttribute('aria-label', 'الإشعارات');
+    b.innerHTML = '🔔<span class="dot"></span>';
+    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); open(); };
+    if (host.id === 'topacct') host.insertBefore(b, host.firstChild); else host.appendChild(b);
+    return b;
+  }
+
+  function panel() {
+    var p = document.getElementById(PANEL);
+    if (p) return p;
+    p = document.createElement('div');
+    p.id = PANEL;
+    p.innerHTML = '<div class="sheet"><div class="hd"><b>الإشعارات</b><div><button type="button" id="keroNotifAll">تعليم الكل كمقروء</button> <button type="button" id="keroNotifClose">إغلاق</button></div></div><div id="keroNotifList"></div></div>';
+    document.body.appendChild(p);
+    p.querySelector('#keroNotifClose').onclick = function () { p.style.display = 'none'; };
+    p.querySelector('#keroNotifAll').onclick = function () {
+      var ids = Array.prototype.map.call(p.querySelectorAll('.it'), function (x) { return x.getAttribute('data-id'); });
+      markRead(ids);
+      p.querySelectorAll('.it.unread').forEach(function (x) { x.classList.remove('unread'); });
+      badge(0);
+    };
+    p.addEventListener('click', function (ev) { if (ev.target === p) p.style.display = 'none'; });
+    return p;
+  }
+
+  function badge(n) {
+    var b = document.getElementById(BTN); if (!b) return;
+    var d = b.querySelector('.dot'); if (!d) return;
+    if (n > 0) { d.style.display = 'block'; d.textContent = n > 9 ? '9+' : String(n); }
+    else d.style.display = 'none';
+  }
+
+  var CACHE = [];
+  async function refresh() {
+    var list = await collect();
+    CACHE = list;
+    var seen = readIds();
+    var unread = list.filter(function (x) { return seen.indexOf(x.id) < 0; }).length;
+    badge(unread);
+    var p = document.getElementById(PANEL);
+    if (p && p.style.display === 'block') render();
+    return list;
+  }
+
+  function render() {
+    var p = panel(), box = p.querySelector('#keroNotifList');
+    var seen = readIds();
+    if (!CACHE.length) { box.innerHTML = '<div class="empty">مفيش إشعارات جديدة دلوقتي.</div>'; return; }
+    box.innerHTML = CACHE.map(function (x) {
+      var un = seen.indexOf(x.id) < 0;
+      return '<div class="it' + (un ? ' unread' : '') + '" data-id="' + esc(x.id) + '" data-kind="' + esc(x.kind) + '" data-raw="' + esc(x.raw || '') + '">' +
+        '<div class="ic">' + x.icon + '</div><div class="tx"><div class="t">' + esc(x.title) + '</div>' +
+        '<div class="b">' + esc(x.body) + '</div>' + (x.ts ? '<div class="d">' + esc(when(x.ts)) + '</div>' : '') + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.it'), function (el) {
+      el.onclick = async function () {
+        var id = el.getAttribute('data-id'), raw = el.getAttribute('data-raw'), kind = el.getAttribute('data-kind');
+        markRead([id]);
+        el.classList.remove('unread');
+        var seen2 = readIds();
+        badge(CACHE.filter(function (x) { return seen2.indexOf(x.id) < 0; }).length);
+        if (kind === 'notice' && raw) {
+          var t = await tok();
+          if (t) { try { await fetch(base() + 'notices?id=eq.' + encodeURIComponent(raw), { method: 'PATCH', headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: true }) }); } catch (e) {} }
+        }
+      };
+    });
+  }
+
+  async function open() {
+    var p = panel();
+    p.style.display = 'block';
+    p.querySelector('#keroNotifList').innerHTML = '<div class="empty">بيتحمّل…</div>';
+    await refresh();
+    render();
+  }
+
+  function init() {
+    css();
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (button()) { clearInterval(iv); refresh(); setInterval(refresh, 60000); }
+      else if (tries > 40) clearInterval(iv);
+    }, 500);
+  }
+
+  window.__KERO_NOTIFY = { open: open, refresh: refresh, collect: collect };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
 // question lives inside a lesson exam and the unit comprehensive exam pool. No separate button.
 (function () {
