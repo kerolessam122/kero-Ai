@@ -7591,6 +7591,7 @@ ADDE(S, T, [
         '<div class="acts"><button class="ok" data-act="done">' + (s.done ? 'رجّعه' : 'تم') + '</button><button class="del" data-act="del">حذف</button></div></div>';
     });
     if (window.__KERO_ADMIN2) { try { h += await window.__KERO_ADMIN2.html(t); } catch (e) {} }
+    if (window.__KERO_BATCHB) { try { h += await window.__KERO_BATCHB.html(t); } catch (e) {} }
     box.innerHTML = h;
     if (window.__KERO_ADMIN2) { try { window.__KERO_ADMIN2.bind(t, render); } catch (e) {} }
     Array.prototype.forEach.call(box.querySelectorAll('.dRow[data-id]'), function (row) {
@@ -8168,6 +8169,73 @@ ADDE(S, T, [
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.__KERO_GATE = { refresh: refresh };
+})();
+
+// Batch B (اللوحة): the questions students ask most, and the lessons they get wrong most.
+// Both come from tables the app already writes (chats / exam_history), so nothing new is stored.
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function base() { return window.KERO_SUPABASE.url + '/rest/v1/'; }
+  function hdr(t) { return { apikey: window.KERO_SUPABASE.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+
+  async function rpc(t, name) {
+    try {
+      var r = await fetch(base() + 'rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return { ok: false, rows: [] };
+      var a = await r.json();
+      return { ok: true, rows: Array.isArray(a) ? a : [] };
+    } catch (e) { return { ok: false, rows: [] }; }
+  }
+
+  function short(s, n) {
+    s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+  function when(v) {
+    try { return new Date(v).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }).replace(/\s+/g, '\u00a0'); } catch (e) { return ''; }
+  }
+  function bar(p) {
+    return '<div style="height:6px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.max(3, Math.min(100, p)) + '%;background:#e5484d"></i></div>';
+  }
+
+  async function html(t) {
+    var q = await rpc(t, 'kero_admin_top_questions');
+    var w = await rpc(t, 'kero_admin_weak_lessons');
+    var h = '';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">أكتر الأسئلة اللي بيسألوها</h4>';
+    if (!q.ok) h += '<p class="note">القسم ده محتاج خطوة 10 من كود الـSQL. شغّلها في Supabase وبعدين اعمل تحديث.</p>';
+    else if (!q.rows.length) h += '<p class="note">لسه محدش سأل حاجة.</p>';
+    else {
+      var qmax = Math.max.apply(null, q.rows.map(function (x) { return x.asks | 0; })) || 1;
+      h += '<div class="dRow">' + q.rows.map(function (x) {
+        var asks = x.asks | 0, st = x.students | 0;
+        return '<div style="margin-bottom:10px">' +
+          '<div style="font-size:13.5px;line-height:1.7;color:#eee">' + esc(short(x.question, 90)) + '</div>' +
+          '<div class="m" style="color:#9a8f90;font-size:12px;margin-top:3px">' + asks + ' مرة • ' + st + ' طالب • ' + esc(x.subject || '—') + (x.last_asked ? ' • آخر مرة ' + when(x.last_asked) : '') + '</div>' +
+          '<div style="height:6px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.round(asks * 100 / qmax) + '%;background:#f0b429"></i></div>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الدروس اللي بيغلطوا فيها</h4>';
+    if (!w.ok) h += '<p class="note">القسم ده محتاج خطوة 10 من كود الـSQL. شغّلها في Supabase وبعدين اعمل تحديث.</p>';
+    else if (!w.rows.length) h += '<p class="note">لسه مفيش امتحانات متسجلة.</p>';
+    else {
+      var wmax = Math.max.apply(null, w.rows.map(function (x) { return x.wrongs | 0; })) || 1;
+      h += '<div class="dRow">' + w.rows.map(function (x) {
+        var wr = x.wrongs | 0, st2 = x.students | 0;
+        return '<div style="margin-bottom:10px">' +
+          '<div style="font-size:13.5px;line-height:1.7;color:#eee">' + esc(short(x.lesson, 70)) + '</div>' +
+          '<div class="m" style="color:#9a8f90;font-size:12px;margin-top:3px">' + esc(x.subject || '—') + ' • ' + wr + ' غلطة • ' + st2 + ' طالب' + (x.last_at ? ' • آخر مرة ' + when(x.last_at) : '') + '</div>' +
+          bar(Math.round(wr * 100 / wmax)) +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    return h;
+  }
+
+  window.__KERO_BATCHB = { html: html, rpc: rpc };
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
