@@ -11886,6 +11886,172 @@ ADDE(S, T13, [
   window.__KERO_PLAN = { draw: draw, load: load, parsePlan: parsePlan, aiPlan: aiPlan, plainPlan: plainPlan, weak: weakLessons, matchLesson: matchLesson, verify: verify, keyHits: keyHits, pickEssays: pickEssays, get: function () { return V; } };
 })();
 
+// Admin dashboard: a clean home grid of feature tiles. Every tile opens its own page with a back button.
+(function () {
+  var ICONS = {
+    chart: '<path d="M4 19.5V11M10 19.5V5M16 19.5v-5.5M21 19.5H3"/>',
+    chat: '<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H9l-4 3v-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+    users: '<circle cx="9" cy="8.2" r="3.2"/><path d="M2.8 20c0-3.6 2.8-5.6 6.2-5.6s6.2 2 6.2 5.6"/><path d="M16.4 5.6a3 3 0 0 1 0 5.6M18.2 14.8c2.2.5 3.4 2.1 3.4 5"/>',
+    lock: '<rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 2-2s-.7-2-2-2h-.8a1.9 1.9 0 0 1 0-3.8h5.6A2.7 2.7 0 0 0 20 10a8.5 8.5 0 0 0-8-6.5z"/><circle cx="8.4" cy="9.4" r="1.1"/><circle cx="12" cy="7.4" r="1.1"/>',
+    megaphone: '<path d="M4 10v4a1.2 1.2 0 0 0 1.2 1.2H7l7 4V4.8l-7 4H5.2A1.2 1.2 0 0 0 4 10z"/><path d="M17.4 8.6a4.6 4.6 0 0 1 0 6.8"/>',
+    smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.6 14.2a4.4 4.4 0 0 0 6.8 0"/><circle cx="9.2" cy="10" r="1"/><circle cx="14.8" cy="10" r="1"/>',
+    robot: '<rect x="4" y="7.5" width="16" height="12" rx="3"/><circle cx="9" cy="13" r="1.2"/><circle cx="15" cy="13" r="1.2"/><path d="M12 4v3.5M8.5 19.5v2M15.5 19.5v2"/>',
+    trend: '<path d="M3.5 18.5 9 12l4 3.5 7.5-8.5"/><path d="M21 11V7h-4"/>',
+    eye: '<path d="M2.5 12S6.2 6.5 12 6.5 21.5 12 21.5 12 17.8 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    user: '<circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20c0-4 3.3-6.2 7.4-6.2s7.4 2.2 7.4 6.2"/>',
+    book: '<path d="M4.5 5.6A1.6 1.6 0 0 1 6.1 4h12.4v16H6.1a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M8.4 4v16"/>',
+    check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/>',
+    question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.6 2.6 0 0 1 5 .8c0 1.7-2.4 2-2.4 3.8"/><circle cx="12" cy="17.2" r=".9"/>',
+    warning: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 9.4v4.6"/><circle cx="12" cy="17.2" r=".9"/>',
+    download: '<path d="M12 4v11M7.6 11.2 12 15.6l4.4-4.4"/><path d="M4.2 19.6h15.6"/>',
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6.4 6.4 17.6 17.6"/>',
+    note: '<path d="M5 4.5h14v10L14.5 19H5z"/><path d="M14.5 19v-4.5H19"/>',
+    bell: '<path d="M12 3.6a5.6 5.6 0 0 1 5.6 5.6c0 4 1.4 5.6 1.4 5.6H5s1.4-1.6 1.4-5.6A5.6 5.6 0 0 1 12 3.6z"/><path d="M10 18a2 2 0 0 0 4 0"/>',
+    hash: '<path d="M9.4 4 7.8 20M16.2 4l-1.6 16M4 9.2h16M3.2 14.8h16"/>',
+    star: '<path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.9 6.7 19.6l1.1-5.8L3.5 9.8l5.9-.8z"/>',
+    calendar: '<rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10.2h17M8 3.6v4M16 3.6v4"/>',
+    wrench: '<path d="M15.4 3.6a5 5 0 0 0-4.6 6.8L3.9 17.3a2 2 0 0 0 2.8 2.8l6.9-6.9a5 5 0 0 0 6.8-4.6l-3 3-2.6-.7-.7-2.6z"/>',
+  };
+  function svg(k) {
+    var p = ICONS[k] || ICONS.chart;
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  }
+
+  var SECTIONS = [
+    ['نظرة عامة', 'chart', 'نظرة عامة'],
+    ['المقترحات', 'chat', 'المقترحات'],
+    ['المستخدمين النشطين', 'users', 'المستخدمين النشطين'],
+    ['فتح الموقع', 'lock', 'فتح وقفل الموقع'],
+    ['ألوان الموقع', 'palette', 'ألوان الموقع'],
+    ['إعلان للطلبة', 'megaphone', 'إعلان للطلبة'],
+    ['نص الترحيب', 'smile', 'نص الترحيب'],
+    ['المدرس الذكي (الذكاء الاصطناعي)', 'robot', 'المدرس الذكي'],
+    ['أكتر المواد استخدامًا', 'trend', 'أكتر المواد استخدامًا'],
+    ['المواد الظاهرة للمستخدمين', 'eye', 'المواد الظاهرة'],
+    ['المستخدمين', 'user', 'المستخدمين'],
+    ['الكتب', 'book', 'الكتب'],
+    ['حسابات في انتظار الموافقة', 'check', 'موافقة الحسابات'],
+    ['أكتر الأسئلة اللي بيسألوها', 'question', 'أكتر الأسئلة'],
+    ['الدروس اللي بيغلطوا فيها', 'warning', 'الدروس الصعبة'],
+    ['تصدير البيانات', 'download', 'تصدير البيانات'],
+    ['كلمات ممنوعة في المقترحات', 'ban', 'كلمات ممنوعة'],
+    ['ملاحظاتي على الطلبة', 'note', 'ملاحظات الطلبة'],
+    ['تنبيه لطالب', 'bell', 'تنبيه لطالب'],
+    ['حد الأسئلة اليومي', 'hash', 'حد الأسئلة اليومي'],
+    ['الأهم الأسبوع ده', 'star', 'الأهم الأسبوع ده'],
+    ['جدول الامتحانات الرسمية', 'calendar', 'جدول الامتحانات'],
+    ['وضع الصيانة لمادة', 'wrench', 'صيانة مادة']
+  ];
+  var byTitle = {};
+  SECTIONS.forEach(function (s) { byTitle[s[0]] = { icon: s[1], label: s[2] }; });
+
+  var CSS = '' +
+    '#dashGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
+    '#dashGrid .dashTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:82px;background:#141212;border:1px solid #2f2a29;border-radius:14px;padding:10px 6px;font-family:inherit;font-size:12.5px;font-weight:bold;line-height:1.35;color:#eee;cursor:pointer;text-align:center;width:100%;box-sizing:border-box}' +
+    '#dashGrid .dashTile:active{background:#221f1d;border-color:#f0b429}' +
+    '#dashGrid .dashTile i{display:block;line-height:0;color:#f0b429}' +
+    '#dashGrid .dashTile svg{display:block}' +
+    '.dashPage .dashBack{display:block;width:100%;box-sizing:border-box;text-align:center;background:#1b1918;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:9px 12px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;margin:0 0 10px}' +
+    '.dashPage .dashBack:active{background:#262322}' +
+    '.dashPage h4:first-of-type{margin-top:0 !important}';
+
+  function style() {
+    if (document.getElementById('dashGridCSS')) return;
+    var s = document.createElement('style');
+    s.id = 'dashGridCSS'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+
+  var openIdx = -1;
+
+  function paint() {
+    var box = document.getElementById('dashBody');
+    if (!box || !box.__dg) return;
+    var d = box.__dg;
+    d.grid.style.display = openIdx < 0 ? 'grid' : 'none';
+    d.pages.forEach(function (p, j) { p.style.display = (j === openIdx) ? 'block' : 'none'; });
+    if (openIdx >= 0) {
+      try {
+        var card = document.getElementById('dashCard');
+        var top = card ? card.getBoundingClientRect().top + window.pageYOffset - 8 : 0;
+        window.scrollTo(0, Math.max(0, top));
+      } catch (e) {}
+    }
+  }
+
+  function split() {
+    var box = document.getElementById('dashBody');
+    if (!box || box.getAttribute('data-dg') === '1') return;
+    var kids = Array.prototype.slice.call(box.children);
+    if (!kids.length) return;
+    var groups = [], g = { title: null, h: null, nodes: [] };
+    kids.forEach(function (n) {
+      if (n.tagName === 'H4') { groups.push(g); g = { title: (n.textContent || '').trim(), h: n, nodes: [] }; }
+      else g.nodes.push(n);
+    });
+    groups.push(g);
+    groups = groups.filter(function (x) { return !!x.h || x.nodes.length > 0; });
+    if (groups.length < 2) return;
+
+    var grid = document.createElement('div'); grid.id = 'dashGrid';
+    var pages = [];
+    groups.forEach(function (x, i) {
+      var meta = byTitle[x.title] || (x.title ? { icon: 'chart', label: x.title } : { icon: 'chart', label: 'نظرة عامة' });
+      var tile = document.createElement('button');
+      tile.type = 'button'; tile.className = 'dashTile';
+      tile.setAttribute('data-page', String(i));
+      tile.setAttribute('data-title', x.title || 'نظرة عامة');
+      tile.innerHTML = '<i>' + svg(meta.icon) + '</i><span>' + meta.label + '</span>';
+      tile.onclick = function () { openIdx = i; paint(); };
+      grid.appendChild(tile);
+
+      var pg = document.createElement('div');
+      pg.className = 'dashPage';
+      pg.setAttribute('data-page', String(i));
+      pg.style.display = 'none';
+      var back = document.createElement('button');
+      back.type = 'button'; back.className = 'dashBack'; back.textContent = '→ رجوع للوحة';
+      back.onclick = function () { openIdx = -1; paint(); };
+      pg.appendChild(back);
+      if (x.h) pg.appendChild(x.h);
+      x.nodes.forEach(function (n) { pg.appendChild(n); });
+      pages.push(pg);
+    });
+
+    box.setAttribute('data-dg', '1');
+    box.innerHTML = '';
+    box.appendChild(grid);
+    pages.forEach(function (p) { box.appendChild(p); });
+    box.__dg = { grid: grid, pages: pages };
+    if (openIdx >= pages.length) openIdx = -1;
+    paint();
+  }
+
+  function start() {
+    style();
+    var box = document.getElementById('dashBody');
+    if (!box) { setTimeout(start, 700); return; }
+    if (box.__dgObs) { split(); return; }
+    var mo = new MutationObserver(function () {
+      if (box.getAttribute('data-dg') !== '1') split();
+    });
+    mo.observe(box, { childList: true });
+    box.__dgObs = mo;
+    split();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 2600); });
+  else setTimeout(start, 2600);
+  window.__KERO_DASHGRID = {
+    start: start,
+    split: split,
+    open: function (i) { openIdx = i | 0; paint(); },
+    home: function () { openIdx = -1; paint(); },
+    count: function () { var g = document.getElementById('dashGrid'); return g ? g.children.length : 0; }
+  };
+})();
+
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
 // question lives inside a lesson exam and the unit comprehensive exam pool. No separate button.
 (function () {
