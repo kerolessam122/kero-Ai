@@ -7654,7 +7654,7 @@ ADDE(S, T, [
       if (!r.ok) return { open: true, disabledSubjects: [] };
       var a = await r.json();
       var v = (a && a[0] && a[0].value) || {};
-      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [] };
+      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [], announcement: typeof v.announcement === 'string' ? v.announcement : '', ai: v.ai !== false };
     } catch (e) { return { open: true, disabledSubjects: [] }; }
   }
 
@@ -7692,6 +7692,13 @@ ADDE(S, T, [
     h += '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<div><div class="b">الموقع ' + (s.open ? 'مفتوح' : 'مغلق مؤقتًا') + '</div><div class="m">لو قفلته، المستخدمين يشوفوا صفحة "الموقع مغلق مؤقتًا" وأنت تقدر تدخل عادي.</div></div>' +
       '<button id="dashSiteSwitch" type="button" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.open ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.open ? '#5a2a2d' : '#245c33') + ';color:' + (s.open ? '#ff8b8f' : '#3fb950') + '">' + (s.open ? 'اقفل الموقع' : 'افتح الموقع') + '</button></div>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">إعلان للطلبة</h4>' +
+      '<div class="dRow"><textarea id="dashAnn" placeholder="اكتب إعلان يظهر فوق كل الصفحات (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:80px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.announcement || '') + '</textarea>' +
+      '<div class="acts"><button class="ok" data-act="annSave">حفظ الإعلان</button><button class="del" data-act="annClear">مسح</button></div>' +
+      '<p id="dashAnnMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المدرس الذكي (الذكاء الاصطناعي)</h4>' +
+      '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="b">' + (s.ai !== false ? 'شغّال' : 'متوقف') + '</div><div class="m">لو وقفته، الطلبة يشوفوا رسالة إن المدرس متوقف مؤقتًا بدل ما يبعتوا سؤال.</div></div>' +
+      '<button id="dashAiSwitch" type="button" data-act="aiToggle" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.ai !== false ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.ai !== false ? '#5a2a2d' : '#245c33') + ';color:' + (s.ai !== false ? '#ff8b8f' : '#3fb950') + '">' + (s.ai !== false ? 'وقّفه' : 'شغّله') + '</button></div>';
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">أكتر المواد استخدامًا</h4>';
     if (!u.length) h += '<p class="note">مفيش بيانات كفاية لسه.</p>';
     else h += '<div class="dRow">' + u.map(function (x) {
@@ -7734,7 +7741,7 @@ ADDE(S, T, [
     var sw = document.getElementById('dashSiteSwitch');
     if (sw) sw.onclick = async function () {
       var s = await settings(t);
-      var v = { open: !s.open, disabledSubjects: s.disabledSubjects || [] };
+      var v = { open: !s.open, disabledSubjects: s.disabledSubjects || [], announcement: s.announcement || '', ai: s.ai !== false };
       await save(t, v);
       rerender();
     };
@@ -7746,11 +7753,34 @@ ADDE(S, T, [
         var i = off.indexOf(name);
         if (cb.checked && i >= 0) off.splice(i, 1);
         if (!cb.checked && i < 0) off.push(name);
-        await save(t, { open: s.open !== false, disabledSubjects: off });
+        await save(t, { open: s.open !== false, disabledSubjects: off, announcement: s.announcement || '', ai: s.ai !== false });
         try { window.__KERO_GATE.refresh(); } catch (e) {}
       };
     });
   }
+
+  var deleg = false;
+  function delegate() {
+    if (deleg) return; deleg = true;
+    document.addEventListener('click', async function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (act !== 'annSave' && act !== 'annClear' && act !== 'aiToggle') return;
+      ev.preventDefault(); ev.stopPropagation();
+      var t = await (async function () { try { var ss = await keroAuth.session(); return (ss && ss.access_token) || ''; } catch (e) { return ''; } })();
+      if (!t) return;
+      var s = await settings(t);
+      var txt = act === 'annClear' ? '' : ((document.getElementById('dashAnn') || {}).value || '').trim();
+      var aiVal = act === 'aiToggle' ? !(s.ai !== false) : (s.ai !== false);
+      var ok = await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: txt, ai: aiVal });
+      var msg = document.getElementById('dashAnnMsg');
+      if (msg) msg.textContent = ok ? 'اتحفظ.' : 'مش اتحفظ، جرّب تاني.';
+      try { window.__KERO_GATE.refresh(); } catch (e) {}
+      if (act === 'annClear' || act === 'aiToggle') { try { window.__KERO_DASH.render(); } catch (e) {} }
+    }, true);
+  }
+  delegate();
 
   window.__KERO_ADMIN2 = { html: html, bind: bind, settings: settings };
 })();
@@ -7872,6 +7902,128 @@ ADDE(S, T, [
   window.__KERO_BOOKS2 = { inject: inject, list: list };
 })();
 
+// account approvals: new accounts wait for the admin, and the dashboard has a pending list
+(function () {
+  var OV = 'keroPending';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function base() { return window.KERO_SUPABASE.url + '/rest/v1/'; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function tok() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function hdr(t) { return { apikey: window.KERO_SUPABASE.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+
+  var CSS = '#' + OV + '{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 20px;direction:rtl}' +
+    '#' + OV + ' .ic{font-size:50px;margin-bottom:12px}' +
+    '#' + OV + ' h2{font-size:21px;color:#f0b429;margin:0 0 10px}' +
+    '#' + OV + ' p{color:#c9bfc0;font-size:15px;line-height:1.9;margin:0 0 18px;max-width:320px}' +
+    '#' + OV + ' button{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}';
+
+  async function myStatus() {
+    var u = uid(), t = await tok();
+    if (!u || !t) return '';
+    try {
+      var r = await fetch(base() + 'user_status?select=status&user_id=eq.' + encodeURIComponent(u) + '&limit=1', { headers: hdr(t) });
+      if (!r.ok) return '';
+      var a = await r.json();
+      return (a && a[0] && a[0].status) || 'pending';
+    } catch (e) { return ''; }
+  }
+
+  async function isAdmin() {
+    var u = uid(), t = await tok();
+    if (!u || !t) return false;
+    try {
+      var r = await fetch(base() + 'admins?select=user_id&user_id=eq.' + encodeURIComponent(u) + '&limit=1', { headers: hdr(t) });
+      if (!r.ok) return false;
+      var a = await r.json();
+      return Array.isArray(a) && a.length > 0;
+    } catch (e) { return false; }
+  }
+
+  function overlay() {
+    var o = document.getElementById(OV);
+    if (o) return o;
+    o = document.createElement('div');
+    o.id = OV;
+    o.innerHTML = '<div class="ic">⏳</div><h2>حسابك في انتظار الموافقة</h2><p>حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.</p><button id="keroPendingSugg" type="button">📝 ابعت مقترح أو استفسار</button>';
+    document.body.appendChild(o);
+    o.querySelector('#keroPendingSugg').onclick = function () { try { window.__KERO_SUGG.show(); } catch (e) {} };
+    return o;
+  }
+
+  async function check() {
+    var app = document.getElementById('app');
+    if (!app || app.classList.contains('hidden')) return;
+    if (await isAdmin()) { overlay().style.display = 'none'; return; }
+    var st = await myStatus();
+    var o = overlay();
+    if (st === 'approved' || st === '') { o.style.display = 'none'; return; }
+    if (st === 'rejected') {
+      o.querySelector('h2').textContent = 'حسابك مرفوض';
+      o.querySelector('p').textContent = 'الحساب ده مرفوض. لو ده حصل بالغلط، ابعت لنا في المقترحات.';
+    } else {
+      o.querySelector('h2').textContent = 'حسابك في انتظار الموافقة';
+      o.querySelector('p').textContent = 'حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.';
+    }
+    o.style.display = 'flex';
+  }
+
+  // ---- dashboard section ----
+  async function pending(t) {
+    try {
+      var r = await fetch(base() + 'rpc/kero_admin_pending', { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+
+  async function adminHtml(t) {
+    var rows = await pending(t);
+    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">حسابات في انتظار الموافقة</h4>';
+    if (!rows.length) h += '<p class="note">مفيش حسابات مستنية.</p>';
+    else h += rows.map(function (x) {
+      var when = ''; try { when = new Date(x.created_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch (e) {}
+      return '<div class="dRow" data-pu="' + esc(x.id) + '"><div class="b">' + esc(x.name || 'من غير اسم') + '</div>' +
+        '<div class="m">' + esc(x.track || '—') + ' • ' + when + '</div>' +
+        '<div class="acts"><button class="ok" data-act="approve">قبول</button><button class="del" data-act="reject">رفض</button></div></div>';
+    }).join('');
+    return h;
+  }
+
+  function adminBind(t, rerender) {
+    Array.prototype.forEach.call(document.querySelectorAll('#dashCard .dRow[data-pu]'), function (row) {
+      var id = row.getAttribute('data-pu');
+      var ap = row.querySelector('[data-act="approve"]'), rj = row.querySelector('[data-act="reject"]');
+      var set = async function (status) {
+        try {
+          await fetch(base() + 'user_status?on_conflict=user_id', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: id, status: status, decided_at: new Date().toISOString() }]) });
+          rerender();
+        } catch (e) {}
+      };
+      if (ap) ap.onclick = function () { set('approved'); };
+      if (rj) rj.onclick = function () { set('rejected'); };
+    });
+  }
+
+  function init() {
+    try { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
+    overlay();
+    var api = window.__KERO_ADMIN2;
+    if (api && !api.__apprHooked) {
+      api.__apprHooked = 1;
+      var oh = api.html, ob = api.bind;
+      api.html = async function (t) { var a = await oh(t); try { a += await adminHtml(t); } catch (e) {} return a; };
+      api.bind = function (t, rr) { ob(t, rr); try { adminBind(t, rr); } catch (e) {} };
+    }
+    setTimeout(check, 2500);
+    setInterval(check, 5000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 2000); });
+  else setTimeout(init, 2000);
+  window.__KERO_APPROVALS = { check: check, myStatus: myStatus };
+})();
+
 // site gate: closed site page and hidden subjects, driven by the admin settings table
 (function () {
   var OV = 'keroClosed';
@@ -7905,7 +8057,7 @@ ADDE(S, T, [
       if (!r.ok) return { open: true, disabledSubjects: [] };
       var a = await r.json();
       var v = (a && a[0] && a[0].value) || {};
-      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [] };
+      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [], announcement: typeof v.announcement === 'string' ? v.announcement : '', ai: v.ai !== false };
     } catch (e) { return { open: true, disabledSubjects: [] }; }
   }
 
@@ -7944,11 +8096,49 @@ ADDE(S, T, [
     } catch (e) { return false; }
   }
 
+  var lastList = [], lastAnn = null, aiOff = false;
+
+  function banner(text) {
+    var b = document.getElementById('keroAnnBar');
+    if (!text) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'keroAnnBar';
+      b.style.cssText = 'position:sticky;top:0;z-index:60;background:#3a2a12;border-bottom:1px solid #6b5320;color:#ffd98a;font-size:13.5px;line-height:1.7;padding:9px 34px 9px 12px;direction:rtl';
+      b.innerHTML = '<span id="keroAnnTxt"></span><button id="keroAnnX" type="button" aria-label="إغلاق" style="position:absolute;left:8px;top:6px;background:none;border:0;color:#ffd98a;font-size:16px;cursor:pointer">✕</button>';
+      document.body.insertBefore(b, document.body.firstChild);
+      b.querySelector('#keroAnnX').onclick = function () { b.style.display = 'none'; try { sessionStorage.setItem('keroAnnX', text); } catch (e) {} };
+    }
+    if (b.style.display === 'none') return;
+    try { if (sessionStorage.getItem('keroAnnX') === text) { b.style.display = 'none'; return; } } catch (e) {}
+    b.style.display = 'block';
+    b.querySelector('#keroAnnTxt').textContent = text;
+  }
+
+  function aiGate() {
+    if (window.send && !window.send.__keroAiGate) {
+      var o = window.send;
+      var f = function () {
+        if (aiOff) {
+          var e = document.getElementById('chatErr');
+          if (e) e.textContent = 'المدرس الذكي متوقف مؤقتًا لتحديثات. جرّب تاني بعد شوية.';
+          return;
+        }
+        return o.apply(this, arguments);
+      };
+      f.__keroAiGate = 1;
+      window.send = f;
+    }
+  }
+
   var lastList = [];
   async function refresh() {
     var s = await settings();
     lastList = s.disabledSubjects || [];
     hideSubjects(lastList);
+    banner(s.announcement || '');
+    aiOff = s.ai === false;
+    aiGate();
     var o = overlay();
     if (await blocked()) {
       o.querySelector('h2').textContent = 'حسابك موقوف مؤقتًا';
@@ -7971,6 +8161,7 @@ ADDE(S, T, [
     try { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
     overlay();
     refresh();
+    setInterval(aiGate, 800);
     setInterval(refresh, 60000);
   }
 
