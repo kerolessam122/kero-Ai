@@ -620,7 +620,8 @@ $('attachBtn').onclick = function (e) {
 $('attImg').onclick = function () { $('attSheet').classList.add('hidden'); $('imgPick').click(); };
 $('attPdf').onclick = function () { $('attSheet').classList.add('hidden'); $('pdfPick').click(); };
 document.addEventListener('click', function (e) {
-  if (!$('attSheet').classList.contains('hidden') && !$('attSheet').contains(e.target)) $('attSheet').classList.add('hidden');
+  var ash = $('attSheet'); if (!ash) return;
+  if (!ash.classList.contains('hidden') && !ash.contains(e.target)) ash.classList.add('hidden');
 });
 $('pdfPick').onchange = function () {
   var f = $('pdfPick').files[0]; $('pdfPick').value = '';
@@ -7376,9 +7377,47 @@ ADDE(S, T13, [
     ['المحاسبة — الجزء الأول (نسخة إنجليزية، اختياري)', 'Accounting-En-EB-part1.pdf'],
     ['علم النفس — الجزء الأول', 'Psychology-EB-part1.pdf']
   ];
+  function escB(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var EXT_EMPTY = '<div class="hempty">لسه مفيش كتب خارجية هنا. الكتب اللي فوق كلها كتب وزارة. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في المجموعة دي.</div>';
+  function extLoad() {
+    var host = document.getElementById('keroExtBooks');
+    if (!host) return;
+    var S = window.KERO_SUPABASE || {};
+    if (!S.url || !S.key) return;
+    var subj = '';
+    try { subj = (window.state && window.state.subject) || ''; } catch (e) { subj = ''; }
+    var q = S.url + '/rest/v1/books?select=id,subject,title,url&order=created_at.desc&limit=60' +
+      (subj ? '&subject=eq.' + encodeURIComponent(subj) : '');
+    var hdr = { apikey: S.key };
+    function draw(list) {
+      if (!Array.isArray(list) || !list.length) { host.innerHTML = EXT_EMPTY; return; }
+      var out = list.map(function (b) {
+        if (!b || !b.url) return '';
+        return '<a class="bk" href="' + escB(b.url) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>PDF — اضغط للتحميل</span></a>';
+      }).join('');
+      host.innerHTML = out || EXT_EMPTY;
+    }
+    function go() {
+      try {
+        fetch(q, { headers: hdr }).then(function (r) { return r.ok ? r.json() : []; })
+          .then(draw).catch(function () {});
+      } catch (e) {}
+    }
+    try {
+      if (window.keroAuth && keroAuth.session) {
+        Promise.resolve(keroAuth.session()).then(function (s) {
+          if (s && s.access_token) hdr.Authorization = 'Bearer ' + s.access_token;
+          go();
+        }).catch(go);
+        return;
+      }
+    } catch (e) {}
+    go();
+  }
+
   function ensureBooks() {
     var c = document.getElementById('booksCard');
-    if (c) return c;
+    if (c) { setTimeout(extLoad, 30); return c; }
     c = document.createElement('div'); c.id = 'booksCard'; c.className = 'card hidden';
     var base = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
     var h = '<h3 style="margin-top:0">📚 الكتب</h3>' +
@@ -7387,9 +7426,9 @@ ADDE(S, T13, [
     BOOKS.forEach(function (b) {
       h += '<a class="bk" href="' + base + b[1] + '" target="_blank" rel="noopener"><b>' + b[0] + '</b><span>PDF — اضغط للتحميل</span></a>';
     });
-    h += '<div class="bgrp">كتب خارجية</div>' +
-      '<div class="hempty">لسه مفيش كتب خارجية هنا. الكتب اللي فوق كلها كتب وزارة. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في المجموعة دي.</div>';
+    h += '<div class="bgrp">كتب خارجية</div><div id="keroExtBooks">' + EXT_EMPTY + '</div>';
     c.innerHTML = h;
+    setTimeout(extLoad, 60);
     var quiz = document.getElementById('quiz');
     if (quiz && quiz.parentNode) quiz.parentNode.insertBefore(c, quiz.nextSibling);
     else { var app4 = document.getElementById('app'); if (app4) app4.appendChild(c); }
@@ -8083,6 +8122,36 @@ ADDE(S, T13, [
     '#keroAcctOut:hover{background:#3a2124;color:#ffd0d2}' +
     '@media (max-width:520px){#topacct{top:54px!important}}';
 
+  function clearSession() {
+    try {
+      ['keroUser', 'keroAuthUid', 'keroSB', 'keroApproved', 'keroName'].forEach(function (k) {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      try {
+        Object.keys(localStorage).forEach(function (k) {
+          if (/^sb-/.test(k) || /^supabase/i.test(k) || /-auth-token/.test(k)) {
+            try { localStorage.removeItem(k); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
+    } catch (e) {}
+  }
+  function showLogin() {
+    try {
+      var a = document.getElementById('app'); if (a) a.classList.add('hidden');
+      var l = document.getElementById('login'); if (l) l.classList.remove('hidden');
+      ['keroDrawer', 'keroScrim', 'examOv', 'keroRead', 'keroCertPage', 'keroHistOv'].forEach(function (id) {
+        var e = document.getElementById(id); if (!e) return;
+        if (id === 'keroDrawer') e.classList.add('off'); else e.remove();
+      });
+      var sc = document.getElementById('keroScrim'); if (sc) sc.classList.add('hidden');
+      document.body.style.overflow = '';
+      document.body.classList.remove('keroChatOn');
+      try { var cv = document.getElementById('chatView'); if (cv) cv.style.display = 'none'; } catch (e) {}
+    } catch (e) {}
+  }
+
   function out() {
     var ok = true;
     try {
@@ -8090,14 +8159,16 @@ ADDE(S, T13, [
     } catch (e) { ok = true; }
     if (!ok) return;
     try { window.keroEpoch = (window.keroEpoch || 1) + 1; } catch (e) {}
+    var finished = false;
     var done = function () {
-      try {
-        localStorage.removeItem('keroUser');
-        localStorage.removeItem('keroAuthUid');
-        localStorage.removeItem('keroSB');
-      } catch (e) {}
-      try { location.reload(); } catch (e) {}
+      if (finished) return;
+      finished = true;
+      clearSession();
+      showLogin();
+      try { location.replace(location.pathname + location.search); }
+      catch (e) { try { location.reload(); } catch (e2) {} }
     };
+    setTimeout(done, 2500);
     try {
       if (window.keroAuth && typeof window.keroAuth.signOut === 'function') {
         window.keroAuth.signOut().then(done, done);
@@ -8131,9 +8202,33 @@ ADDE(S, T13, [
     }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
-  window.__KERO_LOGOUT = { out: out, init: init };
+  function guardEnter() {
+    if (typeof window.enterApp !== 'function' || window.enterApp.__keroGuard) return;
+    var o = window.enterApp;
+    var f = function (name) {
+      var u = '';
+      try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+      if (!u && !name) { showLogin(); return; }
+      return o.apply(this, arguments);
+    };
+    f.__keroGuard = 1;
+    window.enterApp = f;
+  }
+  function guardRestore() {
+    try {
+      window.addEventListener('pageshow', function (ev) {
+        if (!ev || !ev.persisted) return;
+        var u = ''; try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+        if (!u) showLogin();
+      });
+    } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); guardEnter(); guardRestore(); });
+  else { init(); guardEnter(); guardRestore(); }
+  setTimeout(guardEnter, 800);
+  setTimeout(guardEnter, 2500);
+  window.__KERO_LOGOUT = { out: out, init: init, clear: clearSession, login: showLogin };
 })();
 
 // Student batch: a private notes notebook — his own page, saved to his account.
@@ -16055,8 +16150,13 @@ var L = REVQ[S].lessons[i];
   if (!st.log || typeof st.log !== 'object') st.log = {};
   if (st.run && typeof st.run !== 'object') st.run = null;
   if (st.mode !== 'break') st.mode = 'focus';
+  if (!(st.focusMin > 0)) st.focusMin = 25;
+  if (typeof st.swOn !== 'boolean') st.swOn = false;
+  if (!st.sw || typeof st.sw !== 'object') st.sw = { acc: 0, startedAt: null };
   function save() { set('keroTimer', st); }
-  function dur() { return st.mode === 'break' ? BREAK : FOCUS; }
+  function dur() { return st.mode === 'break' ? BREAK : (st.focusMin || 25) * 60; }
+  function swElapsed() { var e = st.sw ? (st.sw.acc || 0) : 0; if (st.sw && st.sw.startedAt) e += (Date.now() - st.sw.startedAt) / 1000; return Math.max(0, Math.round(e)); }
+  function swRun() { return !!(st.sw && st.sw.startedAt); }
   function elapsed() {
     var e = st.run ? (st.run.acc || 0) : 0;
     if (st.run && st.run.startedAt) e += (Date.now() - st.run.startedAt) / 1000;
@@ -16079,6 +16179,14 @@ var L = REVQ[S].lessons[i];
     '#keroTimerCard .tmStats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}' +
     '#keroTimerCard .tmStats b{color:#3ddc84}' +
     'html.keroNight #keroTimerCard .tmBtns button{background:#131110;border-color:#282322;color:#d8cfc2}' +
+    '#keroTimerCard .tmPick{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;align-items:center;margin:10px 0 2px}' +
+    '#keroTimerCard .tmPick button{flex:0 0 auto;background:#1b1817;border:1px solid #2e2a2b;color:#ddd;border-radius:10px;padding:7px 9px;font-family:inherit;font-size:12px;cursor:pointer}' +
+    '#keroTimerCard .tmPick button.on{background:var(--accent);border-color:var(--accent);color:#1a1616;font-weight:bold}' +
+    '#keroTimerCard .tmPick input{flex:0 0 54px;width:54px;background:#1b1817;border:1px solid #2e2a2b;color:#eee;border-radius:10px;padding:7px 4px;font-family:inherit;font-size:12px;text-align:center;direction:ltr}' +
+    '#keroTimerCard .tmPick .tmSet{background:var(--accent);border-color:var(--accent);color:#1a1616;font-weight:bold}' +
+    '#keroTimerCard .tmModeRow{display:flex;gap:6px;margin:0 0 6px}' +
+    '#keroTimerCard .tmModeRow button{flex:1 1 0;background:#1b1817;border:1px solid #2e2a2b;color:#ddd;border-radius:10px;padding:8px 6px;font-family:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}' +
+    '#keroTimerCard .tmModeRow button.on{background:var(--panel);border-color:var(--accent);color:var(--accent);font-weight:bold}' +
     'html.keroNight #keroTimerCard .tmBtns button.pri{background:var(--accent);color:#1a1616}';
 
   function style() {
@@ -16093,20 +16201,67 @@ var L = REVQ[S].lessons[i];
   function hhmm(m) { if (m < 60) return m + ' دقيقة'; var h = Math.floor(m / 60), r = m % 60; return h + ' ساعة' + (r ? ' و' + r + ' دقيقة' : ''); }
   function render() {
     var c = document.getElementById('keroTmClock'); if (!c) return;
-    c.textContent = fmt(remain());
+    c.textContent = st.swOn ? fmt(swElapsed()) : fmt(remain());
     var md = document.getElementById('keroTmMode');
-    if (md) md.textContent = st.mode === 'break' ? 'استراحة ٥ دقايق' : 'وقت تركيز ٢٥ دقيقة';
+    if (md) md.textContent = st.swOn ? 'عداد تصاعدي' : (st.mode === 'break' ? 'استراحة ٥ دقايق' : 'وقت تركيز ' + (st.focusMin || 25) + ' دقيقة');
+    var tb = document.getElementById('keroTmTabT'), sb = document.getElementById('keroTmTabS');
+    if (tb) tb.classList.toggle('on', !st.swOn);
+    if (sb) sb.classList.toggle('on', !!st.swOn);
+    var pk = document.getElementById('keroTmPick');
+    if (pk) pk.style.display = st.swOn ? 'none' : 'flex';
+    var fl = document.getElementById('keroTmFlip');
+    if (fl) fl.style.display = st.swOn ? 'none' : '';
+    var sp = document.getElementById('keroTmStop');
+    if (sp) sp.style.display = st.swOn ? '' : 'none';
+    var inp = document.getElementById('keroTmMin');
+    if (inp && document.activeElement !== inp) inp.value = String(st.focusMin || 25);
+    var chips = document.querySelectorAll('#keroTimerCard .tmPick button[data-m]');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', Number(chips[i].getAttribute('data-m')) === (st.focusMin || 25));
     var t = document.getElementById('keroTmToday'); if (t) t.innerHTML = 'اليوم: <b>' + hhmm(st.log[ymd()] || 0) + '</b>';
     var w = document.getElementById('keroTmWeek'); if (w) w.innerHTML = 'آخر ٧ أيام: <b>' + hhmm(weekMin()) + '</b>';
     var b = document.getElementById('keroTmStart');
-    if (b) b.textContent = (st.run && st.run.startedAt) ? 'إيقاف مؤقت' : (elapsed() > 0 ? 'كمّل' : 'ابدأ');
+    if (b) {
+      if (st.swOn) b.textContent = swRun() ? 'إيقاف مؤقت' : (swElapsed() > 0 ? 'كمّل' : 'ابدأ');
+      else b.textContent = (st.run && st.run.startedAt) ? 'إيقاف مؤقت' : (elapsed() > 0 ? 'كمّل' : 'ابدأ');
+    }
+  }
+  function swLog() {
+    var m = Math.floor(swElapsed() / 60);
+    if (m > 0) addMin(ymd(), m);
+    return m;
   }
   function start() {
+    if (st.swOn) {
+      if (swRun()) { st.sw.acc = swElapsed(); st.sw.startedAt = null; }
+      else { st.sw.startedAt = Date.now(); }
+      save(); render(); return;
+    }
     if (st.run && st.run.startedAt) { st.run.acc = elapsed(); st.run.startedAt = null; }
     else { if (!st.run) st.run = { acc: 0, day: ymd() }; st.run.startedAt = Date.now(); if (!st.run.day) st.run.day = ymd(); }
     save(); render();
   }
-  function reset() { logElapsed(); st.run = null; save(); render(); }
+  function reset() {
+    if (st.swOn) { var m = swLog(); st.sw = { acc: 0, startedAt: null }; save(); render(); if (m > 0) { try { if (window.keroToast) keroToast('اتحسبت ' + m + ' دقيقة مذاكرة 👌'); } catch (e) {} } return; }
+    logElapsed(); st.run = null; save(); render();
+  }
+  function swStop() {
+    if (!st.swOn) return;
+    var m = swLog();
+    st.sw = { acc: 0, startedAt: null };
+    save(); render();
+    try { if (window.keroToast) keroToast(m > 0 ? 'اتحسبت ' + m + ' دقيقة مذاكرة 👌' : 'العداد رجع صفر.'); } catch (e) {}
+  }
+  function setMin(m) {
+    m = Math.round(Number(m) || 0);
+    if (m < 1 || m > 240) { try { if (window.keroToast) keroToast('اكتب مدة من 1 لـ 240 دقيقة.'); } catch (e) {} return; }
+    logElapsed(); st.run = null; st.mode = 'focus'; st.focusMin = m;
+    save(); render();
+  }
+  function swOn(on) {
+    if (on) { logElapsed(); st.run = null; st.swOn = true; if (!st.sw) st.sw = { acc: 0, startedAt: null }; }
+    else { var m = swLog(); st.swOn = false; st.sw = { acc: 0, startedAt: null }; if (m > 0) { try { if (window.keroToast) keroToast('اتحسبت ' + m + ' دقيقة مذاكرة 👌'); } catch (e) {} } }
+    save(); render();
+  }
   function flip() { logElapsed(); st.run = null; st.mode = st.mode === 'break' ? 'focus' : 'break'; save(); render(); }
   function done() {
     if (st.mode === 'focus') { addMin((st.run && st.run.day) || ymd(), Math.round(FOCUS / 60)); st.mode = 'break'; }
@@ -16115,7 +16270,7 @@ var L = REVQ[S].lessons[i];
     try { if (window.keroToast) keroToast(st.mode === 'break' ? 'خلصت جلسة تركيز 👏 خد استراحة ٥ دقايق' : 'خلصت الاستراحة، يلا نكمّل 💪'); } catch (e) {}
   }
   function tick() {
-    if (st.run && st.run.startedAt && remain() <= 0) { done(); return; }
+    if (!st.swOn && st.run && st.run.startedAt && remain() <= 0) { done(); return; }
     render();
   }
   function card() {
@@ -16125,8 +16280,10 @@ var L = REVQ[S].lessons[i];
     var d = document.createElement('div');
     d.className = 'card'; d.id = 'keroTimerCard';
     d.innerHTML = '<div class="tmTop"><div class="tmT">⏱️ مؤقّت الدراسة</div><div class="tmMode" id="keroTmMode"></div></div>' +
+      '<div class="tmModeRow"><button type="button" id="keroTmTabT">مؤقّت</button><button type="button" id="keroTmTabS">عداد تصاعدي</button></div>' +
       '<div class="tmClock" id="keroTmClock">25:00</div>' +
-      '<div class="tmBtns"><button class="pri" id="keroTmStart">ابدأ</button><button id="keroTmReset">إعادة</button><button id="keroTmFlip">استراحة / تركيز</button></div>' +
+      '<div class="tmPick" id="keroTmPick"><button type="button" data-m="5">٥</button><button type="button" data-m="15">١٥</button><button type="button" data-m="25">٢٥</button><button type="button" data-m="45">٤٥</button><button type="button" data-m="60">٦٠</button><input id="keroTmMin" type="number" min="1" max="240" inputmode="numeric" placeholder="دقايق"><button type="button" class="tmSet" id="keroTmSet">ضبط</button></div>' +
+      '<div class="tmBtns"><button class="pri" id="keroTmStart">ابدأ</button><button id="keroTmReset">إعادة</button><button id="keroTmFlip">استراحة / تركيز</button><button id="keroTmStop">إيقاف</button></div>' +
       '<div class="tmStats"><span id="keroTmToday"></span><span id="keroTmWeek"></span></div>';
     var daily = document.getElementById('keroDaily');
     if (daily && daily.parentNode === app && daily.nextSibling) app.insertBefore(d, daily.nextSibling);
@@ -16136,6 +16293,14 @@ var L = REVQ[S].lessons[i];
     d.querySelector('#keroTmStart').onclick = start;
     d.querySelector('#keroTmReset').onclick = reset;
     d.querySelector('#keroTmFlip').onclick = flip;
+    d.querySelector('#keroTmStop').onclick = swStop;
+    d.querySelector('#keroTmSet').onclick = function () { setMin(document.getElementById('keroTmMin').value); };
+    d.querySelector('#keroTmTabT').onclick = function () { swOn(false); };
+    d.querySelector('#keroTmTabS').onclick = function () { swOn(true); };
+    [].forEach.call(d.querySelectorAll('.tmPick button[data-m]'), function (b) {
+      b.onclick = function () { setMin(b.getAttribute('data-m')); };
+    });
+    d.querySelector('#keroTmMin').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); setMin(this.value); } });
     return true;
   }
   function boot() {
@@ -16163,8 +16328,8 @@ var L = REVQ[S].lessons[i];
     var hello = document.getElementById('hello'), app = document.getElementById('app');
     if (!hello || !app || hello.parentNode !== app) return;
     var d = document.getElementById('keroDaily'), t = document.getElementById('keroTimerCard');
-    if (d && d.previousElementSibling !== hello) app.insertBefore(d, hello.nextSibling);
-    if (t && d && t.previousElementSibling !== d) app.insertBefore(t, d.nextSibling);
+    if (d && !d.dataset.parked && d.previousElementSibling !== hello) app.insertBefore(d, hello.nextSibling);
+    if (t && !t.dataset.parked && d && t.previousElementSibling !== d) app.insertBefore(t, d.nextSibling);
   }
   function sync() {
     place();
@@ -16173,7 +16338,7 @@ var L = REVQ[S].lessons[i];
     if (back) { try { sub = getComputedStyle(back).display !== 'none' && back.getBoundingClientRect().height > 4; } catch (e) {} }
     ['keroDaily', 'keroTimerCard'].forEach(function (id) {
       var e = document.getElementById(id);
-      if (e) e.style.display = sub ? 'none' : '';
+      if (e && !e.dataset.parked) e.style.display = sub ? 'none' : '';
     });
   }
   function boot() { style(); sync(); setInterval(sync, 1200); }
@@ -22630,7 +22795,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   '.keroLibBtns .keroLibBtn:active{transform:translateY(1px)}' +
 
   // ---------- home: the subject picker reads first, everything under it belongs to that subject ----------
-  '#app{display:flex!important;flex-direction:column}' +
+  'html:not(.keroGate) #app{display:flex!important;flex-direction:column}' +
   '#app>#hello{order:0}' +
   '#app>#acct{order:1}' +
   '#app>div.card:has(> #subjBtn){order:2;margin-bottom:6px!important}' +
@@ -23196,6 +23361,753 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(boot, 1200);
   setTimeout(boot, 3000);
+})();
+
+// build 77: the promo video on the sign-in page, so someone who has not made an account can
+// see what the site does first. Nothing loads and nothing plays until he taps. If promo.mp4
+// is missing or broken the page carries on without it.
+(function () {
+  var SRC = 'promo.mp4';
+
+  function poster() {
+    try {
+      var W = 540, H = 960;
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var g = cv.getContext('2d');
+      var gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, '#141018'); gr.addColorStop(.55, '#0d0b10'); gr.addColorStop(1, '#08070a');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      var rg = g.createRadialGradient(W / 2, H * 0.34, 20, W / 2, H * 0.34, W * 0.85);
+      rg.addColorStop(0, 'rgba(245,184,61,.20)'); rg.addColorStop(1, 'rgba(245,184,61,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(245,184,61,.45)'; g.lineWidth = 3;
+      g.strokeRect(18, 18, W - 36, H - 36);
+      g.textAlign = 'center'; g.direction = 'rtl';
+      g.fillStyle = '#f5b83d';
+      g.font = 'bold 76px "Cairo","Noto Kufi Arabic",Tahoma,sans-serif';
+      g.fillText('Kero AI', W / 2, 232);
+      g.fillStyle = '#e9e4ef';
+      g.font = 'bold 40px "Cairo","Noto Kufi Arabic",Tahoma,sans-serif';
+      g.fillText('مدرسك الذكي في رحلتك', W / 2, 306);
+      g.fillText('التعليمية', W / 2, 360);
+      // play disc, drawn rather than an emoji so it always renders
+      g.beginPath(); g.arc(W / 2, H * 0.55, 96, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(245,184,61,.16)'; g.fill();
+      g.beginPath(); g.arc(W / 2, H * 0.55, 74, 0, Math.PI * 2);
+      g.fillStyle = '#f5b83d'; g.fill();
+      g.beginPath();
+      g.moveTo(W / 2 - 22, H * 0.55 - 34); g.lineTo(W / 2 + 40, H * 0.55); g.lineTo(W / 2 - 22, H * 0.55 + 34);
+      g.closePath(); g.fillStyle = '#1a1204'; g.fill();
+      g.fillStyle = '#bdb4c6';
+      g.font = 'bold 32px "Cairo","Noto Kufi Arabic",Tahoma,sans-serif';
+      g.fillText('شوف الموقع في 45 ثانية', W / 2, H * 0.76);
+      g.fillStyle = 'rgba(245,184,61,.85)';
+      g.font = 'bold 26px "Cairo","Noto Kufi Arabic",Tahoma,sans-serif';
+      g.fillText('دوس تشغيل', W / 2, H * 0.83);
+      return cv.toDataURL('image/jpeg', 0.86);
+    } catch (e) { return ''; }
+  }
+
+  var CSS = '' +
+  '#keroPromoCard{margin:0 0 16px;text-align:center;direction:rtl}' +
+  '#keroPromoBox{position:relative;display:inline-block;width:100%;max-width:236px;aspect-ratio:9/16;' +
+    'border-radius:20px;overflow:hidden;border:1px solid var(--border);background:#000;' +
+    'box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
+  '#keroPromoBox.playing{max-width:100%}' +
+  '#keroPromoVid{width:100%;height:100%;display:block;object-fit:contain;background:#000}' +
+  '#keroPromoPlay{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;' +
+    'background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}' +
+  '#keroPromoPlay span{position:absolute;bottom:14px;right:0;left:0;margin:0 auto;width:max-content;' +
+    'max-width:92%;background:linear-gradient(180deg,#f8c662,#eea726);color:#1a1204;' +
+    'border-radius:999px;padding:11px 18px;font-family:inherit;font-size:13.5px;font-weight:800}' +
+  '#keroPromoPlay:active span{transform:translateY(1px)}' +
+  '#keroPromoBox.playing #keroPromoPlay{display:none}' +
+  '#keroPromoNote{margin:8px 0 0;font-size:11.5px;color:var(--muted);line-height:1.7}' +
+  '#keroPromoOff{margin:0 0 14px;padding:14px;border:1px dashed var(--border);border-radius:16px;' +
+    'font-size:12.5px;line-height:1.8;color:var(--muted);text-align:center;direction:rtl}';
+
+  function fallback(card) {
+    if (!card || !card.parentNode) return;
+    var off = document.createElement('div');
+    off.id = 'keroPromoOff';
+    off.textContent = 'الفيديو مش متاح دلوقتي، بس الموقع شغال عادي — سجّل وابدأ.';
+    card.parentNode.replaceChild(off, card);
+  }
+
+  function build() {
+    var login = document.getElementById('login');
+    if (!login || login.classList.contains('hidden')) return;
+    if (document.getElementById('keroPromoCard') || document.getElementById('keroPromoOff')) return;
+
+    var card = document.createElement('div'); card.id = 'keroPromoCard';
+    var box = document.createElement('div'); box.id = 'keroPromoBox';
+    var v = document.createElement('video');
+    v.id = 'keroPromoVid';
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('preload', 'none');
+    v.setAttribute('controls', '');
+    v.controls = false;
+    v.muted = false;
+    v.autoplay = false;
+    v.src = SRC;
+    var po = poster();
+    if (po) v.setAttribute('poster', po);
+    var play = document.createElement('button');
+    play.id = 'keroPromoPlay'; play.type = 'button';
+    play.setAttribute('aria-label', 'شغّل الفيديو');
+    var lab = document.createElement('span'); lab.textContent = '▶ شغّل الفيديو';
+    play.appendChild(lab);
+    box.appendChild(v); box.appendChild(play);
+    card.appendChild(box);
+    var note = document.createElement('p'); note.id = 'keroPromoNote';
+    note.textContent = 'الفيديو بيشتغل لما تدوس، والصوت كمان.';
+    card.appendChild(note);
+
+    var dead = false;
+    function die() { if (dead) return; dead = true; fallback(card); }
+    v.addEventListener('error', die);
+    play.onclick = function (ev) {
+      ev.preventDefault();
+      box.classList.add('playing');
+      try {
+        v.controls = true;
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { die(); });
+      } catch (e) { die(); }
+    };
+    v.addEventListener('playing', function () { box.classList.add('playing'); });
+
+    var h = login.querySelector('h2');
+    if (h && h.parentNode === login) login.insertBefore(card, h.nextSibling);
+    else login.insertBefore(card, login.firstChild);
+
+    // with nothing preloaded a broken file stays invisible until he taps, so ask the server
+    // once whether it is there and take the player away if it is not
+    try {
+      if (window.fetch) {
+        fetch(SRC, { method: 'HEAD' }).then(function (r) { if (!r.ok) die(); }).catch(function () { die(); });
+      }
+    } catch (e) {}
+  }
+
+  function boot() {
+    if (!document.getElementById('keroPromo77')) {
+      var st = document.createElement('style'); st.id = 'keroPromo77'; st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    build();
+  }
+  window.__KERO_PROMO = { build: build };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1200);
+  setTimeout(boot, 3000);
+})();
+
+// build 77: fewer doors, and a short home screen.
+// Menu keeps five real destinations for a student — المكتبة، المحادثة، الكتب، تقييمي، حسابي —
+// plus the help card, the study timer page, and sign-out. الملخصات and أسئلة were the same
+// place as المكتبة, so they live only as the two buttons inside it. غلطاتي، الامتحانات،
+// لوحة الشرف and دفتر ملاحظاتي move inside تقييمي, together with شهاداتي، تقرير الأسبوع and
+// the study-hours card that used to sit on home.
+// Home: greeting, the picker with its three buttons, خطة النهاردة, تحدي اليوم. Nothing else.
+// The timer gets its own page.
+(function () {
+  if (typeof document === 'undefined') return;
+
+  var KEEP = [/إزاي تستخدم الموقع/, /^🏠 المكتبة$/, /^💬 المحادثة$/, /^📚 الكتب$/, /تقييمي/, /^👤 حسابي$/,
+    /تسجيل الخروج/, /مؤقّت الدراسة/, /اللوحة/, /إضافة ملخص/, /إضافة كتب/, /استيراد أسئلة/];
+  var ORDER = [/إزاي تستخدم الموقع/, /^👤 حسابي$/, /^🏠 المكتبة$/, /^💬 المحادثة$/, /^📚 الكتب/, /تقييمي/,
+    /مؤقّت الدراسة/, /اللوحة/, /إضافة ملخص/, /إضافة كتب/, /استيراد أسئلة/, /تسجيل الخروج/];
+  function signed() { try { return !!localStorage.getItem('keroAuthUid'); } catch (e) { return false; } }
+
+  var homeMode = true;
+  function txt(b) { return (b.textContent || '').trim(); }
+  function keep(b) { var t = txt(b); for (var i = 0; i < KEEP.length; i++) if (KEEP[i].test(t)) return true; return false; }
+  function q(id) { return document.getElementById(id); }
+
+  // ---------- the timer's own page ----------
+  function timerPage() {
+    var pg = q('keroTimerPage');
+    if (pg) return pg;
+    pg = document.createElement('div');
+    pg.id = 'keroTimerPage';
+    pg.className = 'hidden';
+    pg.style.cssText = 'position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:14px 14px 40px;display:none';
+    pg.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px">' +
+      '<b style="font-size:16px;color:var(--text)">⏱️ مؤقّت الدراسة</b>' +
+      '<button type="button" id="keroTimerBack" style="background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:11px;padding:9px 14px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer">→ رجوع</button></div>' +
+      '<div id="keroTimerHost"></div>' +
+      '<style>#keroTimerPage #keroTimerCard .tmT{display:none!important}</style>';
+    document.body.appendChild(pg);
+    pg.querySelector('#keroTimerBack').onclick = function (e) { e.preventDefault(); closeTimer(); };
+    return pg;
+  }
+  function openTimer() {
+    var pg = timerPage(), host = pg.querySelector('#keroTimerHost'), t = q('keroTimerCard');
+    if (t) { t.dataset.parked = '1'; t.style.display = ''; if (t.parentNode !== host) host.appendChild(t); }
+    pg.classList.remove('hidden');
+    pg.style.display = 'block';
+    try { document.body.style.overflow = 'hidden'; } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function closeTimer() {
+    var pg = q('keroTimerPage');
+    if (pg) { pg.classList.add('hidden'); pg.style.display = 'none'; }
+    try { document.body.style.overflow = ''; } catch (e) {}
+  }
+
+  // ---------- menu: five doors + the timer page ----------
+  function trimMenu() {
+    var dr = q('keroDrawer');
+    if (!dr) return;
+    if (!q('keroDrawerTimer') && signed()) {
+      var tb = document.createElement('button');
+      tb.id = 'keroDrawerTimer'; tb.type = 'button'; tb.className = 'dr'; tb.textContent = '⏱️ مؤقّت الدراسة';
+      tb.onclick = function (e) { e.preventDefault(); e.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (er) {} openTimer(); };
+      var books = null, bs = [].slice.call(dr.querySelectorAll('button.dr'));
+      for (var i = 0; i < bs.length; i++) if (/^📚 الكتب$/.test(txt(bs[i]))) books = bs[i];
+      if (books && books.parentNode === dr) dr.insertBefore(tb, books.nextSibling);
+      else dr.appendChild(tb);
+    }
+    var stash = q('keroDrawerStash');
+    if (!stash) {
+      stash = document.createElement('div');
+      stash.id = 'keroDrawerStash';
+      stash.style.display = 'none';
+      dr.appendChild(stash);
+    }
+    [].slice.call(dr.querySelectorAll('button.dr')).forEach(function (b) {
+      if (!keep(b) && b.parentNode !== stash) stash.appendChild(b);
+    });
+    var kept = [].slice.call(dr.querySelectorAll('button.dr')).filter(function (b) { return b.parentNode !== stash; });
+    kept.sort(function (a, b) {
+      var ra = 99, rb = 99, ta = txt(a), tb2 = txt(b);
+      ORDER.forEach(function (rx, i) { if (ra === 99 && rx.test(ta)) ra = i; if (rb === 99 && rx.test(tb2)) rb = i; });
+      return ra - rb;
+    });
+    var guide = q('keroDrawerGuide');
+    kept.forEach(function (b) { dr.insertBefore(b, stash); });
+    if (guide && guide.parentNode !== dr) dr.insertBefore(guide, dr.firstChild);
+    [].slice.call(dr.querySelectorAll('.keroDrSec')).forEach(function (s) { if (s.parentNode) s.parentNode.removeChild(s); });
+    dr.setAttribute('data-tidy', '1');
+  }
+
+  // ---------- تقييمي becomes the home of the tools ----------
+  function mine() {
+    var ev = q('evalCard');
+    if (!ev || !ev.parentNode) return null;
+    var c = q('keroMineCard');
+    if (c) return c;
+    c = document.createElement('div');
+    c.id = 'keroMineCard';
+    c.className = 'card hidden';
+    c.innerHTML = '<h3 style="margin:0 0 10px">📌 أدواتي</h3><div id="keroMineDoors"></div><div id="keroMineCards"></div>';
+    ev.parentNode.insertBefore(c, ev.nextSibling);
+    var doors = c.querySelector('#keroMineDoors');
+    [['🩹 غلطاتي', /غلطاتي/], ['🗂️ الامتحانات اللي عملتها', /الامتحانات/],
+     ['🏆 لوحة الشرف', /لوحة الشرف/], ['🗒️ دفتر ملاحظاتي', /دفتر ملاحظاتي/]].forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = r[0];
+      b.style.cssText = 'display:block;width:100%;text-align:right;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:13px 14px;margin:0 0 8px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+      b.onclick = function (e) {
+        e.preventDefault();
+        var t = q('keroDrawerStash');
+        if (!t) return;
+        var bs = [].slice.call(t.querySelectorAll('button.dr'));
+        for (var i = 0; i < bs.length; i++) if (r[1].test(txt(bs[i]))) { bs[i].click(); return; }
+      };
+      doors.appendChild(b);
+    });
+    return c;
+  }
+
+  var MOVE = ['keroCertCard', 'keroReportCard', 'keroStudyCard'];
+  function moveCards() {
+    var c = mine();
+    if (!c) return;
+    var host = c.querySelector('#keroMineCards');
+    MOVE.forEach(function (id) {
+      var e = q(id);
+      if (e && host && e.parentNode !== host) host.appendChild(e);
+    });
+  }
+  function syncMine() {
+    var ev = q('evalCard'), c = q('keroMineCard');
+    if (!ev || !c) return;
+    var on = !ev.classList.contains('hidden') && getComputedStyle(ev).display !== 'none';
+    c.classList.toggle('hidden', !on);
+  }
+
+  // ---------- home: greeting, picker + three buttons, الخطة, التحدي ----------
+  function homeCss() {
+    if (q('keroHomeCss')) return;
+    var st = document.createElement('style');
+    st.id = 'keroHomeCss';
+    st.textContent = 'body:not(.keroHome):not(.keroLibOn) #keroDaily,body:not(.keroHome):not(.keroLibOn) #keroPlanCard{display:none!important}';
+    document.head.appendChild(st);
+  }
+
+  function home() {
+    var app = q('app');
+    if (!app) return;
+    try { homeCss(); document.body.classList.toggle('keroHome', homeMode); } catch (e) {}
+    var pb = q('keroPageBtns');
+    if (pb) pb.style.display = 'none';
+    var hello = q('hello'), pick = q('subjBtn');
+    var pickCard = pick ? pick.closest('.card') : null;
+    var plan = q('keroPlanCard'), daily = q('keroDaily');
+    if (plan && plan.parentNode !== app) app.appendChild(plan);
+    var seq = [hello, pickCard, plan, daily].filter(Boolean);
+    var anchor = app.firstElementChild;
+    seq.forEach(function (n) { if (n.parentNode === app && n !== anchor) app.insertBefore(n, anchor); });
+    var lib = q('lib');
+    if (lib) {
+      if (homeMode) { lib.classList.add('hidden'); lib.style.display = 'none'; }
+      else if (!lib.classList.contains('hidden')) lib.style.display = '';
+    }
+    try {
+      var on = !!lib && !lib.classList.contains('hidden') && getComputedStyle(lib).display !== 'none';
+      document.body.classList.toggle('keroLibOn', on);
+    } catch (e) {}
+  }
+
+  // ---------- حسابي carries مقترحات ----------
+  function acctSugg() {
+    var ac = q('acct');
+    if (!ac || q('keroAcctSugg')) return;
+    var b = document.createElement('button');
+    b.id = 'keroAcctSugg'; b.type = 'button'; b.textContent = '📝 مقترحات';
+    b.style.cssText = 'display:block;width:100%;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.onclick = function (e) {
+      e.preventDefault();
+      var t = q('keroDrawerStash');
+      if (!t) return;
+      var bs = [].slice.call(t.querySelectorAll('button.dr'));
+      for (var i = 0; i < bs.length; i++) if (/مقترحات/.test(txt(bs[i]))) { bs[i].click(); return; }
+    };
+    ac.appendChild(b);
+  }
+
+  function leaveHome() { homeMode = false; }
+
+  function parkTimer() {
+    var t = q('keroTimerCard');
+    if (!t) return;
+    var pg = timerPage();
+    var host = pg.querySelector('#keroTimerHost');
+    t.dataset.parked = '1';
+    if (host && t.parentNode !== host) host.appendChild(t);
+  }
+
+  function tick() {
+    try { parkTimer(); } catch (e) {}
+    try { trimMenu(); } catch (e) {}
+    try { moveCards(); } catch (e) {}
+    try { syncMine(); } catch (e) {}
+    try { home(); } catch (e) {}
+    try { acctSugg(); } catch (e) {}
+  }
+
+  function hookNav() {
+    try {
+      if (typeof window.tab === 'function' && !window.tab.__keroNav) {
+        var o = window.tab;
+        var f = function (id) { if (id === 'lib' || id === 'sums' || id === 'quiz') homeMode = false; return o.apply(this, arguments); };
+        f.__keroNav = 1;
+        window.tab = f;
+      }
+    } catch (e) {}
+    try { window.addEventListener('hashchange', function () { homeMode = false; tick(); }); } catch (e) {}
+  }
+
+  function boot() {
+    hookNav();
+    tick();
+    var n = 0;
+    var iv = setInterval(function () { tick(); if (++n > 60) clearInterval(iv); }, 400);
+    setInterval(tick, 1500);
+    try { window.addEventListener('pageshow', tick); } catch (e) {}
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#keroDrawer button.dr') && !t.closest('#keroDrawerTimer')) leaveHome();
+      if (t.closest('#keroLibBtns button')) leaveHome();
+      if (t.closest('#app nav button')) leaveHome();
+      if (t.closest('#keroBack')) { homeMode = true; }
+    }, true);
+  }
+  window.__KERO_NAV = { tick: tick, trimMenu: trimMenu, openTimer: openTimer, closeTimer: closeTimer, home: function (on) { homeMode = !!on; tick(); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// build 77: صفحة حسابي reads like a page, not a form. It shows the name, the شعبة and the
+// email the account was made with, all read-only, and one button that opens the edit form on
+// a page of its own. The form keeps its ids and its handlers; only its home changed.
+(function () {
+  if (typeof document === 'undefined') return;
+  var cachedEmail = '';
+
+  function q(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function fromStore() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^sb-.*-auth-token$/.test(k)) {
+          var v = JSON.parse(localStorage.getItem(k) || 'null');
+          var e = (v && v.user && v.user.email) || (v && v.email) || '';
+          if (e) return e;
+        }
+      }
+    } catch (e) {}
+    try { return localStorage.getItem('keroEmail') || ''; } catch (e) { return ''; }
+  }
+
+  function askEmail() {
+    if (cachedEmail) return;
+    cachedEmail = fromStore();
+    try {
+      if (window.keroAuth && keroAuth.session) {
+        Promise.resolve(keroAuth.session()).then(function (s) {
+          var e = s && s.user && s.user.email;
+          if (e && e !== cachedEmail) { cachedEmail = e; paint(); }
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function val(name) {
+    var st = window.state || {};
+    var out = st[name] || '';
+    if (!out) {
+      try { var u = JSON.parse(localStorage.getItem('keroUser') || 'null'); out = (u && u[name]) || ''; } catch (e) {}
+    }
+    return out;
+  }
+
+  function row(label, value) {
+    return '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)">' +
+      '<span style="font-size:12.5px;color:var(--muted)">' + label + '</span>' +
+      '<b style="font-size:14px;color:var(--text);text-align:left;direction:ltr;unicode-bidi:plaintext">' + esc(value || '—') + '</b></div>';
+  }
+
+  function paint() {
+    var ac = q('acct');
+    if (!ac) return;
+    var box = q('keroAcctInfo');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroAcctInfo';
+      var h3 = ac.querySelector('h3');
+      if (h3 && h3.nextSibling) ac.insertBefore(box, h3.nextSibling);
+      else ac.insertBefore(box, ac.firstChild);
+    }
+    var name = val('name') || (q('acName') ? q('acName').value : '');
+    var track = val('track') || '';
+    box.innerHTML = row('الاسم', name) + row('الشعبة', track) + row('الإيميل', cachedEmail || '—');
+  }
+
+  // his own numbers: overall evaluation, then progress
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function hist() { try { return (window.__KERO_HIST && __KERO_HIST.list()) || []; } catch (e) { return []; } }
+  function timerMin(days) {
+    var log = {};
+    try { log = JSON.parse(localStorage.getItem(window.keroKey ? keroKey('keroTimer') : 'keroTimer') || '{}').log || {}; } catch (e) { log = {}; }
+    var t = 0, d = new Date();
+    for (var i = 0; i < days; i++) {
+      var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      t += num(log[k]);
+      d.setDate(d.getDate() - 1);
+    }
+    return Math.round(t);
+  }
+  function streak() {
+    var v = null;
+    try { v = localStorage.getItem('keroStreak'); } catch (e) { return 0; }
+    if (v == null) return 0;
+    try { var j = JSON.parse(v); if (typeof j === 'number') return j; if (j && typeof j === 'object') return num(j.n || j.days || j.count || 0); } catch (e) {}
+    return num(v);
+  }
+  function lessons() {
+    try {
+      var v = (window.__KERO_STATS && __KERO_STATS.all && __KERO_STATS.all().verify) || [];
+      var seen = {};
+      v.forEach(function (x) { if (x && (x.lt || x.subj)) seen[(x.subj || '') + '|' + (x.lt || '')] = 1; });
+      return Object.keys(seen).length;
+    } catch (e) { return 0; }
+  }
+  function certs() { try { return ((window.__KERO_CERT && __KERO_CERT.all()) || []).length; } catch (e) { return 0; } }
+
+  function statsBox() {
+    var ac = q('acct');
+    if (!ac) return;
+    var box = q('keroAcctEval');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroAcctEval';
+      var btn = q('keroAcctEditBtn');
+      if (btn && btn.parentNode === ac) ac.insertBefore(box, btn.nextSibling);
+      else ac.appendChild(box);
+    }
+    var h = hist().filter(function (e) { return e && e.kind === 'mcq' && (e.n | 0) > 0; });
+    var S = 0, N = 0, by = {};
+    h.forEach(function (e) {
+      var s = e.s | 0, n = e.n | 0;
+      S += s; N += n;
+      var k = e.subj || '—';
+      var o = by[k] || (by[k] = { s: 0, n: 0, att: 0 });
+      o.s += s; o.n += n; o.att++;
+    });
+    var overall = N ? Math.round(S * 100 / N) : null;
+    var subs = Object.keys(by).map(function (k) { return { k: k, p: Math.round(by[k].s * 100 / by[k].n), a: by[k].att }; })
+      .sort(function (a, b) { return b.a - a.a; }).slice(0, 4);
+    var head = '<div style="font-size:13px;color:var(--accent);font-weight:bold;margin:16px 0 6px">التقييم العام</div>';
+    var big = overall === null
+      ? '<div style="font-size:13px;line-height:1.9;color:var(--muted)">لسه مفيش امتحانات. أول ما تحل امتحان، متوسطك يظهر هنا.</div>'
+      : '<div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:34px;color:var(--accent);line-height:1;direction:ltr">' + overall + '%</b>' +
+        '<span style="font-size:12.5px;color:var(--muted)">من ' + h.length + ' امتحان</span></div>' +
+        subs.map(function (s) {
+          return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">' +
+            '<span style="font-size:13px;color:var(--text)">' + esc(s.k) + '</span>' +
+            '<b style="font-size:13px;color:var(--text);direction:ltr">' + s.p + '%</b></div>';
+        }).join('');
+    var prog = '<div style="font-size:13px;color:var(--accent);font-weight:bold;margin:18px 0 6px">تقدمي</div>' +
+      '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:13px;color:var(--muted)">دروس خلصتها</span><b style="font-size:13px;color:var(--text)">' + lessons() + '</b></div>' +
+      '<div style="display:flex;justify-content:space-between;padding:9px 0"><span style="font-size:13px;color:var(--muted)">شهاداتي</span><b style="font-size:13px;color:var(--text)">' + certs() + '</b></div>';
+    box.innerHTML = head + big + prog;
+  }
+
+  function editPage() {
+    var pg = q('keroAcctEdit');
+    if (pg) return pg;
+    pg = document.createElement('div');
+    pg.id = 'keroAcctEdit';
+    pg.className = 'hidden';
+    pg.style.cssText = 'position:fixed;inset:0;z-index:85;background:var(--bg);overflow:auto;padding:14px 14px 40px;display:none';
+    pg.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px">' +
+      '<b style="font-size:16px;color:var(--text)">✏️ تعديل بياناتي</b>' +
+      '<button type="button" id="keroAcctBack" style="background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:11px;padding:9px 14px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer">→ رجوع</button></div>' +
+      '<div id="keroAcctEditHost"></div>';
+    document.body.appendChild(pg);
+    pg.querySelector('#keroAcctBack').onclick = function (e) { e.preventDefault(); close(); };
+    return pg;
+  }
+
+  function moveForm() {
+    var ac = q('acct');
+    if (!ac) return;
+    var pg = editPage(), host = pg.querySelector('#keroAcctEditHost');
+    [].slice.call(ac.children).forEach(function (ch) {
+      if (!ch.id && ch.tagName === 'H3') return;
+      if (ch.id === 'keroAcctInfo' || ch.id === 'keroAcctSugg' || ch.id === 'keroAcctEval') return;
+      if (ch.id === 'keroAcctEditBtn') return;
+      if (ch.parentNode !== host) host.appendChild(ch);
+    });
+    var acctOrder = ['keroAcctInfo', 'keroAcctEditBtn', 'keroAcctEval', 'keroAcctSugg'];
+    var h3o = ac.querySelector('h3');
+    if (h3o && h3o.parentNode !== ac) ac.insertBefore(h3o, ac.firstChild);
+    acctOrder.forEach(function (id) {
+      var e = q(id);
+      if (e && e.parentNode === ac) ac.appendChild(e);
+    });
+    if (!q('keroAcctEditBtn')) {
+      var b = document.createElement('button');
+      b.id = 'keroAcctEditBtn';
+      b.type = 'button';
+      b.textContent = '✏️ تعديل بياناتي';
+      b.style.cssText = 'display:block;width:100%;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:12px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14.5px;font-weight:bold;cursor:pointer';
+      b.onclick = function (e) { e.preventDefault(); open(); };
+      ac.appendChild(b);
+    }
+  }
+
+  function open() {
+    var pg = editPage();
+    moveForm();
+    pg.classList.remove('hidden');
+    pg.style.display = 'block';
+    try { document.body.style.overflow = 'hidden'; } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function close() {
+    var pg = q('keroAcctEdit');
+    if (pg) { pg.classList.add('hidden'); pg.style.display = 'none'; }
+    try { document.body.style.overflow = ''; } catch (e) {}
+    paint();
+  }
+
+  function solo() {
+    var ac = q('acct');
+    if (!ac) return;
+    if (!q('keroAcctCss')) {
+      var st = document.createElement('style');
+      st.id = 'keroAcctCss';
+      st.textContent = 'body.keroAcctOn #keroDaily,body.keroAcctOn #keroPlanCard,body.keroAcctOn .keroPickCard{display:none!important}';
+      document.head.appendChild(st);
+    }
+    var pick = q('subjBtn'), pc = pick ? pick.closest('.card') : null;
+    if (pc) pc.classList.add('keroPickCard');
+    var on = !ac.classList.contains('hidden') && getComputedStyle(ac).display !== 'none';
+    document.body.classList.toggle('keroAcctOn', on);
+  }
+
+  function tick() {
+    try { solo(); } catch (e) {}
+    try { askEmail(); } catch (e) {}
+    try { paint(); } catch (e) {}
+    try { moveForm(); } catch (e) {}
+    try { statsBox(); } catch (e) {}
+  }
+
+  function boot() {
+    tick();
+    var n = 0;
+    var iv = setInterval(function () { tick(); if (++n > 60) clearInterval(iv); }, 400);
+    setInterval(tick, 1500);
+    try { window.addEventListener('pageshow', tick); } catch (e) {}
+  }
+  window.__KERO_ACCT = { open: open, close: close, paint: paint };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// build 77: a phone with no session gets the sign-in page and nothing else. The signed-in
+// screens are taken out of the document entirely until there is a session, so no button,
+// card, drawer entry or timer exists to reach — not hidden behind an overlay. Signing in
+// puts them back, in place, with their state intact. Re-applied after a logout, a reload,
+// or a back button that restores a cached page.
+(function () {
+  var OVL = ['keroScrim', 'examOv', 'keroRead', 'keroCertPage', 'keroHistOv', 'revPick', 'keroAcctEdit'];
+  var HELD = ['app', 'chatView', 'keroTimerPage'];
+  var kids = [];
+  var stash = {};
+  var saved = {};
+  var styleDone = false;
+
+  function uid() { try { return localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  function signed() { return !!uid(); }
+  function root() { return document.documentElement; }
+
+  function css() {
+    if (styleDone) return; styleDone = true;
+    try {
+      var s = document.createElement('style');
+      s.id = 'keroGateCss';
+      s.textContent = 'html.keroGate #app{display:none!important}html.keroGate #chatView{display:none!important}';
+      (document.head || document.documentElement).appendChild(s);
+    } catch (e) {}
+  }
+
+  function detach(id) {
+    if (stash[id]) return;
+    var e = document.getElementById(id);
+    if (!e || !e.parentNode) return;
+    stash[id] = { node: e, parent: e.parentNode, next: e.nextSibling };
+    try { e.parentNode.removeChild(e); } catch (er) {}
+  }
+  function reattach(id) {
+    var s = stash[id];
+    if (!s) return;
+    try {
+      if (s.next && s.next.parentNode === s.parent) s.parent.insertBefore(s.node, s.next);
+      else s.parent.appendChild(s.node);
+    } catch (e) { try { document.body.appendChild(s.node); } catch (er) {} }
+    delete stash[id];
+  }
+
+  // the drawer keeps only its guide entry while signed out: the help card stays reachable,
+  // every signed-in entry is taken out of the drawer, not just dimmed.
+  function stripDrawer() {
+    var dr = document.getElementById('keroDrawer');
+    if (!dr) return;
+    var all = [].slice.call(dr.children);
+    all.forEach(function (ch) {
+      if (ch.id === 'keroDrawerGuide') return;
+      for (var i = 0; i < kids.length; i++) if (kids[i].node === ch) return;
+      kids.push({ node: ch, parent: dr, next: ch.nextSibling });
+      try { dr.removeChild(ch); } catch (e) {}
+    });
+  }
+  function unstripDrawer() {
+    kids.forEach(function (s) {
+      try {
+        if (s.next && s.next.parentNode === s.parent) s.parent.insertBefore(s.node, s.next);
+        else s.parent.appendChild(s.node);
+      } catch (e) {}
+    });
+    kids = [];
+  }
+
+  function hide(id) {
+    var e = document.getElementById(id);
+    if (!e) return;
+    if (!(id in saved)) saved[id] = e.style.display || '';
+    e.style.display = 'none';
+    if (id === 'keroScrim') e.classList.add('hidden');
+  }
+  function restore(id) {
+    var e = document.getElementById(id);
+    if (!e || !(id in saved)) return;
+    e.style.display = saved[id];
+    delete saved[id];
+  }
+
+  function lock(hard) {
+    if (signed()) return;
+    css();
+    root().classList.add('keroGate');
+    try {
+      var l = document.getElementById('login');
+      if (l) { l.classList.remove('hidden'); l.style.display = ''; }
+      OVL.forEach(hide);
+      var nb = document.getElementById('keroNotifBtn');
+      if (nb) nb.style.display = 'none';
+      document.body.style.overflow = '';
+      document.body.classList.remove('keroChatOn');
+    } catch (e) {}
+    stripDrawer();
+    if (hard) { HELD.forEach(detach); try { window.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function unlock() {
+    if (!signed()) return;
+    root().classList.remove('keroGate');
+    HELD.forEach(reattach);
+    unstripDrawer();
+    try { var nb = document.getElementById('keroNotifBtn'); if (nb) nb.style.display = ''; } catch (e) {}
+    try {
+      var app = document.getElementById('app');
+      if (app) { app.classList.remove('hidden'); app.style.display = ''; }
+      var l = document.getElementById('login');
+      if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
+      OVL.forEach(restore);
+      var dr = document.getElementById('keroDrawer');
+      if (dr) { dr.classList.add('off'); dr.classList.remove('on'); }
+    } catch (e) {}
+  }
+
+  var t0 = Date.now();
+  function sync() {
+    if (signed()) unlock();
+    else lock(Date.now() - t0 > 700);
+  }
+
+  function boot() {
+    sync();
+    setInterval(sync, 800);
+    try {
+      window.addEventListener('pageshow', function () { sync(); });
+      window.addEventListener('storage', function (ev) { if (!ev || !ev.key || ev.key === 'keroAuthUid') sync(); });
+      window.addEventListener('load', function () { setTimeout(sync, 60); });
+    } catch (e) {}
+  }
+
+  window.__KERO_GATE = { lock: lock, unlock: unlock, sync: sync, held: function () { return Object.keys(stash); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 1000);
+  setTimeout(boot, 2600);
 })();
 
 (function () {
