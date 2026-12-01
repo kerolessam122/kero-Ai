@@ -15696,6 +15696,453 @@ var L = REVQ[S].lessons[i];
   else init();
 })();
 
+// Build 65 polish: no source labels in the exam UI, daily challenge, eye-comfort night mode and font size.
+(function () {
+  function K(b) { try { return (window.keroKey ? keroKey(b) : b); } catch (e) { return b; } }
+  function get(k, d) { try { var v = localStorage.getItem(K(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(K(k), JSON.stringify(v)); } catch (e) {} }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  var CSS =
+    '#examOv .exFlag{display:none!important}' +
+    'html.keroNight body{background:#0b0908!important;color:#c8bfb4}' +
+    'html.keroNight header{background:#121010!important;border-color:#241f1e!important}' +
+    'html.keroNight .card,html.keroNight #themeMenu,html.keroNight .dashCard,html.keroNight .sheet{background:#131110!important;border-color:#282322!important}' +
+    'html.keroNight .card h1,html.keroNight .card h2,html.keroNight .card h3,html.keroNight .card h4{color:#d8cfc2!important}' +
+    'html.kfs1 body{zoom:1.05}' +
+    'html.kfs2 body{zoom:1.10}' +
+    '#keroDaily{margin:0 0 14px}' +
+    '#keroDaily .ddTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
+    '#keroDaily .ddT{font-size:16px;font-weight:bold;color:var(--text,#eee)}' +
+    '#keroDaily .ddS{font-size:13px;color:var(--muted,#9a8f90);margin-top:5px;line-height:1.8}' +
+    '#keroDaily .ddBtn{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:11px 16px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer}' +
+    '#keroDaily .ddStreak{font-size:13px;color:#3ddc84;font-weight:bold}' +
+    '#keroDailyOv{position:fixed;inset:0;z-index:9994;background:#0f0d0c;color:#eee;display:none;flex-direction:column;padding:18px 16px;direction:rtl;overflow:auto}' +
+    '#keroDailyOv .dq{font-size:16px;line-height:1.9;margin:10px 0 14px;font-weight:bold}' +
+    '#keroDailyOv button.dc{display:block;width:100%;text-align:right;background:#1b1817;border:1px solid #2e2a2b;color:#eee;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:14.5px;line-height:1.7;margin-bottom:9px;cursor:pointer}' +
+    '#keroDailyOv button.dc.ok{border-color:#3ddc84;background:#12241a}' +
+    '#keroDailyOv button.dc.no{border-color:#e05252;background:#241314}' +
+    '#keroDailyOv .dn{font-size:13px;color:#9a8f90;margin-bottom:6px}' +
+    '#keroDailyOv .dclose{background:none;border:1px solid #3a3435;color:#c9bfc0;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:13px;cursor:pointer}';
+
+  function style() {
+    if (document.getElementById('keroP65Css')) return;
+    var s = document.createElement('style'); s.id = 'keroP65Css'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+
+  // ---------- night mode + font size ----------
+  function applyLook() {
+    var look = get('keroLook', { night: false, fs: 0 });
+    var html = document.documentElement;
+    html.classList.toggle('keroNight', !!look.night);
+    html.classList.remove('kfs1', 'kfs2');
+    if (look.fs === 1) html.classList.add('kfs1');
+    if (look.fs === 2) html.classList.add('kfs2');
+    return look;
+  }
+  function saveLook(patch) {
+    var look = get('keroLook', { night: false, fs: 0 });
+    if ('night' in patch) look.night = !!patch.night;
+    if ('fs' in patch) look.fs = patch.fs | 0;
+    set('keroLook', look);
+    applyLook();
+    paintMenu();
+    return look;
+  }
+
+  function paintMenu() {
+    var m = document.getElementById('themeMenu');
+    if (!m) return;
+    var look = get('keroLook', { night: false, fs: 0 });
+    var box = m.querySelector('#keroLookBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroLookBox';
+      box.style.cssText = 'border-top:1px solid var(--border,#3a3435);margin-top:8px;padding-top:8px';
+      box.innerHTML = '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,#9a8f90)">راحة العين</p>' +
+        '<button type="button" id="keroNightBtn" style="width:100%;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer;margin-bottom:8px">🌙 وضع مريح للعين</button>' +
+        '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,#9a8f90)">حجم الخط</p>' +
+        '<div style="display:flex;gap:8px">' +
+        '<button type="button" id="keroFsDown" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ −</button>' +
+        '<button type="button" id="keroFsUp" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ +</button>' +
+        '</div><div id="keroFsLbl" style="font-size:12px;color:var(--muted,#9a8f90);margin-top:6px"></div>';
+      m.appendChild(box);
+      box.querySelector('#keroNightBtn').onclick = function (e) { e.stopPropagation(); var l = get('keroLook', { night: false, fs: 0 }); saveLook({ night: !l.night }); };
+      box.querySelector('#keroFsDown').onclick = function (e) { e.stopPropagation(); var l = get('keroLook', { night: false, fs: 0 }); saveLook({ fs: Math.max(0, (l.fs | 0) - 1) }); };
+      box.querySelector('#keroFsUp').onclick = function (e) { e.stopPropagation(); var l = get('keroLook', { night: false, fs: 0 }); saveLook({ fs: Math.min(2, (l.fs | 0) + 1) }); };
+    }
+    var nb = box.querySelector('#keroNightBtn');
+    if (nb) nb.textContent = look.night ? '☀️ رجوع للوضع العادي' : '🌙 وضع مريح للعين';
+    var lbl = box.querySelector('#keroFsLbl');
+    if (lbl) lbl.textContent = ['عادي', 'أكبر', 'أكبر كتير'][look.fs] || 'عادي';
+  }
+
+  // ---------- daily challenge ----------
+  function pool() {
+    var out = [];
+    try {
+      var KB = window.__KB, S = Object.keys(KB.REVQ || {});
+      S.forEach(function (s) {
+        (KB.REVQ[s].lessons || []).forEach(function (L) {
+          (L.qs || []).forEach(function (q) {
+            if (!q || !q.q || !Array.isArray(q.c) || q.c.length < 2) return;
+            out.push({ s: s, t: L.t, q: q.q, c: q.c.slice(), a: q.a | 0, why: q.why || '' });
+          });
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+  function seedOf(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000000007; return h; }
+  function pickDaily() {
+    var all = pool();
+    if (!all.length) return [];
+    var seed = seedOf('kero-daily-' + today()), n = all.length, out = [], used = {};
+    for (var k = 0; k < 5; k++) {
+      var i = (seed + k * 7919) % n, tries = 0;
+      while (used[i] && tries < n) { i = (i + 1) % n; tries++; }
+      used[i] = 1; out.push(all[i]);
+    }
+    return out;
+  }
+  function streak() {
+    var st = get('keroDaily', { last: '', n: 0, best: 0 });
+    return st;
+  }
+  function finishStreak(passed) {
+    var st = streak(), t = today();
+    var y = new Date(Date.now() - 86400000);
+    var yst = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+    if (st.last === t) { /* already counted today */ }
+    else if (passed) {
+      st.n = (st.last === yst) ? (st.n | 0) + 1 : 1;
+      st.last = t;
+    } else if (st.last !== t) { st.n = 0; st.last = t; }
+    st.best = Math.max(st.best | 0, st.n | 0);
+    set('keroDaily', st);
+    return st;
+  }
+
+  function overlay() {
+    var o = document.getElementById('keroDailyOv');
+    if (o) return o;
+    o = document.createElement('div'); o.id = 'keroDailyOv';
+    document.body.appendChild(o);
+    return o;
+  }
+
+  function start() {
+    var qs = pickDaily();
+    var o = overlay();
+    if (!qs.length) { o.innerHTML = '<div class="dn">مكتبة الأسئلة لسه بتتحمل، جرّب تاني بعد شوية.</div>'; o.style.display = 'flex'; return; }
+    var i = 0, score = 0;
+    function q() {
+      var x = qs[i];
+      var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b style="font-size:15px">تحدي اليوم</b><button class="dclose" type="button">إغلاق</button></div>' +
+        '<div class="dn">سؤال ' + (i + 1) + ' من ' + qs.length + ' — نقطتك: ' + score + '</div>' +
+        '<div class="dq">' + esc(x.q) + '</div>';
+      x.c.forEach(function (c, ci) { h += '<button class="dc" type="button" data-i="' + ci + '">' + esc(c) + '</button>'; });
+      o.innerHTML = h;
+      o.querySelector('.dclose').onclick = function () { o.style.display = 'none'; paintCard(); };
+      Array.prototype.forEach.call(o.querySelectorAll('button.dc'), function (b) {
+        b.onclick = function () {
+          var ci = b.getAttribute('data-i') | 0, ok = ci === x.a;
+          if (ok) score++;
+          Array.prototype.forEach.call(o.querySelectorAll('button.dc'), function (bb) {
+            var bi = bb.getAttribute('data-i') | 0;
+            if (bi === x.a) bb.classList.add('ok');
+            else if (bi === ci) bb.classList.add('no');
+            bb.onclick = null;
+          });
+          var note = document.createElement('div');
+          note.className = 'dn'; note.style.marginTop = '8px';
+          note.textContent = (ok ? 'صح. ' : 'الغلط الصح هو: ' + x.c[x.a] + '. ') + (x.why || '');
+          o.appendChild(note);
+          var nb = document.createElement('button');
+          nb.className = 'dclose'; nb.type = 'button'; nb.style.marginTop = '12px';
+          nb.textContent = (i + 1 < qs.length) ? 'السؤال اللي بعده' : 'خلص التحدي';
+          nb.onclick = function () {
+            i++;
+            if (i < qs.length) q();
+            else {
+              var passed = score >= 3;
+              var st = finishStreak(passed);
+              o.innerHTML = '<div style="margin:auto;text-align:center"><div style="font-size:42px">' + (passed ? '🎉' : '💪') + '</div>' +
+                '<h3 style="margin:10px 0">' + score + ' من ' + qs.length + '</h3>' +
+                '<p style="color:#c9bfc0;font-size:14px">' + (passed ? 'تمام! كمل بكرة وعشان تكبّر السلسلة.' : 'محتاج 3 صح على الأقل عشان السلسلة تكمل. جرّب تاني بكرة.') + '</p>' +
+                '<p style="color:#3ddc84;font-size:14px;font-weight:bold">🔥 سلسلة: ' + st.n + ' يوم</p>' +
+                '<button class="dclose" type="button">إغلاق</button></div>';
+              o.querySelector('.dclose').onclick = function () { o.style.display = 'none'; paintCard(); };
+            }
+          };
+          o.appendChild(nb);
+        };
+      });
+    }
+    q();
+    o.style.display = 'flex';
+  }
+
+  function card() {
+    var app = document.getElementById('app');
+    if (!app) return null;
+    var c = document.getElementById('keroDaily');
+    if (c) return c;
+    c = document.createElement('div');
+    c.id = 'keroDaily'; c.className = 'card';
+    app.insertBefore(c, app.firstChild);
+    return c;
+  }
+  function paintCard() {
+    var c = card(); if (!c) return;
+    var st = streak();
+    var done = st.last === today();
+    c.innerHTML = '<div class="ddTop"><div><div class="ddT">🎯 تحدي اليوم</div>' +
+      '<div class="ddS">5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان السلسلة تكمل.</div></div>' +
+      '<button class="ddBtn" type="button">' + (done ? 'العب تاني' : 'ابدأ التحدي') + '</button></div>' +
+      '<div class="ddStreak" style="margin-top:8px">🔥 سلسلة: ' + (st.n | 0) + ' يوم' + ((st.best | 0) > 0 ? ' • أحسن سلسلة: ' + st.best + ' يوم' : '') + '</div>';
+    c.querySelector('.ddBtn').onclick = start;
+  }
+
+  function boot() {
+    style();
+    applyLook();
+    setInterval(paintMenu, 1500);
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (document.getElementById('app')) { clearInterval(iv); paintCard(); setInterval(paintCard, 20000); }
+      else if (tries > 60) clearInterval(iv);
+    }, 500);
+  }
+
+  window.__KERO_P65 = { start: start, paintCard: paintCard, saveLook: saveLook, applyLook: applyLook, pickDaily: pickDaily };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 1400); });
+  else setTimeout(boot, 1400);
+})();
+
+// Build 65 library polish: remove duplicate question stems and widen very short essay prompts.
+(function () {
+  function boot() {
+    var KB = window.__KB;
+    if (!KB || !KB.REVQ || !KB.REVES || !KB.REV) return false;
+    var changed = 0;
+
+    // ---- duplicate MCQ stems: give every question its own specific stem ----
+    var QP = [
+      { s: 'اللغة العربية', old: 'ما الفكرة الرئيسة للنص؟', match: 'الفوز الحقيقي', neu: 'ما الفكرة الرئيسة في نص «العلم نور»؟' },
+      { s: 'اللغة العربية', old: 'ما الفكرة الرئيسة للنص؟', match: 'الذوق قيمة تربوية', neu: 'ما الفكرة الرئيسة في نص «بين الذوق والعقل»؟' },
+      { s: 'اللغة العربية', old: 'ما الفكرة الرئيسة للنص؟', match: 'التكامل بين عالمية الحقوق', neu: 'ما الفكرة الرئيسة في نص «حقوق الإنسان بين العالمية والخصوصية»؟' },
+      { s: 'اللغة العربية', old: 'زاوية الرؤية في النص ........', match: 'تربوية جمالية', neu: 'زاوية الرؤية في نص «بين الذوق والعقل» ........' },
+      { s: 'اللغة العربية', old: 'زاوية الرؤية في النص ........', match: 'فكرية تحليلية', neu: 'زاوية الرؤية في نص «حقوق الإنسان بين العالمية والخصوصية» ........' },
+      { s: 'اللغة العربية', old: 'زاوية الرؤية في النص ........', match: 'فكرية عقلية', neu: 'زاوية الرؤية في نص «الحرية الفكرية» ........' },
+      { s: 'اللغة الإنجليزية', old: 'Choose the grammatically correct sentence:', match: 'Students who sleep', neu: 'Choose the correct sentence about sleep habits:' },
+      { s: 'اللغة الإنجليزية', old: 'Choose the grammatically correct sentence:', match: 'Choosing balanced meals', neu: 'Choose the correct sentence about balanced meals:' },
+      { s: 'اللغة الإنجليزية', old: 'Choose the grammatically correct sentence:', match: 'The habits which reduce stress', neu: 'Choose the correct sentence about habits that reduce stress:' },
+      { s: 'اللغة الإنجليزية', old: 'Choose the grammatically correct sentence:', match: 'Supported by family members', neu: 'Choose the correct sentence about family support:' },
+      { s: 'اللغة الفرنسية', old: 'Quelle construction est correcte ?', match: 'Je joue au football', neu: 'Quelle construction est correcte pour parler de football ?' },
+      { s: 'اللغة الفرنسية', old: 'Quelle construction est correcte ?', match: 'Je fais du vélo', neu: 'Quelle construction est correcte pour parler de vélo ?' },
+      { s: 'اللغة الفرنسية', old: 'Quelle construction est correcte ?', match: 'Je fais de la natation', neu: 'Quelle construction est correcte pour parler de natation ?' },
+      { s: 'اللغة الفرنسية', old: 'Quelle construction est correcte ?', match: 'Je joue au tennis', neu: 'Quelle construction est correcte pour parler de tennis ?' },
+      { s: 'اللغة الفرنسية', old: 'Pour demander son chemin poliment, on dit ........', match: 'où est le musée', neu: 'Pour demander le chemin vers un lieu précis, on dit ........' },
+      { s: 'اللغة الفرنسية', old: 'Pour demander son chemin poliment, on dit ........', match: 'comment aller au musée', neu: 'Pour demander comment se rendre quelque part, on dit ........' }
+    ];
+    QP.forEach(function (p) {
+      var ls = (KB.REVQ[p.s] || {}).lessons || [];
+      ls.forEach(function (L) {
+        (L.qs || []).forEach(function (x) {
+          if (String(x.q || '').trim() !== p.old) return;
+          var key = (x.c && x.c[x.a]) || '';
+          if (key.indexOf(p.match) < 0) return;
+          x.q = p.neu; changed++;
+        });
+      });
+    });
+
+    // one question was a near-copy of another in the same lesson: replace it with a real new one
+    (function () {
+      var ls = (KB.REVQ['اللغة العربية'] || {}).lessons || [];
+      ls.forEach(function (L) {
+        (L.qs || []).forEach(function (x) {
+          if (String(x.q || '').trim() !== 'بم شبه الشاعر السر إذا أفشي؟') return;
+          var key = (x.c && x.c[x.a]) || '';
+          if (key.indexOf('الزجاجة إذا كسرت') < 0) return;
+          x.q = 'ما معنى قوله: «إن الزجاجة كسرها لا يُشعب»؟';
+          x.c = ['أن الخطأ إذا وقع يصعب إصلاحه', 'أن الزجاج سريع الانكسار', 'أن الكلام أخف خطرًا من الزجاج', 'أن السر يجب أن يُحفظ في زجاجة'];
+          x.a = 0;
+          x.why = 'التشبيه يقرر أن أثر الكلمة الجارحة لا يُرمَّم بعد وقوعه، فاحفظ لسانك.';
+          changed++;
+        });
+      });
+    })();
+
+    // ---- short essay prompts: widen so the question says what to cover ----
+    var EP = [
+      { s: 'التاريخ', old: 'كيف واجهت مصر حلف بغداد؟', neu: 'كيف واجهت مصر حلف بغداد عام ١٩٥٥، وما موقفها من الانضمام إليه؟ اشرح في ضوء دعمها لحركات التحرر الوطني.' },
+      { s: 'اللغة العربية', old: 'أعرب: «آباؤنا كرماءُ».', neu: 'أعرب: «آباؤنا كرماءُ». وبيّن علامة رفع المبتدأ والخبر مع السبب.' },
+      { s: 'اللغة العربية', old: 'أعرب: «هذا أبي».', neu: 'أعرب: «هذا أبي». واذكر علامة إعراب الخبر مع بيان سبب تقديرها.' },
+      { s: 'اللغة العربية', old: 'أعرب: «أكرِمْ أخاكَ».', neu: 'أعرب: «أكرِمْ أخاكَ». وبيّن سبب نصب الاسم وعلامة النصب.' },
+      { s: 'اللغة العربية', old: 'أعرب: «قرأتُ عن يعقوبَ».', neu: 'أعرب: «قرأتُ عن يعقوبَ». وبيّن لماذا لم تُنوَّن الكلمة الأخيرة.' },
+      { s: 'اللغة العربية', old: 'أعرب: «هذا أحمدُ».', neu: 'أعرب: «هذا أحمدُ». واذكر سبب منعه من الصرف والتنوين.' },
+      { s: 'الفيزياء', old: 'قارن بين الشغل والقدرة.', neu: 'قارن بين الشغل والقدرة من حيث المفهوم والوحدة والعلاقة بينهما، مع مثال لكل منهما.' }
+    ];
+    EP.forEach(function (p) {
+      Object.keys(KB.REVES).forEach(function (k) {
+        if (k.indexOf(p.s + '|') !== 0) return;
+        (KB.REVES[k] || []).forEach(function (e) {
+          if (String(e.q || '').trim() === p.old) { e.q = p.neu; changed++; }
+        });
+      });
+    });
+
+    window.__polish65b = changed;
+    return true;
+  }
+  if (!boot()) {
+    var n = 0;
+    (function go() { if (boot() || n++ > 40) return; setTimeout(go, 150); })();
+  }
+})();
+
+// Build 65: pomodoro study timer (25/5) with daily and weekly study-time log. Offline, localStorage.
+(function () {
+  function K(b) { try { return (window.keroKey ? keroKey(b) : b); } catch (e) { return b; } }
+  function get(k, d) { try { var v = localStorage.getItem(K(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(K(k), JSON.stringify(v)); } catch (e) {} }
+  function ymd(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var FOCUS = 25 * 60, BREAK = 5 * 60;
+  var st = get('keroTimer', { log: {}, run: null, mode: 'focus' });
+  if (!st || typeof st !== 'object') st = { log: {}, run: null, mode: 'focus' };
+  if (!st.log || typeof st.log !== 'object') st.log = {};
+  if (st.run && typeof st.run !== 'object') st.run = null;
+  if (st.mode !== 'break') st.mode = 'focus';
+  function save() { set('keroTimer', st); }
+  function dur() { return st.mode === 'break' ? BREAK : FOCUS; }
+  function elapsed() {
+    var e = st.run ? (st.run.acc || 0) : 0;
+    if (st.run && st.run.startedAt) e += (Date.now() - st.run.startedAt) / 1000;
+    return Math.max(0, Math.min(dur(), Math.round(e)));
+  }
+  function remain() { return Math.max(0, dur() - elapsed()); }
+  function fmt(s) { var m = Math.floor(s / 60), x = s % 60; return String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); }
+  function addMin(day, m) { if (m <= 0) return; st.log[day] = (st.log[day] || 0) + m; save(); }
+  function logElapsed() { if (st.mode !== 'focus' || !st.run) return; var m = Math.floor(elapsed() / 60); addMin(st.run.day || ymd(), m); }
+
+  var CSS =
+    '#keroTimerCard{margin:0 0 14px}' +
+    '#keroTimerCard .tmTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
+    '#keroTimerCard .tmT{font-size:16px;font-weight:bold}' +
+    '#keroTimerCard .tmMode{font-size:12.5px;color:#9a8f90}' +
+    '#keroTimerCard .tmClock{font-size:34px;font-weight:bold;letter-spacing:2px;margin:8px 0 4px;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}' +
+    '#keroTimerCard .tmBtns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}' +
+    '#keroTimerCard .tmBtns button{flex:1 1 30%;min-width:0;background:#1b1817;border:1px solid #2e2a2b;color:#eee;border-radius:12px;padding:11px 8px;font-family:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}' +
+    '#keroTimerCard .tmBtns button.pri{background:#f0b429;border:0;color:#1a1616;font-weight:bold}' +
+    '#keroTimerCard .tmStats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#9a8f90;margin-top:8px}' +
+    '#keroTimerCard .tmStats b{color:#3ddc84}' +
+    'html.keroNight #keroTimerCard .tmBtns button{background:#131110;border-color:#282322;color:#d8cfc2}' +
+    'html.keroNight #keroTimerCard .tmBtns button.pri{background:#f0b429;color:#1a1616}';
+
+  function style() {
+    if (document.getElementById('keroTmCss')) return;
+    var s = document.createElement('style'); s.id = 'keroTmCss'; s.textContent = CSS; document.head.appendChild(s);
+  }
+  function weekMin() {
+    var tot = 0, d = new Date();
+    for (var i = 0; i < 7; i++) { var x = new Date(d.getTime() - i * 86400000); tot += (st.log[ymd(x)] || 0); }
+    return tot;
+  }
+  function hhmm(m) { if (m < 60) return m + ' دقيقة'; var h = Math.floor(m / 60), r = m % 60; return h + ' ساعة' + (r ? ' و' + r + ' دقيقة' : ''); }
+  function render() {
+    var c = document.getElementById('keroTmClock'); if (!c) return;
+    c.textContent = fmt(remain());
+    var md = document.getElementById('keroTmMode');
+    if (md) md.textContent = st.mode === 'break' ? 'استراحة ٥ دقايق' : 'وقت تركيز ٢٥ دقيقة';
+    var t = document.getElementById('keroTmToday'); if (t) t.innerHTML = 'اليوم: <b>' + hhmm(st.log[ymd()] || 0) + '</b>';
+    var w = document.getElementById('keroTmWeek'); if (w) w.innerHTML = 'آخر ٧ أيام: <b>' + hhmm(weekMin()) + '</b>';
+    var b = document.getElementById('keroTmStart');
+    if (b) b.textContent = (st.run && st.run.startedAt) ? 'إيقاف مؤقت' : (elapsed() > 0 ? 'كمّل' : 'ابدأ');
+  }
+  function start() {
+    if (st.run && st.run.startedAt) { st.run.acc = elapsed(); st.run.startedAt = null; }
+    else { if (!st.run) st.run = { acc: 0, day: ymd() }; st.run.startedAt = Date.now(); if (!st.run.day) st.run.day = ymd(); }
+    save(); render();
+  }
+  function reset() { logElapsed(); st.run = null; save(); render(); }
+  function flip() { logElapsed(); st.run = null; st.mode = st.mode === 'break' ? 'focus' : 'break'; save(); render(); }
+  function done() {
+    if (st.mode === 'focus') { addMin((st.run && st.run.day) || ymd(), Math.round(FOCUS / 60)); st.mode = 'break'; }
+    else { st.mode = 'focus'; }
+    st.run = null; save(); render();
+    try { if (window.keroToast) keroToast(st.mode === 'break' ? 'خلصت جلسة تركيز 👏 خد استراحة ٥ دقايق' : 'خلصت الاستراحة، يلا نكمّل 💪'); } catch (e) {}
+  }
+  function tick() {
+    if (st.run && st.run.startedAt && remain() <= 0) { done(); return; }
+    render();
+  }
+  function card() {
+    var app = document.getElementById('app'); if (!app) return false;
+    if (document.getElementById('keroTimerCard')) return true;
+    style();
+    var d = document.createElement('div');
+    d.className = 'card'; d.id = 'keroTimerCard';
+    d.innerHTML = '<div class="tmTop"><div class="tmT">⏱️ مؤقّت الدراسة</div><div class="tmMode" id="keroTmMode"></div></div>' +
+      '<div class="tmClock" id="keroTmClock">25:00</div>' +
+      '<div class="tmBtns"><button class="pri" id="keroTmStart">ابدأ</button><button id="keroTmReset">إعادة</button><button id="keroTmFlip">استراحة / تركيز</button></div>' +
+      '<div class="tmStats"><span id="keroTmToday"></span><span id="keroTmWeek"></span></div>';
+    var daily = document.getElementById('keroDaily');
+    if (daily && daily.parentNode === app && daily.nextSibling) app.insertBefore(d, daily.nextSibling);
+    else if (daily && daily.parentNode === app) app.appendChild(d);
+    else if (app.firstChild) app.insertBefore(d, app.firstChild);
+    else app.appendChild(d);
+    d.querySelector('#keroTmStart').onclick = start;
+    d.querySelector('#keroTmReset').onclick = reset;
+    d.querySelector('#keroTmFlip').onclick = flip;
+    return true;
+  }
+  function boot() {
+    var n = 0;
+    (function go() { if (card() || n++ > 25) { render(); return; } setTimeout(go, 200); })();
+    setInterval(tick, 1000);
+    setInterval(function () { if (document.getElementById('app') && !document.getElementById('keroTimerCard')) { card(); render(); } }, 1500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+    // finish a session left running from an earlier visit
+    if (st.run && st.run.startedAt && remain() <= 0) done();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// Build 65: keep the header title clear of the menu pill and the bell on narrow phones,
+// and show the daily-challenge / study-timer cards only on the home grid (not inside a subject page).
+(function () {
+  var CSS =
+    '@media (max-width:430px){header h1{font-size:18px!important;padding-left:94px!important;padding-right:126px!important}}';
+  function style() {
+    if (document.getElementById('keroLook65C')) return;
+    var s = document.createElement('style'); s.id = 'keroLook65C'; s.textContent = CSS; document.head.appendChild(s);
+  }
+  function place() {
+    var hello = document.getElementById('hello'), app = document.getElementById('app');
+    if (!hello || !app || hello.parentNode !== app) return;
+    var d = document.getElementById('keroDaily'), t = document.getElementById('keroTimerCard');
+    if (d && d.previousElementSibling !== hello) app.insertBefore(d, hello.nextSibling);
+    if (t && d && t.previousElementSibling !== d) app.insertBefore(t, d.nextSibling);
+  }
+  function sync() {
+    place();
+    var back = document.getElementById('keroBack');
+    var sub = false;
+    if (back) { try { sub = getComputedStyle(back).display !== 'none' && back.getBoundingClientRect().height > 4; } catch (e) {} }
+    ['keroDaily', 'keroTimerCard'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e) e.style.display = sub ? 'none' : '';
+    });
+  }
+  function boot() { style(); sync(); setInterval(sync, 1200); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
 // question lives inside a lesson exam and the unit comprehensive exam pool. No separate button.
 (function () {
