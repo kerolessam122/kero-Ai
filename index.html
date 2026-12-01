@@ -7593,8 +7593,9 @@ ADDE(S, T, [
     if (window.__KERO_ADMIN2) { try { h += await window.__KERO_ADMIN2.html(t); } catch (e) {} }
     box.innerHTML = h;
     if (window.__KERO_ADMIN2) { try { window.__KERO_ADMIN2.bind(t, render); } catch (e) {} }
-    Array.prototype.forEach.call(box.querySelectorAll('.dRow'), function (row) {
+    Array.prototype.forEach.call(box.querySelectorAll('.dRow[data-id]'), function (row) {
       var id = row.getAttribute('data-id');
+      if (!row.querySelector('[data-act="done"]') || !row.querySelector('[data-act="del"]')) return;
       var isDone = row.classList.contains('done');
       row.querySelector('[data-act="done"]').onclick = async function () {
         try {
@@ -7752,6 +7753,123 @@ ADDE(S, T, [
   }
 
   window.__KERO_ADMIN2 = { html: html, bind: bind, settings: settings };
+})();
+
+// books manager: admin adds a book (title, subject, link) and it shows in that subject's library
+(function () {
+  var SUBJ = function () { return (window.SUBJECTS || []).slice(); };
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function base() { return window.KERO_SUPABASE.url + '/rest/v1/'; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function tok() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function hdr(t) { return { apikey: window.KERO_SUPABASE.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+
+  async function list(subject) {
+    try {
+      var u = base() + 'books?select=id,subject,title,url&order=created_at.desc&limit=100' + (subject ? '&subject=eq.' + encodeURIComponent(subject) : '');
+      var r = await fetch(u, { headers: { apikey: window.KERO_SUPABASE.key } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+
+  // ---- dashboard section -------------------------------------------------
+  async function adminHtml(t) {
+    var rows = await list('');
+    var subs = SUBJ();
+    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الكتب</h4>';
+    h += '<div class="dRow"><div style="display:flex;flex-direction:column;gap:8px">' +
+      '<input id="bkTitle" placeholder="اسم الكتاب" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<select id="bkSubj" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
+      '<input id="bkUrl" placeholder="لينك الكتاب (PDF أو صفحة)" dir="ltr" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<button id="bkAdd" type="button" style="background:#f0b429;color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف الكتاب</button>' +
+      '<p id="bkMsg" style="margin:0;font-size:13px;color:#3fb950;min-height:18px"></p></div></div>';
+    if (!rows.length) h += '<p class="note">مفيش كتب مضافة من اللوحة لسه.</p>';
+    else h += rows.map(function (b) {
+      return '<div class="dRow" data-bid="' + esc(b.id) + '"><div class="b">' + esc(b.title) + '</div>' +
+        '<div class="m">' + esc(b.subject || '—') + ' • ' + esc((b.url || '').slice(0, 46)) + '</div>' +
+        '<div class="acts"><button class="del" data-act="delbk">حذف</button></div></div>';
+    }).join('');
+    return h;
+  }
+
+  function adminBind(t, rerender) {
+    var add = document.getElementById('bkAdd');
+    if (add) add.onclick = async function () {
+      var title = (document.getElementById('bkTitle').value || '').trim();
+      var subj = document.getElementById('bkSubj').value || '';
+      var url = (document.getElementById('bkUrl').value || '').trim();
+      var msg = document.getElementById('bkMsg');
+      if (title.length < 2 || url.length < 6) { msg.style.color = '#e5484d'; msg.textContent = 'اكتب اسم الكتاب واللينك.'; return; }
+      try {
+        var r = await fetch(base() + 'books', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ subject: subj, title: title, url: url, created_by: uid() }]) });
+        if (r.ok || r.status === 201) { msg.style.color = '#3fb950'; msg.textContent = 'اتضاف.'; rerender(); }
+        else { msg.style.color = '#e5484d'; msg.textContent = 'مش اتحفظ (كود ' + r.status + ').'; }
+      } catch (e) { msg.style.color = '#e5484d'; msg.textContent = 'مفيش نت دلوقتي.'; }
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('#dashCard .dRow[data-bid] [data-act="delbk"]'), function (btn) {
+      var row = btn.closest('.dRow');
+      var id = row.getAttribute('data-bid');
+      btn.onclick = async function () {
+        if (!window.confirm('تحذف الكتاب ده من المكتبة؟')) return;
+        try { await fetch(base() + 'books?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: hdr(t) }); rerender(); } catch (e) {}
+      };
+    });
+  }
+
+  // ---- library injection -------------------------------------------------
+  var lastSubj = '', timer = null;
+  async function inject() {
+    var lib = document.getElementById('lib');
+    if (!lib || lib.classList.contains('hidden')) return;
+    var subj = (window.state && window.state.subject) || '';
+    if (!subj) return;
+    var rows = await list(subj);
+    var old = document.getElementById('keroAdminBooks');
+    if (old) old.remove();
+    if (!rows.length) return;
+    var box = document.createElement('div');
+    box.id = 'keroAdminBooks';
+    box.style.cssText = 'margin-top:12px;border-top:1px dashed #3a3435;padding-top:10px';
+    box.innerHTML = '<div style="font-size:14px;color:#f0b429;font-weight:bold;margin-bottom:8px">كتب مضافة</div>' +
+      rows.map(function (b) {
+        return '<a href="' + esc(b.url) + '" target="_blank" rel="noopener" style="display:block;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:11px;margin-bottom:8px;color:#eee;text-decoration:none;font-size:14px">📚 ' + esc(b.title) + '</a>';
+      }).join('');
+    lib.appendChild(box);
+  }
+
+  function watch() {
+    var lib = document.getElementById('lib');
+    if (!lib) return;
+    try {
+      new MutationObserver(function () {
+        var subj = (window.state && window.state.subject) || '';
+        if (subj !== lastSubj) { lastSubj = subj; clearTimeout(timer); timer = setTimeout(inject, 250); }
+        else { clearTimeout(timer); timer = setTimeout(inject, 250); }
+      }).observe(lib, { childList: true, subtree: true });
+    } catch (e) {}
+    setInterval(function () {
+      var subj = (window.state && window.state.subject) || '';
+      if (subj !== lastSubj) { lastSubj = subj; inject(); }
+    }, 1500);
+  }
+
+  function init() {
+    var api = window.__KERO_ADMIN2;
+    if (api && !api.__booksHooked) {
+      api.__booksHooked = 1;
+      var oh = api.html, ob = api.bind;
+      api.html = async function (t) { var a = await oh(t); try { a += await adminHtml(t); } catch (e) {} return a; };
+      api.bind = function (t, rr) { ob(t, rr); try { adminBind(t, rr); } catch (e) {} };
+    }
+    watch();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 1800); });
+  else setTimeout(init, 1800);
+  window.__KERO_BOOKS2 = { inject: inject, list: list };
 })();
 
 // site gate: closed site page and hidden subjects, driven by the admin settings table
