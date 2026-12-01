@@ -15793,6 +15793,12 @@ var L = REVQ[S].lessons[i];
         });
       });
     } catch (e) {}
+    // build 67: only the student's four subjects (3 fixed + specialty) feed the daily challenge
+    var al = window.__KERO67_ALLOWED;
+    if (Array.isArray(al) && al.length) {
+      out = out.filter(function (o) { return al.indexOf(o.s) >= 0; });
+      window.__KERO67_LASTPOOL = out.map(function (o) { return o.s; });
+    }
     return out;
   }
   function seedOf(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000000007; return h; }
@@ -15895,12 +15901,17 @@ var L = REVQ[S].lessons[i];
     app.insertBefore(c, app.firstChild);
     return c;
   }
+  function dailySub() {
+    var al = window.__KERO67_ALLOWED;
+    if (Array.isArray(al) && al.length === 4) return '5 أسئلة من موادك الأربعة، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.';
+    return '5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.';
+  }
   function paintCard() {
     var c = card(); if (!c) return;
     var st = streak();
     var done = st.last === today();
     c.innerHTML = '<div class="ddTop"><div><div class="ddT">🎯 تحدي اليوم</div>' +
-      '<div class="ddS">5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.</div></div>' +
+      '<div class="ddS">' + dailySub() + '</div></div>' +
       '<button class="ddBtn" type="button">' + (done ? 'العب تاني' : 'ابدأ التحدي') + '</button></div>' +
       '<div class="ddStreak" style="margin-top:8px">🔥 سلسلة التحدي: ' + (st.n | 0) + ' يوم' + ((st.best | 0) > 0 ? ' • أطول سلسلة تحدٍّ: ' + st.best + ' يوم' : '') + '</div>';
     c.querySelector('.ddBtn').onclick = start;
@@ -16435,6 +16446,349 @@ var L = REVQ[S].lessons[i];
     setInterval(sync, 1500);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// build 67: signup accepts a three-part real name and a Gmail address only.
+// Also: if the project ever requires email confirmation, an unconfirmed signup
+// must not walk into the app on a session-less user.
+(function () {
+  var AR = /^[\u0621-\u064Aa-zA-Z\u0622\u0623\u0625\u0624\u0626\u0629\u0649\u0671]+$/;
+  var BAD_LOCAL = { test: 1, tests: 1, admin: 1, user: 1, email: 1, example: 1, fake: 1, asdf: 1, gmail: 1, aaa: 1, abc: 1, null: 1 };
+
+  function words(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(function (w) { return w.length > 0; });
+  }
+
+  function nameError(raw) {
+    var nm = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!nm) return 'اكتب اسمك الثلاثي.';
+    var w = words(nm);
+    if (w.length < 3) return 'لازم اسم ثلاثي: ٣ أسماء على الأقل (زي: كيرلس صموئيل بولس).';
+    for (var i = 0; i < w.length; i++) {
+      if (w[i].length < 2) return 'كل جزء من الاسم لازم حرفين على الأقل.';
+      if (!AR.test(w[i])) return 'الاسم بالحروف بس، من غير أرقام أو رموز.';
+    }
+    var seen = {}, same = 0;
+    for (var j = 0; j < w.length; j++) { if (seen[w[j]]) same++; seen[w[j]] = 1; }
+    if (same >= w.length - 1) return 'اكتب اسمك الحقيقي، مش نفس الكلمة مكررة.';
+    return '';
+  }
+
+  function emailError(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return 'اكتب إيميلك الجيميل.';
+    if (s.indexOf('@') < 0) return 'لازم إيميل جيميل حقيقي، زي example@gmail.com';
+    var p = s.split('@');
+    if (p.length !== 2) return 'الإيميل فيه أكتر من @. اكتبه صح.';
+    var local = p[0], dom = p[1];
+    if (dom !== 'gmail.com' && dom !== 'googlemail.com') return 'الإيميل لازم يكون جيميل، يعني لازم ينتهي بـ gmail.com';
+    if (!/^[a-z0-9](?:[a-z0-9.]{4,28})[a-z0-9]$/.test(local)) return 'الإيميل مش مظبوط: من ٦ لـ ٣٠ حرف إنجليزي أو رقم، من غير نقط في الأول أو الآخر، ومن غير مسافات';
+    if (/\.\./.test(local)) return 'الإيميل فيه نقطتين ورا بعض. اكتبه صح.';
+    var bare = local.replace(/\./g, '');
+    if (BAD_LOCAL[bare]) return 'ده مش إيميل حقيقي. اكتب جيميلك اللي بتستخدمه.';
+    if (/^(.)\1+$/.test(bare)) return 'ده مش إيميل حقيقي. اكتب جيميلك اللي بتستخدمه.';
+    if (/^(test|tests|abc|abcd|admin|user|email|example|fake|asdf|qwer|zxcv|kero)\d*$/i.test(bare)) return 'ده مش إيميل حقيقي. اكتب جيميلك اللي بتستخدمه.';
+    if (/^(.{2,6})\1+$/.test(bare)) return 'ده مش إيميل حقيقي. اكتب جيميلك اللي بتستخدمه.';
+    return '';
+  }
+
+  window.__KERO67 = { nameError: nameError, emailError: emailError };
+
+  // does this project actually ask for an email confirmation link? (mailer_autoconfirm=false)
+  // read once, so a wrong password never costs a second attempt unless it can help.
+  window.__KERO67_CONFIRM = null;
+  var confirmAsked = 0;
+  function loadConfirm() {
+    if (confirmAsked) return;
+    if (!window.KERO_SUPABASE || !window.KERO_SUPABASE.url) return;
+    confirmAsked = 1;
+    try {
+      fetch(window.KERO_SUPABASE.url + '/auth/v1/settings', { headers: { apikey: window.KERO_SUPABASE.key } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          window.__KERO67_CONFIRM = (j && j.mailer_autoconfirm === false);
+          if (j && j.external && j.external.google) googleButton();
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+
+  function say(msg, ok) {
+    var e = document.getElementById('signupErr');
+    if (!e) return;
+    e.style.color = ok ? '#7fd67f' : '';
+    e.textContent = msg;
+  }
+
+
+  // real Gmail proof, when the project has Google sign-in on: the Google account IS the mailbox.
+  function googleButton() {
+    if (document.getElementById('kero67google')) return;
+    var host = document.getElementById('paneUp') || document.getElementById('login');
+    if (!host) return;
+    var b = document.createElement('button');
+    b.id = 'kero67google';
+    b.type = 'button';
+    b.textContent = 'الدخول بحساب جوجل';
+    b.style.cssText = 'margin:10px 0 0;background:#fff;color:#1f1f1f;border:1px solid #d0d0d0;font-weight:600';
+    b.onclick = function () {
+      try {
+        var c = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key);
+        c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } });
+      } catch (e) {}
+    };
+    var n = host.querySelector('p.note');
+    if (n && n.parentNode) n.parentNode.insertBefore(b, n); else host.appendChild(b);
+  }
+
+  // own the signup path so the checks run before anything reaches the server
+  async function keroSignUp67() {
+    var nmEl = document.getElementById('name'), emEl = document.getElementById('emS'), mk = document.getElementById('make');
+    say('');
+    var nm = String(nmEl.value || '').replace(/\s+/g, ' ').trim();
+    var em = String(emEl.value || '').trim().toLowerCase();
+    var e1 = nameError(nm);
+    if (e1) { say(e1); try { nmEl.focus(); } catch (x) {} return; }
+    var e2 = emailError(em);
+    if (e2) { say(e2); try { emEl.focus(); } catch (x) {} return; }
+    if (!state.track) { say('اختار مسارك.'); return; }
+    if (window.__KERO67_SPEC && window.__KERO67_SPEC.check) {
+      var es = window.__KERO67_SPEC.check();
+      if (es) { say(es); return; }
+    }
+    mk.disabled = true;
+    try {
+      var r = await keroAuth.signUp(em, document.getElementById('pwS').value, nm, state.track);
+      if (!r.ok) { say(r.error); mk.disabled = false; return; }
+      var s = null;
+      try { s = await keroAuth.session(); } catch (x) {}
+      if (!s) {
+        // confirmation is on in the project: the account works only after the Gmail link is opened
+        say('تم إنشاء الحساب. بعتنا لينك تأكيد على ' + em + ' — افتح جيميلك واضغط اللينك، وبعدها سجّل دخول.', true);
+        mk.disabled = false;
+        return;
+      }
+      keroPostLogin(r.user, { name: nm, track: state.track });
+    } catch (e) {
+      window.__KERO67_ERR = String((e && e.message) || e);
+      say('حصلت مشكلة في الاتصال. جرب تاني.');
+      mk.disabled = false;
+    }
+  };
+
+  // a stored account whose email was never confirmed must hear why sign-in fails
+  function makeSignIn(origIn) { return async function () {
+    var emEl = document.getElementById('emL'), err = document.getElementById('loginErr');
+    var before = err ? err.textContent : '';
+    var r = await origIn.apply(null, arguments);
+    if (!before && err && err.textContent && window.__KERO67_CONFIRM === true) {
+      var em = String((emEl && emEl.value) || '').trim().toLowerCase();
+      if (em) {
+        try {
+          var c = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key);
+          var raw = await c.auth.signInWithPassword({ email: em, password: document.getElementById('pwL').value });
+          var m = raw && raw.error ? String(raw.error.message || '') : '';
+          if (/confirm/i.test(m)) err.textContent = 'الحساب لسه متأكدش. افتح جيميلك واضغط لينك التأكيد الأول، وبعدها سجّل دخول.';
+        } catch (x) {}
+      }
+    }
+  }; }
+
+  // labels + note: say what the form wants before he types
+  function paint() {
+    var lb = document.querySelector('label[for="name"]');
+    if (lb && lb.textContent.indexOf('الثلاثي') < 0) lb.textContent = 'اسمك الثلاثي';
+    var nmEl = document.getElementById('name');
+    if (nmEl) nmEl.setAttribute('placeholder', 'كيرلس صموئيل بولس');
+    var lbe = document.querySelector('label[for="emS"]');
+    if (lbe && lbe.textContent.indexOf('جيميل') < 0) lbe.textContent = 'إيميلك (جيميل)';
+    var emEl = document.getElementById('emS');
+    if (emEl) emEl.setAttribute('placeholder', 'example@gmail.com');
+    var pane = document.getElementById('paneUp');
+    if (pane) {
+      var note = null, ns = pane.querySelectorAll('p.note');
+      for (var i = 0; i < ns.length; i++) { if (ns[i].id !== 'kero67hint') { note = ns[i]; break; } }
+      if (note) note.textContent = 'الحساب بيقبل اسم ثلاثي وإيميل جيميل بس. محادثاتك بتتحفظ في حسابك وبتفتح من أي جهاز، ومحدش غيرك يقدر يشوفها. لو نسيت كلمة السر مش هتقدر ترجع الحساب، فاحفظها كويس.';
+      if (!document.getElementById('kero67hint')) {
+        var h = document.createElement('p');
+        h.id = 'kero67hint';
+        h.className = 'k67hint';
+        h.style.cssText = 'margin:8px 0 0;color:#c9b8a8;font-size:12.5px;line-height:1.8;text-align:center';
+        h.textContent = 'الاسم لازم ٣ أسماء على الأقل، والإيميل لازم يكون جيميل حقيقي بتاعك — الحساب كله متعلق بيه.';
+        if (note && note.parentNode) note.parentNode.insertBefore(h, note);
+      }
+    }
+  }
+  // the app's own auth script sits after this chunk, so take over once everything is parsed
+  function install() {
+    loadConfirm();
+    window.keroSignUp = keroSignUp67;
+    if (typeof window.keroSignIn === 'function' && !window.keroSignIn.__k67) {
+      var w = makeSignIn(window.keroSignIn);
+      w.__k67 = 1;
+      window.keroSignIn = w;
+    }
+    paint();
+  }
+  install();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  window.addEventListener('load', install);
+  // the login card is re-shown on sign-out; keep the labels and the takeover right
+  document.addEventListener('click', function () { setTimeout(install, 0); }, true);
+})();
+
+// build 67: the Egyptian Baccalaureate takes 3 fixed subjects + one specialty subject
+// per track. The daily challenge must draw only from the student's four.
+// Mapping: وزارة التربية والتعليم, القرار الوزاري (via Ahram 7/7/2025, Youm7, Cairo24, Sout Al-Omma).
+(function () {
+  var FIXED = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ'];
+  var SPEC = {
+    'الطب وعلوم الحياة': ['الفيزياء', 'الرياضيات'],
+    'الهندسة وعلوم الحاسب': ['الكيمياء', 'البرمجة'],
+    'الأعمال': ['إدارة الأعمال', 'المحاسبة'],
+    'الآداب والفنون': ['اللغة الفرنسية', 'علم النفس']
+  };
+  // subjects the site actually has content for
+  var HAVE = { 'الفيزياء': 1, 'الرياضيات': 1, 'الكيمياء': 1, 'البرمجة': 1, 'إدارة الأعمال': 1, 'اللغة الفرنسية': 1 };
+  // محاسبة and علم نفس have no lessons yet: hide them until they do (flip to true when added)
+  var SHOW_MISSING = false;
+
+  function opts(track) {
+    var a = SPEC[track] || [];
+    return a.filter(function (s) { return SHOW_MISSING || HAVE[s]; });
+  }
+  function curTrack() { try { return state.track || ''; } catch (e) { return ''; } }
+  function specKey(uid) { return 'keroSpec:' + (uid || ''); }
+  function readSpec(uid) {
+    try { return localStorage.getItem(specKey(uid)) || ''; } catch (e) { return ''; }
+  }
+  function writeSpec(spec, uid) {
+    try { localStorage.setItem(specKey(uid || ''), spec || ''); } catch (e) {}
+  }
+  function specNow() {
+    var t = curTrack(), list = opts(t), s = '';
+    try { s = state.spec || ''; } catch (e) {}
+    if (list.indexOf(s) < 0) s = '';
+    return s;
+  }
+  function setSpec(s) {
+    var was = '';
+    try { was = state.spec || ''; } catch (e) {}
+    try { state.spec = s; } catch (e) {}
+    window.__KERO67_ALLOWED = FIXED.concat(s ? [s] : []);
+    if (was !== s) { try { if (window.__KERO_P65 && window.__KERO_P65.paintCard) window.__KERO_P65.paintCard(); } catch (e) {} }
+  }
+  function check() {
+    var t = curTrack();
+    if (!t) return '';
+    if (!specNow()) return 'اختار مادة تخصصك.';
+    return '';
+  }
+
+  function row(id) {
+    var d = document.getElementById(id);
+    if (d) return d;
+    return null;
+  }
+  function paintSpec() {
+    var t = curTrack(), list = opts(t);
+    [['tracks', 'specPick'], ['acTracks', 'acSpecPick']].forEach(function (pair) {
+      var box = row(pair[0]);
+      if (!box || !box.parentNode) return;
+      var host = row(pair[1]);
+      if (!host) {
+        var lbl = document.createElement('label');
+        lbl.id = pair[1] + 'Lbl';
+        lbl.textContent = 'مادة تخصصك';
+        host = document.createElement('div');
+        host.id = pair[1];
+        host.className = 'row';
+        box.parentNode.insertBefore(lbl, box.nextSibling);
+        box.parentNode.insertBefore(host, lbl.nextSibling);
+      }
+      var lblEl = row(pair[1] + 'Lbl');
+      if (!list.length) { if (lblEl) lblEl.style.display = 'none'; host.style.display = 'none'; host.innerHTML = ''; return; }
+      if (lblEl) lblEl.style.display = '';
+      host.style.display = '';
+      var pick = specNow();
+      host.innerHTML = '';
+      list.forEach(function (s) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (s === pick ? ' on' : '');
+        b.textContent = s;
+        b.onclick = function () {
+          setSpec(s);
+          try { if (pair[1] === 'acSpecPick') window.__KERO67_ACSPEC = s; } catch (e) {}
+          paintSpec();
+        };
+        host.appendChild(b);
+      });
+    });
+    setSpec(specNow());
+  }
+
+  function install() {
+    if (!window.__KERO67_ALLOWED) setSpec('');
+    // keep the picker in step with whichever track is selected
+    if (typeof window.drawTracks === 'function' && !window.drawTracks.__k67) {
+      var dt = window.drawTracks;
+      window.drawTracks = function () { dt(); paintSpec(); };
+      window.drawTracks.__k67 = 1;
+    }
+    if (typeof window.drawAcTracks === 'function' && !window.drawAcTracks.__k67) {
+      var da = window.drawAcTracks;
+      window.drawAcTracks = function () { da(); paintSpec(); };
+      window.drawAcTracks.__k67 = 1;
+    }
+    if (typeof window.keroPostLogin === 'function' && !window.keroPostLogin.__k67) {
+      var pl = window.keroPostLogin;
+      window.keroPostLogin = function (user, prof) {
+        try { if (user && user.id) writeSpec(specNow(), user.id); } catch (e) {}
+        return pl.apply(this, arguments);
+      };
+      window.keroPostLogin.__k67 = 1;
+    }
+    var save = document.getElementById('acSave');
+    if (save && !save.__k67) {
+      save.addEventListener('click', function () {
+        var s = window.__KERO67_ACSPEC || specNow();
+        try { setSpec(s); } catch (e) {}
+        var uid = ''; try { uid = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+        writeSpec(s, uid);
+        try {
+          if (uid && window.supabase) {
+            var c = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key);
+            c.from('profiles').update({ specialty: s }).eq('id', uid);
+          }
+        } catch (e) {}
+        paintSpec();
+      });
+      save.__k67 = 1;
+    }
+    // restore what this account picked earlier, as soon as the track is known
+    if (!specNow()) {
+      var uid0 = ''; try { uid0 = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+      var saved0 = readSpec(uid0);
+      if (saved0 && opts(curTrack()).indexOf(saved0) >= 0) setSpec(saved0);
+    }
+    paintSpec();
+  }
+
+  // the app loads the saved user (and so the track) a moment after this chunk runs
+  var tries = 0;
+  var iv = setInterval(function () {
+    tries++;
+    if (specNow() || tries > 40) { clearInterval(iv); return; }
+    install();
+  }, 600);
+
+  window.__KERO67_SPEC = { FIXED: FIXED, SPEC: SPEC, HAVE: HAVE, opts: opts, check: check, install: install, allowed: function () { return window.__KERO67_ALLOWED || FIXED; } };
+  install();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  window.addEventListener('load', install);
+  document.addEventListener('click', function () { setTimeout(install, 0); }, true);
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
