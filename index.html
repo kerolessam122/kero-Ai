@@ -7413,12 +7413,36 @@ ADDE(S, T, [
     return r.ok || r.status === 201 || r.status === 204 || r.status === 409;
   }
 
+  async function bannedWords() {
+    try {
+      var S = SB();
+      if (!S.url || !S.key) return [];
+      var r = await fetch(S.url + '/rest/v1/site_settings?select=value&key=eq.banned', { headers: { apikey: S.key, Authorization: 'Bearer ' + S.key } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      var v = (a && a[0] && a[0].value) || {};
+      return Array.isArray(v.words) ? v.words : [];
+    } catch (e) { return []; }
+  }
+
   async function send(prefix) {
     var ta = document.getElementById(prefix + 'Text'), msg = document.getElementById(prefix + 'Msg');
     if (!ta || !msg) return;
     var text = (ta.value || '').trim();
     msg.className = 'sMsg';
     if (text.length < 4) { msg.className = 'sMsg err'; msg.textContent = 'اكتب المقترح الأول (٤ حروف على الأقل).'; return; }
+    try {
+      var ws = await bannedWords();
+      var low = text.toLowerCase();
+      for (var wi = 0; wi < ws.length; wi++) {
+        var w = String(ws[wi] || '').trim().toLowerCase();
+        if (w && low.indexOf(w) >= 0) {
+          msg.className = 'sMsg err';
+          msg.textContent = 'المقترح فيه كلمة مش مسموح بيها. شيلها وجرّب تاني.';
+          return;
+        }
+      }
+    } catch (e) {}
     var rec = { body: text, ts: Date.now(), synced: false };
     var a = rd(); a.push(rec); wr(a);
     ta.value = ''; renderList(prefix);
@@ -7644,8 +7668,14 @@ ADDE(S, T, [
     });
     if (window.__KERO_ADMIN2) { try { h += await window.__KERO_ADMIN2.html(t); } catch (e) {} }
     if (window.__KERO_BATCHB) { try { h += await window.__KERO_BATCHB.html(t); } catch (e) {} }
+    if (window.__KERO_BATCHC2) { try { h += await window.__KERO_BATCHC2.html(t); } catch (e) {} }
+    if (window.__KERO_BATCHC3) { try { h += await window.__KERO_BATCHC3.html(t); } catch (e) {} }
+    if (window.__KERO_BATCHC4) { try { h += await window.__KERO_BATCHC4.html(t); } catch (e) {} }
     box.innerHTML = h;
     if (window.__KERO_ADMIN2) { try { window.__KERO_ADMIN2.bind(t, render); } catch (e) {} }
+    if (window.__KERO_BATCHC2) { try { window.__KERO_BATCHC2.bind(t, render); } catch (e) {} }
+    if (window.__KERO_BATCHC3) { try { window.__KERO_BATCHC3.bind(t, render); } catch (e) {} }
+    if (window.__KERO_BATCHC4) { try { window.__KERO_BATCHC4.bind(t, render); } catch (e) {} }
     Array.prototype.forEach.call(box.querySelectorAll('.dRow[data-id]'), function (row) {
       var id = row.getAttribute('data-id');
       if (!row.querySelector('[data-act="done"]') || !row.querySelector('[data-act="del"]')) return;
@@ -7741,6 +7771,25 @@ ADDE(S, T, [
     } catch (e) { return []; }
   }
 
+  async function active(t) {
+    try {
+      var r = await fetch(base() + 'rpc/kero_admin_active_users', { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return null;
+      var a = await r.json();
+      var v = Array.isArray(a) ? a[0] : a;
+      return v && v.today !== undefined ? v : null;
+    } catch (e) { return null; }
+  }
+
+  async function daily(t) {
+    try {
+      var r = await fetch(base() + 'rpc/kero_admin_daily_users', { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return null;
+      var a = await r.json();
+      return Array.isArray(a) ? a : null;
+    } catch (e) { return null; }
+  }
+
   async function users(t) {
     try {
       var r = await fetch(base() + 'rpc/kero_admin_users', { method: 'POST', headers: hdr(t), body: '{}' });
@@ -7752,24 +7801,51 @@ ADDE(S, T, [
 
   async function html(t) {
     var s = await settings(t), u = await usage(t), us = await users(t);
+    var act = await active(t), dl = await daily(t);
     var subs = (window.SUBJECTS || []).slice();
     var max = u.length ? Math.max.apply(null, u.map(function (x) { return x.exams | 0; })) : 1;
     var h = '';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المستخدمين النشطين</h4>';
+    if (!act) h += '<p class="note">القسم ده محتاج خطوة 12 من كود الـSQL.</p>';
+    else {
+      h += '<div class="dStats"><div class="dStat"><div class="v">' + (act.today | 0) + '</div><div class="k">النهاردة</div></div>' +
+        '<div class="dStat"><div class="v">' + (act.week | 0) + '</div><div class="k">آخر ٧ أيام</div></div>' +
+        '<div class="dStat"><div class="v">' + (act.month | 0) + '</div><div class="k">آخر ٣٠ يوم</div></div></div>';
+      if (dl && dl.length) {
+        var dmax = Math.max.apply(null, dl.map(function (x) { return x.users | 0; })) || 1;
+        h += '<div class="dRow"><div class="m" style="margin:0 0 8px">كل يوم في آخر أسبوعين</div><div style="display:flex;align-items:flex-end;gap:3px;height:88px;overflow:hidden">' +
+          dl.map(function (x) {
+            var n = x.users | 0, ph = Math.max(4, Math.round(n * 68 / dmax));
+            var full = ''; try { full = new Date(x.day).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch (e) { full = x.day; }
+            var num = String(x.day || '').slice(8).replace(/^0/, '');
+            return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px" title="' + full + ' — ' + n + '">' +
+              '<div style="font-size:10px;color:#9a8f90">' + n + '</div>' +
+              '<i style="display:block;width:100%;height:' + ph + 'px;background:#f0b429;border-radius:4px 4px 0 0"></i>' +
+              '<div style="font-size:9px;color:#7a7172">' + num + '</div></div>';
+          }).join('') + '</div></div>';
+      } else if (dl) {
+        h += '<p class="note">مفيش زيارات متسجلة في آخر أسبوعين.</p>';
+      }
+    }
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">فتح الموقع</h4>';
     h += '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<div><div class="b">الموقع ' + (s.open ? 'مفتوح' : 'مغلق مؤقتًا') + '</div><div class="m">لو قفلته، المستخدمين يشوفوا صفحة "الموقع مغلق مؤقتًا" وأنت تقدر تدخل عادي.</div></div>' +
-      '<button id="dashSiteSwitch" type="button" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.open ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.open ? '#5a2a2d' : '#245c33') + ';color:' + (s.open ? '#ff8b8f' : '#3fb950') + '">' + (s.open ? 'اقفل الموقع' : 'افتح الموقع') + '</button></div>';
+      '<button id="dashSiteSwitch" type="button" style="white-space:nowrap;border-radius:12px;padding:10px 14px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.open ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.open ? '#5a2a2d' : '#245c33') + ';color:' + (s.open ? '#ff8b8f' : '#3fb950') + '">' + (s.open ? 'اقفل الموقع' : 'افتح الموقع') + '</button></div>';
     var THEMES = [['red', 'أحمر', '#f0b429'], ['night', 'ليلي', '#48c6ef'], ['paper', 'ورقي', '#f0ead8'], ['warm', 'دافئ', '#d9a05b']];
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">ألوان الموقع</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 8px">اللون اللي تختاره هنا هو اللي كل الطلبة يشوفوه لما يفتحوا الموقع.</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' + THEMES.map(function (t) {
         var on = (s.theme || 'red') === t[0];
-        return '<button type="button" class="dashTheme" data-th="' + t[0] + '" style="flex:1;min-width:70px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:' + (on ? '#2a2725' : '#141212') + ';border:1px solid ' + (on ? '#f0b429' : '#3a3435') + ';color:' + (on ? '#f0b429' : '#ddd') + '"><i style="width:12px;height:12px;border-radius:50%;background:' + t[2] + ';display:inline-block;border:1px solid #3a3435"></i>' + t[1] + '</button>';
+        return '<button type="button" class="dashTheme" data-th="' + t[0] + '" style="flex:1 1 45%;min-width:45%;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:' + (on ? '#2a2725' : '#141212') + ';border:1px solid ' + (on ? '#f0b429' : '#3a3435') + ';color:' + (on ? '#f0b429' : '#ddd') + '"><i style="width:12px;height:12px;border-radius:50%;background:' + t[2] + ';display:inline-block;border:1px solid #3a3435"></i>' + t[1] + '</button>';
       }).join('') + '</div></div>';
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">إعلان للطلبة</h4>' +
       '<div class="dRow"><textarea id="dashAnn" placeholder="اكتب إعلان يظهر فوق كل الصفحات (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:80px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.announcement || '') + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="annSave">حفظ الإعلان</button><button class="del" data-act="annClear">مسح</button></div>' +
       '<p id="dashAnnMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">نص الترحيب</h4>' +
+      '<div class="dRow"><textarea id="dashWel" placeholder="سطر ترحيب يظهر أول ما يفتح الطالب الموقع (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.welcome || '') + '</textarea>' +
+      '<div class="acts"><button class="ok" data-act="welSave">حفظ الترحيب</button><button class="del" data-act="welClear">مسح</button></div>' +
+      '<p id="dashWelMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المدرس الذكي (الذكاء الاصطناعي)</h4>' +
       '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="b">' + (s.ai !== false ? 'شغّال' : 'متوقف') + '</div><div class="m">لو وقفته، الطلبة يشوفوا رسالة إن المدرس متوقف مؤقتًا بدل ما يبعتوا سؤال.</div></div>' +
       '<button id="dashAiSwitch" type="button" data-act="aiToggle" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.ai !== false ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.ai !== false ? '#5a2a2d' : '#245c33') + ';color:' + (s.ai !== false ? '#ff8b8f' : '#3fb950') + '">' + (s.ai !== false ? 'وقّفه' : 'شغّله') + '</button></div>';
@@ -7849,18 +7925,22 @@ ADDE(S, T, [
       var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
       if (!el) return;
       var act = el.getAttribute('data-act');
-      if (act !== 'annSave' && act !== 'annClear' && act !== 'aiToggle') return;
+      if (act !== 'annSave' && act !== 'annClear' && act !== 'aiToggle' && act !== 'welSave' && act !== 'welClear') return;
       ev.preventDefault(); ev.stopPropagation();
       var t = await (async function () { try { var ss = await keroAuth.session(); return (ss && ss.access_token) || ''; } catch (e) { return ''; } })();
       if (!t) return;
       var s = await settings(t);
-      var txt = act === 'annClear' ? '' : ((document.getElementById('dashAnn') || {}).value || '').trim();
+      var isWel = act === 'welSave' || act === 'welClear';
+      var txt = isWel
+        ? (act === 'welClear' ? '' : ((document.getElementById('dashWel') || {}).value || '').trim())
+        : (act === 'annClear' ? '' : ((document.getElementById('dashAnn') || {}).value || '').trim());
       var aiVal = act === 'aiToggle' ? !(s.ai !== false) : (s.ai !== false);
-      var ok = await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: txt, ai: aiVal, theme: s.theme || 'red', welcome: s.welcome || '' });
-      var msg = document.getElementById('dashAnnMsg');
+      var ok = await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: isWel ? (s.announcement || '') : txt, ai: aiVal, theme: s.theme || 'red', welcome: isWel ? txt : (s.welcome || '') });
+      var msg = document.getElementById(isWel ? 'dashWelMsg' : 'dashAnnMsg');
       if (msg) msg.textContent = ok ? 'اتحفظ.' : 'مش اتحفظ، جرّب تاني.';
       try { window.__KERO_GATE.refresh(); } catch (e) {}
-      if (act === 'annClear' || act === 'aiToggle') { try { window.__KERO_DASH.render(); } catch (e) {} }
+      if (isWel) { try { if (window.__KERO_WELCOME) window.__KERO_WELCOME.load(); } catch (e) {} }
+      if (act === 'annClear' || act === 'aiToggle' || act === 'welClear') { try { window.__KERO_DASH.render(); } catch (e) {} }
     }, true);
   }
   delegate();
@@ -8207,7 +8287,10 @@ ADDE(S, T, [
           if (e) e.textContent = 'المدرس الذكي متوقف مؤقتًا لتحديثات. جرّب تاني بعد شوية.';
           return;
         }
-        return o.apply(this, arguments);
+        if (window.__KERO_LIMIT && !window.__KERO_LIMIT.allow()) return;
+        var r = o.apply(this, arguments);
+        try { if (window.__KERO_LIMIT) window.__KERO_LIMIT.bump(); } catch (er) {}
+        return r;
       };
       f.__keroAiGate = 1;
       window.send = f;
@@ -8318,6 +8401,546 @@ ADDE(S, T, [
   }
 
   window.__KERO_BATCHB = { html: html, rpc: rpc };
+})();
+
+// Batch C (اللوحة): export a file of users and exams, private notes on each student,
+// and a banned-words list for the suggestions box.
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function base() { return window.KERO_SUPABASE.url + '/rest/v1/'; }
+  function hdr(t) { return { apikey: window.KERO_SUPABASE.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }; }
+
+  async function rpc(t, name) {
+    try {
+      var r = await fetch(base() + 'rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return { ok: false, rows: [] };
+      var a = await r.json();
+      return { ok: true, rows: Array.isArray(a) ? a : [] };
+    } catch (e) { return { ok: false, rows: [] }; }
+  }
+
+  // ---- CSV ----
+  function cell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csv(cols, rows) {
+    var out = [cols.map(cell).join(',')];
+    rows.forEach(function (r) { out.push(cols.map(function (c) { return cell(r[c]); }).join(',')); });
+    return '\ufeff' + out.join('\r\n');
+  }
+  function save(name, text) {
+    try {
+      var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { URL.revokeObjectURL(url); a.remove(); } catch (e) {} }, 1500);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- banned words ----
+  async function banned(t) {
+    try {
+      var r = await fetch(base() + 'site_settings?select=value&key=eq.banned', { headers: hdr(t) });
+      if (!r.ok) return [];
+      var a = await r.json();
+      var v = (a && a[0] && a[0].value) || {};
+      return Array.isArray(v.words) ? v.words.filter(function (w) { return String(w || '').trim(); }) : [];
+    } catch (e) { return []; }
+  }
+  async function saveBanned(t, words) {
+    try {
+      await fetch(base() + 'site_settings?on_conflict=key', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ key: 'banned', value: { words: words }, updated_at: new Date().toISOString() }]) });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- notes ----
+  async function notes(t) {
+    try {
+      var r = await fetch(base() + 'admin_notes?select=user_id,note,updated_at', { headers: hdr(t) });
+      if (!r.ok) return { ok: false, rows: [] };
+      return { ok: true, rows: await r.json() };
+    } catch (e) { return { ok: false, rows: [] }; }
+  }
+  async function saveNote(t, uid, note) {
+    try {
+      var r = await fetch(base() + 'admin_notes?on_conflict=user_id', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: uid, note: note, updated_at: new Date().toISOString() }]) });
+      return r.ok;
+    } catch (e) { return false; }
+  }
+
+  function fmt(v) { try { return new Date(v).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+
+  async function html(t) {
+    var words = await banned(t);
+    var nt = await notes(t);
+    var us = await rpc(t, 'kero_admin_users');
+    var h = '';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">تصدير البيانات</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 8px">ملف يفتح في Excel، فيه كل المستخدمين أو كل الامتحانات.</div>' +
+      '<div class="acts"><button data-act="expUsers">تنزيل المستخدمين</button><button data-act="expExams">تنزيل الامتحانات</button></div>' +
+      '<p id="expMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">كلمات ممنوعة في المقترحات</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">كلمة في كل سطر. لو الطالب كتب واحدة منها، المقترح مايتبعتش.</div>' +
+      '<textarea id="dashBanned" placeholder="اكتب الكلمات الممنوعة هنا" style="width:100%;box-sizing:border-box;min-height:100px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(words.join('\n')) + '</textarea>' +
+      '<div class="acts"><button class="ok" data-act="bannedSave">حفظ الكلمات</button></div>' +
+      '<p id="bannedMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">ملاحظاتي على الطلبة</h4>';
+    if (!nt.ok) h += '<p class="note">القسم ده محتاج خطوة 13 من كود الـSQL.</p>';
+    else if (!us.rows.length) h += '<p class="note">مفيش مستخدمين.</p>';
+    else {
+      var byId = {};
+      nt.rows.forEach(function (n) { byId[n.user_id] = n; });
+      h += us.rows.map(function (u) {
+        var n = byId[u.id];
+        return '<div class="dRow" data-note-uid="' + esc(u.id) + '">' +
+          '<div class="b">' + esc(u.name || 'من غير اسم') + '</div>' +
+          '<div class="m">' + esc(u.track || '—') + (n && n.updated_at ? ' • آخر تعديل ' + fmt(n.updated_at) : '') + '</div>' +
+          '<textarea data-note placeholder="ملاحظة خاصة بيك، الطالب مش هيشوفها" style="width:100%;box-sizing:border-box;min-height:56px;margin-top:6px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7">' + esc(n ? n.note : '') + '</textarea>' +
+          '<div class="acts"><button class="ok" data-act="noteSave">حفظ الملاحظة</button></div>' +
+          '<p class="noteMsg" style="margin:6px 0 0;font-size:12.5px;color:#3fb950;min-height:16px"></p></div>';
+      }).join('');
+    }
+    return h;
+  }
+
+  var deleg = false;
+  function bind(t, rerender) {
+    if (deleg) return; deleg = true;
+    document.addEventListener('click', async function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (['expUsers', 'expExams', 'bannedSave', 'noteSave'].indexOf(act) < 0) return;
+      ev.preventDefault(); ev.stopPropagation();
+      var msg = document.getElementById('expMsg');
+      if (act === 'expUsers') {
+        var us = await rpc(t, 'kero_admin_users');
+        if (!us.ok || !us.rows.length) { if (msg) msg.textContent = 'مش قادر أقرا المستخدمين دلوقتي.'; return; }
+        var ok = save('kero-users.csv', csv(['id', 'name', 'track', 'created_at', 'blocked', 'is_admin'], us.rows));
+        if (msg) msg.textContent = ok ? 'اتنزل ملف فيه ' + us.rows.length + ' مستخدم.' : 'مش قادر أنزّل الملف.';
+      } else if (act === 'expExams') {
+        var ex = await rpc(t, 'kero_admin_exams');
+        if (!ex.ok) { if (msg) msg.textContent = 'القسم ده محتاج خطوة 13 من كود الـSQL.'; return; }
+        if (!ex.rows.length) { if (msg) msg.textContent = 'مفيش امتحانات متسجلة لسه.'; return; }
+        var ok2 = save('kero-exams.csv', csv(['subject', 'title', 'score', 'total', 'taken_at', 'student'], ex.rows));
+        if (msg) msg.textContent = ok2 ? 'اتنزل ملف فيه ' + ex.rows.length + ' امتحان.' : 'مش قادر أنزّل الملف.';
+      } else if (act === 'bannedSave') {
+        var ta = document.getElementById('dashBanned');
+        var list = (ta && ta.value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        var done = await saveBanned(t, list);
+        var bm = document.getElementById('bannedMsg');
+        if (bm) bm.textContent = done ? 'اتحفظت ' + list.length + ' كلمة.' : 'مش اتحفظ، جرّب تاني.';
+      } else if (act === 'noteSave') {
+        var row = el.closest('[data-note-uid]');
+        if (!row) return;
+        var uid = row.getAttribute('data-note-uid');
+        var box = row.querySelector('[data-note]');
+        var ok3 = await saveNote(t, uid, (box && box.value || '').trim());
+        var nm = row.querySelector('.noteMsg');
+        if (nm) nm.textContent = ok3 ? 'اتحفظت.' : 'مش اتحفظت، جرّب تاني.';
+      }
+    }, true);
+  }
+
+  window.__KERO_BATCHC2 = { html: html, bind: bind, csv: csv, save: save, banned: banned };
+})();
+
+// Batch C (اللوحة + الطالب): a personal alert to one student, and a daily question limit.
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function base() { return SB().url + '/rest/v1/'; }
+  function hdr(t) { return { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function token() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function today() { try { return new Date().toISOString().slice(0, 10); } catch (e) { return ''; } }
+
+  async function rpc(t, name) {
+    try {
+      var r = await fetch(base() + 'rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return { ok: false, rows: [] };
+      var a = await r.json();
+      return { ok: true, rows: Array.isArray(a) ? a : [] };
+    } catch (e) { return { ok: false, rows: [] }; }
+  }
+
+  // ---------- daily question limit (student side) ----------
+  var CK = 'keroQDay';
+  function limitValue(cb) {
+    try {
+      var S = SB();
+      if (!S.url || !S.key) return cb(0);
+      fetch(S.url + '/rest/v1/site_settings?select=value&key=eq.limits', { headers: { apikey: S.key, Authorization: 'Bearer ' + S.key } })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (a) {
+          var v = (a && a[0] && a[0].value) || {};
+          var n = parseInt(v.questions, 10);
+          cb(isFinite(n) && n > 0 ? n : 0);
+        })
+        .catch(function () { cb(0); });
+    } catch (e) { cb(0); }
+  }
+  function readCount() {
+    try {
+      var v = JSON.parse(localStorage.getItem(window.keroKey ? keroKey(CK) : CK) || '{}');
+      if (!v || v.day !== today()) return { day: today(), n: 0 };
+      return { day: v.day, n: v.n | 0 };
+    } catch (e) { return { day: today(), n: 0 }; }
+  }
+  function writeCount(c) {
+    try { localStorage.setItem(window.keroKey ? keroKey(CK) : CK, JSON.stringify(c)); } catch (e) {}
+  }
+  var LIMIT = 0;
+  var tries = 0;
+  function pollLimit() {
+    limitValue(function (n) { LIMIT = n; });
+    if (++tries < 10) setTimeout(pollLimit, 2500);
+  }
+  pollLimit();
+  setInterval(function () { limitValue(function (n) { LIMIT = n; }); }, 60000);
+
+  function allow() {
+    if (!LIMIT) return true;
+    var c = readCount();
+    if (c.n < LIMIT) return true;
+    try {
+      var e = document.getElementById('chatErr');
+      if (e) e.textContent = 'وصلت لحد أسئلتك النهاردة (' + LIMIT + '). جرّب تاني بكرة، وذاكر الدرس من الملخص في الوقت ده.';
+      var inp = document.getElementById('q');
+      if (inp && inp.value) { try { inp.value = inp.value; } catch (er) {} }
+    } catch (er) {}
+    return false;
+  }
+  function bump() {
+    if (!LIMIT) return;
+    var c = readCount();
+    c.day = today(); c.n = (c.n | 0) + 1;
+    writeCount(c);
+  }
+  window.__KERO_LIMIT = { allow: allow, bump: bump, value: function () { return LIMIT; } };
+
+  // ---------- notices: a personal message from the admin ----------
+  var NK = 'keroNoticeSeen';
+  async function notices() {
+    var u = uid(); if (!u) return [];
+    var t = await token();
+    try {
+      var r = await fetch(base() + 'notices?select=id,body,created_at&user_id=eq.' + encodeURIComponent(u) + '&seen=eq.false&order=created_at.desc&limit=5', { headers: { apikey: SB().key, Authorization: 'Bearer ' + (t || SB().key || '') } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  async function markSeen(id) {
+    var t = await token(); if (!t) return;
+    try { await fetch(base() + 'notices?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ seen: true }) }); } catch (e) {}
+  }
+  function showNotices(rows) {
+    var bar = document.getElementById('keroNoticeBar');
+    if (!rows.length) { if (bar) bar.style.display = 'none'; return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'keroNoticeBar';
+      bar.style.cssText = 'position:relative;z-index:58;background:#132a3a;border-bottom:1px solid #2b5876;color:#cbe8ff;font-size:13.5px;line-height:1.8;padding:10px 38px 10px 12px;direction:rtl';
+      var hd = document.querySelector('header');
+      if (hd && hd.parentNode) hd.parentNode.insertBefore(bar, hd.nextSibling);
+      else document.body.insertBefore(bar, document.body.firstChild);
+    }
+    var n = rows[0];
+    bar.style.display = 'block';
+    bar.innerHTML = '<b style="color:#7cc4ff">رسالة ليك: </b><span>' + esc(n.body) + '</span>' +
+      '<button type="button" id="keroNoticeX" aria-label="تم" style="position:absolute;left:8px;top:6px;background:none;border:0;color:#cbe8ff;font-size:16px;cursor:pointer">✕</button>';
+    bar.querySelector('#keroNoticeX').onclick = function () {
+      bar.style.display = 'none';
+      markSeen(n.id);
+      var rest = rows.slice(1);
+      if (rest.length) setTimeout(function () { showNotices(rest); }, 400);
+    };
+  }
+  async function refreshNotices() {
+    var rows = await notices();
+    showNotices(rows);
+  }
+
+  // ---------- admin sections ----------
+  async function limits(t) {
+    try {
+      var r = await fetch(base() + 'site_settings?select=value&key=eq.limits', { headers: hdr(t) });
+      if (!r.ok) return { questions: 0 };
+      var a = await r.json();
+      var v = (a && a[0] && a[0].value) || {};
+      return { questions: parseInt(v.questions, 10) || 0 };
+    } catch (e) { return { questions: 0 }; }
+  }
+  async function saveLimits(t, n) {
+    try {
+      await fetch(base() + 'site_settings?on_conflict=key', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ key: 'limits', value: { questions: n | 0 }, updated_at: new Date().toISOString() }]) });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function html(t) {
+    var lim = await limits(t);
+    var us = await rpc(t, 'kero_admin_users');
+    var h = '';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">تنبيه لطالب</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">رسالة تظهر للطالب فوق الصفحة لحد ما يقفلها.</div>' +
+      (us.rows.length
+        ? '<select id="noticeWho" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:8px">' +
+          us.rows.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name || 'من غير اسم') + (u.track ? ' — ' + esc(u.track) : '') + '</option>'; }).join('') + '</select>'
+        : '<p class="note">مفيش مستخدمين.</p>') +
+      '<textarea id="noticeBody" placeholder="اكتب التنبيه" style="width:100%;box-sizing:border-box;min-height:64px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7"></textarea>' +
+      '<div class="acts"><button class="ok" data-act="noticeSend">ابعت التنبيه</button></div>' +
+      '<p id="noticeMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">حد الأسئلة اليومي</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">أقصى عدد أسئلة للطالب في اليوم. صفر يعني بلا حد.</div>' +
+      '<input id="dashLimit" type="number" min="0" max="200" value="' + (lim.questions | 0) + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:15px">' +
+      '<div class="acts"><button class="ok" data-act="limitSave">حفظ الحد</button></div>' +
+      '<p id="limitMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+    return h;
+  }
+
+  var deleg = false;
+  function bind(t, rerender) {
+    if (deleg) return; deleg = true;
+    document.addEventListener('click', async function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (act !== 'noticeSend' && act !== 'limitSave') return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (act === 'noticeSend') {
+        var who = document.getElementById('noticeWho');
+        var body = document.getElementById('noticeBody');
+        var msg = document.getElementById('noticeMsg');
+        var text = (body && body.value || '').trim();
+        if (!who || !text) { if (msg) msg.textContent = 'اختار طالب واكتب التنبيه.'; return; }
+        try {
+          var r = await fetch(base() + 'notices', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: who.value, body: text }]) });
+          if (msg) msg.textContent = r.ok ? 'اتبعت.' : 'مش اتبعت، جرّب تاني.';
+          if (r.ok && body) body.value = '';
+        } catch (e) { if (msg) msg.textContent = 'مش اتبعت، جرّب تاني.'; }
+      } else {
+        var inp = document.getElementById('dashLimit');
+        var n = parseInt(inp && inp.value, 10);
+        if (!isFinite(n) || n < 0) n = 0;
+        var ok = await saveLimits(t, n);
+        var m2 = document.getElementById('limitMsg');
+        if (m2) m2.textContent = ok ? 'اتحفظ: ' + (n ? n + ' سؤال في اليوم' : 'بلا حد') + '.' : 'مش اتحفظ، جرّب تاني.';
+      }
+    }, true);
+  }
+
+  // ---------- student boot ----------
+  function initStudent() {
+    setTimeout(refreshNotices, 1800);
+    setInterval(refreshNotices, 90000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initStudent);
+  else initStudent();
+
+  window.__KERO_BATCHC3 = { html: html, bind: bind, notices: notices, allow: allow, bump: bump };
+})();
+
+// Batch C (اللوحة + الطالب): pin the most important subject/lesson, the official exam schedule,
+// and a maintenance switch per subject.
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function base() { return SB().url + '/rest/v1/'; }
+  function hdr(t) { return { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }; }
+  var KEY = 'extras';
+
+  async function rpc(t, name) {
+    try {
+      var r = await fetch(base() + 'rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return { ok: false, rows: [] };
+      var a = await r.json();
+      return { ok: true, rows: Array.isArray(a) ? a : [] };
+    } catch (e) { return { ok: false, rows: [] }; }
+  }
+
+  function norm(v) {
+    v = v || {};
+    return {
+      pin: v.pin && v.pin.subject ? { subject: String(v.pin.subject), lesson: String(v.pin.lesson || ''), note: String(v.pin.note || '') } : null,
+      schedule: Array.isArray(v.schedule) ? v.schedule.filter(function (x) { return x && x.subject; }).map(function (x) { return { subject: String(x.subject), date: String(x.date || '') }; }) : [],
+      maint: Array.isArray(v.maint) ? v.maint.map(String) : []
+    };
+  }
+
+  async function load(t) {
+    try {
+      var h = t ? hdr(t) : { apikey: SB().key, Authorization: 'Bearer ' + SB().key };
+      var r = await fetch(base() + 'site_settings?select=value&key=eq.' + KEY, { headers: h });
+      if (!r.ok) return norm({});
+      var a = await r.json();
+      return norm((a && a[0] && a[0].value) || {});
+    } catch (e) { return norm({}); }
+  }
+  async function save(t, v) {
+    try {
+      await fetch(base() + 'site_settings?on_conflict=key', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ key: KEY, value: v, updated_at: new Date().toISOString() }]) });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---------- student side ----------
+  var CUR = norm({});
+
+  function pinCard() {
+    var lib = document.getElementById('lib');
+    if (!lib) return;
+    var box = document.getElementById('keroExtrasCard');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroExtrasCard';
+      box.style.cssText = 'background:rgba(240,180,41,.10);border:1px solid rgba(240,180,41,.45);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+      lib.insertBefore(box, lib.firstChild);
+    }
+    var h = '';
+    if (CUR.pin) {
+      h += '<div style="font-size:13px;color:#f0b429;font-weight:bold;margin-bottom:4px">⭐ الأهم الأسبوع ده</div>' +
+        '<div style="font-size:14.5px;line-height:1.8;color:var(--text,#eee)">' + esc(CUR.pin.subject) + (CUR.pin.lesson ? ' — ' + esc(CUR.pin.lesson) : '') + '</div>' +
+        (CUR.pin.note ? '<div style="font-size:13px;color:var(--muted,#9a8f90);margin-top:2px;line-height:1.8">' + esc(CUR.pin.note) + '</div>' : '');
+    }
+    if (CUR.schedule.length) {
+      if (h) h += '<div style="height:1px;background:rgba(240,180,41,.3);margin:10px 0"></div>';
+      h += '<div style="font-size:13px;color:#f0b429;font-weight:bold;margin-bottom:4px">🗓️ مواعيد الامتحانات</div>' +
+        CUR.schedule.map(function (x) {
+          return '<div style="font-size:13.5px;line-height:1.9;color:var(--text,#eee)">• ' + esc(x.subject) + (x.date ? ' — ' + esc(x.date) : '') + '</div>';
+        }).join('');
+    }
+    box.innerHTML = h;
+    box.style.display = h ? 'block' : 'none';
+  }
+
+  function maintBanner() {
+    var quiz = document.getElementById('quiz');
+    if (!quiz) return;
+    var subj = ''; try { subj = (window.state && state.subject) || ''; } catch (e) {}
+    var on = CUR.maint.indexOf(subj) >= 0;
+    var bar = document.getElementById('keroMaintBar');
+    if (!on) {
+      if (bar) bar.style.display = 'none';
+      quiz.style.pointerEvents = '';
+      quiz.style.opacity = '';
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'keroMaintBar';
+      bar.style.cssText = 'background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.5);color:#ffb3b5;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;line-height:1.8;direction:rtl';
+      quiz.insertBefore(bar, quiz.firstChild);
+    }
+    bar.style.display = 'block';
+    bar.textContent = '🛠️ مادة ' + subj + ' تحت صيانة مؤقتة. بنصلّح فيها حاجة وترجع قريب. جرّب مادة تانية دلوقتي.';
+    quiz.style.opacity = '.55';
+    quiz.style.pointerEvents = 'none';
+  }
+
+  function apply() { pinCard(); maintBanner(); }
+
+  async function studentInit() {
+    CUR = await load('');
+    apply();
+    setInterval(async function () { CUR = await load(''); apply(); }, 120000);
+    try {
+      ['lib', 'quiz'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && window.MutationObserver) new MutationObserver(apply).observe(el, { childList: true, subtree: false });
+      });
+    } catch (e) {}
+  }
+
+  // ---------- admin side ----------
+  async function html(t) {
+    var v = await load(t);
+    var us = await rpc(t, 'kero_admin_users');
+    var subs = (window.SUBJECTS || []).slice();
+    var h = '';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الأهم الأسبوع ده</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">يظهر في أول صفحة المكتبة لكل الطلبة.</div>' +
+      '<select id="pinSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<option value="">— من غير تثبيت —</option>' +
+      subs.map(function (x) { return '<option value="' + esc(x) + '"' + (v.pin && v.pin.subject === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
+      '<input id="pinLesson" placeholder="الدرس (اختياري)" value="' + esc(v.pin ? v.pin.lesson : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<input id="pinNote" placeholder="سطر توضيحي (اختياري)" value="' + esc(v.pin ? v.pin.note : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<div class="acts"><button class="ok" data-act="pinSave">حفظ التثبيت</button></div>' +
+      '<p id="pinMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">جدول الامتحانات الرسمية</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">سطر لكل امتحان بالشكل: المادة | التاريخ</div>' +
+      '<textarea id="schBox" placeholder="الكيمياء | 2026-12-15" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' +
+      esc(v.schedule.map(function (x) { return x.subject + (x.date ? ' | ' + x.date : ''); }).join('\n')) + '</textarea>' +
+      '<div class="acts"><button class="ok" data-act="schSave">حفظ الجدول</button></div>' +
+      '<p id="schMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">وضع الصيانة لمادة</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 6px">المادة اللي تعلّم عليها تظهر للطالب "تحت صيانة" ومش هيفتح دروسها.</div>' +
+      subs.map(function (x) {
+        var on = v.maint.indexOf(x) >= 0;
+        return '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;color:' + (on ? '#ffb3b5' : '#eee') + '"><span>' + esc(x) + '</span>' +
+          '<input type="checkbox" class="maintBox" data-s="' + esc(x) + '"' + (on ? ' checked' : '') + ' style="width:22px;height:22px"></label>';
+      }).join('') +
+      '<div class="acts"><button class="ok" data-act="maintSave">حفظ الصيانة</button></div>' +
+      '<p id="maintMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
+    return h;
+  }
+
+  var deleg = false;
+  function bind(t, rerender) {
+    if (deleg) return; deleg = true;
+    document.addEventListener('click', async function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!el) return;
+      var act = el.getAttribute('data-act');
+      if (['pinSave', 'schSave', 'maintSave'].indexOf(act) < 0) return;
+      ev.preventDefault(); ev.stopPropagation();
+      var cur = await load(t);
+      if (act === 'pinSave') {
+        var s = (document.getElementById('pinSubj') || {}).value || '';
+        var lesson = ((document.getElementById('pinLesson') || {}).value || '').trim();
+        var note = ((document.getElementById('pinNote') || {}).value || '').trim();
+        cur.pin = s ? { subject: s, lesson: lesson, note: note } : null;
+        var ok = await save(t, cur);
+        var m = document.getElementById('pinMsg');
+        if (m) m.textContent = ok ? (s ? 'اتحفظ: ' + s : 'اتشال التثبيت.') : 'مش اتحفظ، جرّب تاني.';
+      } else if (act === 'schSave') {
+        var lines = ((document.getElementById('schBox') || {}).value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        cur.schedule = lines.map(function (x) {
+          var p = x.split('|');
+          return { subject: (p[0] || '').trim(), date: (p[1] || '').trim() };
+        }).filter(function (x) { return x.subject; });
+        var ok2 = await save(t, cur);
+        var m2 = document.getElementById('schMsg');
+        if (m2) m2.textContent = ok2 ? 'اتحفظ: ' + cur.schedule.length + ' امتحان.' : 'مش اتحفظ، جرّب تاني.';
+      } else {
+        var list = [];
+        Array.prototype.forEach.call(document.querySelectorAll('.maintBox'), function (cb) { if (cb.checked) list.push(cb.getAttribute('data-s')); });
+        cur.maint = list;
+        var ok3 = await save(t, cur);
+        var m3 = document.getElementById('maintMsg');
+        if (m3) m3.textContent = ok3 ? ('اتحفظ: ' + (list.length ? list.join('، ') : 'مفيش مواد في الصيانة') + '.') : 'مش اتحفظ، جرّب تاني.';
+      }
+      try { CUR = await load(''); apply(); } catch (e) {}
+    }, true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', studentInit);
+  else studentInit();
+
+  window.__KERO_BATCHC4 = { html: html, bind: bind, load: load, apply: apply };
 })();
 
 // Colour button in the header, top-right, on every page (not in the menu).
@@ -8477,6 +9100,49 @@ ADDE(S, T, [
   else init();
 
   window.__KERO_COLOR = { build: build, apply: apply, applyCustom: applyCustom, reset: reset, menu: menu, names: NAMES, valid: VALID, custom: custom };
+})();
+
+// Welcome text from اللوحة: one line the admin writes, shown on the login screen.
+(function () {
+  var KEY = 'site';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+
+  function slot() {
+    var login = document.getElementById('login');
+    if (!login) return null;
+    var el = document.getElementById('keroWelcome');
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'keroWelcome';
+      el.style.cssText = 'margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
+      var h2 = login.querySelector('h2');
+      if (h2 && h2.nextSibling) login.insertBefore(el, h2.nextSibling);
+      else login.insertBefore(el, login.firstChild);
+    }
+    return el;
+  }
+
+  async function load() {
+    var el = slot();
+    if (!el) return;
+    var S = SB();
+    if (!S.url || !S.key) { el.style.display = 'none'; return; }
+    try {
+      var r = await fetch(S.url + '/rest/v1/site_settings?select=value&key=eq.' + KEY, { headers: { apikey: S.key, Authorization: 'Bearer ' + S.key } });
+      var a = r.ok ? await r.json() : [];
+      var v = (a && a[0] && a[0].value) || {};
+      var txt = typeof v.welcome === 'string' ? v.welcome.trim() : '';
+      if (!txt) { el.style.display = 'none'; el.textContent = ''; return; }
+      el.textContent = txt;
+      el.style.display = 'block';
+    } catch (e) { el.style.display = 'none'; }
+  }
+
+  function init() { load(); setInterval(load, 60000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+  window.__KERO_WELCOME = { load: load };
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
