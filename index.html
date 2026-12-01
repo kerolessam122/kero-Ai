@@ -7351,19 +7351,29 @@ ADDE(S, T13, [
   }
 
   var BOOKS = [
-    ['الكيمياء — الجزء الأول (إنجليزي)', 'Chemistry-En-EB-part1.pdf'],
-    ['الكيمياء — الجزء الأول (عربي)', 'Chemistry-Ar-EB-part1.pdf'],
-    ['الرياضيات — الجزء الأول (إنجليزي)', 'Mathematics-En-EB-Part1.pdf'],
-    ['الرياضيات — الجزء الأول (عربي)', 'Mathematics-Ar-EB-Part1.pdf'],
-    ['الفيزياء — الجزء الأول (إنجليزي)', 'Physics-En-EB-Part1.pdf'],
-    ['الفيزياء — الجزء الأول (عربي)', 'Physics-Ar-EB-part1.pdf'],
-    ['اللغة الإنجليزية L1 — الجزء الأول', 'Eng-L1-EB-Part1.pdf'],
-    ['اللغة الإنجليزية L1 — الجزء الثاني', 'Eng-L1-EB-Part2.pdf'],
     ['اللغة العربية — الجزء الأول', 'Arabic-EB-part1.pdf'],
     ['اللغة العربية — الجزء الثاني', 'Arabic-EB-part2.pdf'],
-    ['إدارة الأعمال — الجزء الأول', 'Business-En-EB-Part1.pdf'],
-    ['المحاسبة — الجزء الأول (إنجليزي)', 'Accounting-En-EB-part1.pdf'],
+    ['الرياضيات — الجزء الأول (عربي)', 'Mathematics-Ar-EB-Part1.pdf'],
+    ['الرياضيات — الجزء الثاني (عربي)', 'Mathematics-Ar-EB-Part2.pdf'],
+    ['الرياضيات — الجزء الأول (نسخة إنجليزية، اختياري)', 'Mathematics-En-EB-Part1.pdf'],
+    ['الكيمياء — الجزء الأول (عربي)', 'Chemistry-Ar-EB-part1.pdf'],
+    ['الكيمياء — الجزء الثاني (عربي)', 'Chemistry-Ar-EB-part2.pdf'],
+    ['الكيمياء — الجزء الأول (نسخة إنجليزية، اختياري)', 'Chemistry-En-EB-part1.pdf'],
+    ['الفيزياء — الجزء الأول (عربي)', 'Physics-Ar-EB-part1.pdf'],
+    ['الفيزياء — الجزء الثاني (عربي)', 'Physics-Ar-EB-part2.pdf'],
+    ['الفيزياء — الجزء الأول (نسخة إنجليزية، اختياري)', 'Physics-En-EB-Part1.pdf'],
+    ['إدارة الأعمال — الجزء الأول (عربي)', 'Business-AR-EB-Part1.pdf'],
+    ['إدارة الأعمال — الجزء الثاني (عربي)', 'Business-AR-EB-Part2.pdf'],
+    ['التاريخ المصري — الجزء الأول', 'EgyptianHistory-Ar-EB-part1.pdf'],
+    ['التاريخ المصري — الجزء الثاني', 'EgyptianHistory-Ar-EB-part2.pdf'],
+    ['البرمجة والذكاء الاصطناعي — الجزء الأول', 'Programming-ArtificialIntelligence-Ar-EB-part1.pdf'],
+    ['البرمجة والذكاء الاصطناعي — الجزء الثاني', 'Programming-ArtificialIntelligence-Ar-EB-part2.pdf'],
+    ['اللغة الفرنسية L2 — الجزء الأول', 'Frensh-L2-EB-part1.pdf'],
+    ['اللغة الفرنسية L2 — الجزء الثاني', 'Frensh-L2-EB-part2.pdf'],
+    ['اللغة الإنجليزية L1 — الجزء الأول', 'Eng-L1-EB-Part1.pdf'],
+    ['اللغة الإنجليزية L1 — الجزء الثاني', 'Eng-L1-EB-Part2.pdf'],
     ['المحاسبة — الجزء الأول (عربي)', 'Accuonting-Ar-EB-Part1.pdf'],
+    ['المحاسبة — الجزء الأول (نسخة إنجليزية، اختياري)', 'Accounting-En-EB-part1.pdf'],
     ['علم النفس — الجزء الأول', 'Psychology-EB-part1.pdf']
   ];
   function ensureBooks() {
@@ -7373,7 +7383,7 @@ ADDE(S, T13, [
     var base = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
     var h = '<h3 style="margin-top:0">📚 الكتب الخارجية</h3>' +
       '<p class="note" style="margin:0 0 6px">كتب وملازم بصيغة PDF تنزلها وتفتحها على الموبايل. دوس على أي كتاب يفتحلك في تاب جديد.</p>' +
-      '<div class="bgrp">كتب الوزارة — الجزء الأول</div>';
+      '<div class="bgrp">كتب الوزارة — النسخة العربية أولًا</div>';
     BOOKS.forEach(function (b) {
       h += '<a class="bk" href="' + base + b[1] + '" target="_blank" rel="noopener"><b>' + b[0] + '</b><span>PDF — اضغط للتحميل</span></a>';
     });
@@ -11982,7 +11992,8 @@ ADDE(S, T13, [
 
   function split() {
     var box = document.getElementById('dashBody');
-    if (!box || box.getAttribute('data-dg') === '1') return;
+    if (!box) return;
+    if (box.querySelector(':scope > #dashGrid')) return;
     var kids = Array.prototype.slice.call(box.children);
     if (!kids.length) return;
     var groups = [], g = { title: null, h: null, nodes: [] };
@@ -12011,7 +12022,7 @@ ADDE(S, T13, [
       pg.setAttribute('data-page', String(i));
       pg.style.display = 'none';
       var back = document.createElement('button');
-      back.type = 'button'; back.className = 'dashBack'; back.textContent = '→ رجوع للوحة';
+      back.type = 'button'; back.className = 'dashBack'; back.textContent = '→ رجوع للقائمة السابقة';
       back.onclick = function () { openIdx = -1; paint(); };
       pg.appendChild(back);
       if (x.h) pg.appendChild(x.h);
@@ -12019,7 +12030,7 @@ ADDE(S, T13, [
       pages.push(pg);
     });
 
-    box.setAttribute('data-dg', '1');
+    box.removeAttribute('data-dg');
     box.innerHTML = '';
     box.appendChild(grid);
     pages.forEach(function (p) { box.appendChild(p); });
@@ -12034,12 +12045,22 @@ ADDE(S, T13, [
     if (!box) { setTimeout(start, 700); return; }
     if (box.__dgObs) { split(); return; }
     var mo = new MutationObserver(function () {
-      if (box.getAttribute('data-dg') !== '1') split();
+      if (!box.querySelector('#dashGrid')) split();
     });
     mo.observe(box, { childList: true });
     box.__dgObs = mo;
     split();
   }
+
+  function wrapShow() {
+    var d = window.__KERO_DASH;
+    if (!d || d.__gridWrapped) return;
+    var orig = d.show;
+    d.show = function () { openIdx = -1; return orig.apply(this, arguments); };
+    d.__gridWrapped = 1;
+  }
+  wrapShow();
+  setTimeout(wrapShow, 800);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 2600); });
   else setTimeout(start, 2600);
