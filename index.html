@@ -7025,10 +7025,1089 @@ ADDE(S, T, [
   window.__KERO_LOGOUT = { out: out, init: init };
 })();
 
+// Student batch: a private notes notebook — his own page, saved to his account.
+(function () {
+  var CARD = 'notesCard';
+  var LK = 'keroNotes';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function token() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function key() { try { return window.keroKey ? keroKey(LK) : LK; } catch (e) { return LK; } }
+  function local() { try { return JSON.parse(localStorage.getItem(key()) || '[]') || []; } catch (e) { return []; } }
+  function setLocal(a) { try { localStorage.setItem(key(), JSON.stringify(a.slice(0, 200))); } catch (e) {} }
+  function fmt(v) { try { return new Date(v).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+
+  var NOTES = [];
+
+  async function load() {
+    NOTES = local();
+    var u = uid(); if (!u) return;
+    var t = await token(); if (!t) return;
+    try {
+      var r = await fetch(SB().url + '/rest/v1/student_notes?select=id,subject,body,created_at&user_id=eq.' + encodeURIComponent(u) + '&order=created_at.desc&limit=200', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (r.ok) {
+        var a = await r.json();
+        if (Array.isArray(a) && a.length) { NOTES = a.map(function (x) { return { id: x.id, subj: x.subject || '', body: x.body, ts: x.created_at }; }); setLocal(NOTES); }
+      }
+    } catch (e) {}
+  }
+
+  async function add(body, subj) {
+    var rec = { id: 'n' + Date.now(), subj: subj || '', body: body, ts: new Date().toISOString() };
+    NOTES.unshift(rec); setLocal(NOTES);
+    var u = uid(), t = await token();
+    if (!u || !t) return;
+    try {
+      var r = await fetch(SB().url + '/rest/v1/student_notes', {
+        method: 'POST',
+        headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify([{ user_id: u, subject: subj || '', body: body }])
+      });
+      if (r.ok) { var a = await r.json(); if (a && a[0] && a[0].id) { rec.id = a[0].id; rec.ts = a[0].created_at || rec.ts; setLocal(NOTES); } }
+    } catch (e) {}
+  }
+
+  async function del(id) {
+    NOTES = NOTES.filter(function (n) { return n.id !== id; });
+    setLocal(NOTES);
+    var t = await token(); if (!t) return;
+    try { await fetch(SB().url + '/rest/v1/student_notes?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { apikey: SB().key, Authorization: 'Bearer ' + t } }); } catch (e) {}
+  }
+
+  function card() {
+    var c = document.getElementById(CARD);
+    if (c) return c;
+    c = document.createElement('div');
+    c.id = CARD; c.className = 'card hidden';
+    (document.getElementById('app') || document.body).appendChild(c);
+    return c;
+  }
+
+  function draw() {
+    var c = card();
+    var subs = (window.SUBJECTS || []).slice();
+    var h = '<h3 style="margin-top:0">🗒️ دفتر ملاحظاتي</h3>' +
+      '<p class="note" style="margin-top:0">ملاحظاتك هنا ليك لوحدك، محدش بيشوفها.</p>' +
+      '<select id="noteSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<option value="">من غير مادة</option>' + subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
+      '<textarea id="noteBody" placeholder="اكتب ملاحظتك (قاعدة، فكرة، حاجة نسيتها...)" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:12px;padding:11px;font-family:inherit;font-size:14.5px;line-height:1.8"></textarea>' +
+      '<button id="noteAdd" type="button" class="primary" style="width:100%;margin-top:8px;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold">حفظ الملاحظة</button>' +
+      '<p id="noteMsg" style="margin:8px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p>';
+    if (!NOTES.length) h += '<p class="note">مفيش ملاحظات لسه.</p>';
+    else h += NOTES.map(function (n) {
+      return '<div class="sItem" data-nid="' + esc(n.id) + '" style="background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.9;color:#ddd;white-space:pre-wrap">' +
+        (n.subj ? '<div style="color:#f0b429;font-size:12px;margin-bottom:4px">' + esc(n.subj) + '</div>' : '') +
+        esc(n.body) +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">' +
+        '<span style="color:#9a8f90;font-size:11.5px">' + fmt(n.ts) + '</span>' +
+        '<button type="button" data-del="' + esc(n.id) + '" style="background:none;border:1px solid #5a2a2d;color:#ff8b8f;border-radius:8px;padding:4px 10px;font-family:inherit;font-size:12px;cursor:pointer">حذف</button></div></div>';
+    }).join('');
+    c.innerHTML = h;
+    var add = document.getElementById('noteAdd');
+    if (add) add.onclick = async function () {
+      var b = (document.getElementById('noteBody') || {}).value || '';
+      var s = (document.getElementById('noteSubj') || {}).value || '';
+      var msg = document.getElementById('noteMsg');
+      if (b.trim().length < 3) { if (msg) msg.textContent = 'اكتب الملاحظة الأول.'; return; }
+      await addNote(b.trim(), s);
+      draw();
+      var m2 = document.getElementById('noteMsg'); if (m2) m2.textContent = 'اتحفظت.';
+    };
+    Array.prototype.forEach.call(c.querySelectorAll('[data-del]'), function (b) {
+      b.onclick = async function () { await del(b.getAttribute('data-del')); draw(); };
+    });
+  }
+
+  async function addNote(body, subj) { return add(body, subj); }
+
+  function open() {
+    var app = document.getElementById('app');
+    var c = card();
+    if (app && c.parentNode !== app) app.appendChild(c);
+    c.classList.remove('hidden');
+    draw();
+    load().then(draw);
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function init() {
+    card();
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !document.getElementById('keroDrawerNotes')) {
+      var b = document.createElement('button');
+      b.id = 'keroDrawerNotes'; b.type = 'button'; b.className = 'dr'; b.textContent = '🗒️ دفتر ملاحظاتي';
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} try { window.__KERO_NOTES.show(); } catch (e) { open(); } };
+      var note = dr.querySelector('.dnote');
+      if (note) dr.insertBefore(b, note); else dr.appendChild(b);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_NOTES = { show: open, draw: draw, load: load, list: function () { return NOTES; } };
+})();
+
+// Student batch: an opt-in leaderboard. Nobody appears until he switches it on himself.
+(function () {
+  var CARD = 'boardCard';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function token() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+
+  function myPoints() {
+    var pts = 0, n = 0;
+    try {
+      var list = (window.__KERO_HIST && window.__KERO_HIST.list ? window.__KERO_HIST.list() : []) || [];
+      list.forEach(function (e) {
+        if (!e) return;
+        n++;
+        var s = e.s | 0, t = e.n | 0;
+        pts += s * 2 + (t ? Math.round(s * 100 / t) : 0) / 10;
+      });
+    } catch (e) {}
+    return { points: Math.round(pts), exams: n };
+  }
+  function myName() {
+    var n = '';
+    try { n = (window.state && state.name) || ''; } catch (e) {}
+    if (!n) { try { n = (JSON.parse(localStorage.getItem('keroUser') || '{}') || {}).name || ''; } catch (e) {} }
+    return n || 'طالب';
+  }
+
+  async function mine() {
+    var u = uid(); if (!u) return null;
+    var t = await token(); if (!t) return null;
+    try {
+      var r = await fetch(SB().url + '/rest/v1/leaderboard?select=points,visible,name&user_id=eq.' + encodeURIComponent(u), { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (!r.ok) return null;
+      var a = await r.json();
+      return (a && a[0]) || null;
+    } catch (e) { return null; }
+  }
+
+  async function top() {
+    var t = await token(); if (!t) return [];
+    try {
+      var r = await fetch(SB().url + '/rest/v1/leaderboard?select=name,points&visible=eq.true&order=points.desc&limit=20', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+
+  async function put(visible) {
+    var u = uid(), t = await token();
+    if (!u || !t) return false;
+    var p = myPoints();
+    try {
+      var r = await fetch(SB().url + '/rest/v1/leaderboard?on_conflict=user_id', {
+        method: 'POST',
+        headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify([{ user_id: u, name: myName(), points: p.points, visible: visible, updated_at: new Date().toISOString() }])
+      });
+      return r.ok;
+    } catch (e) { return false; }
+  }
+
+  function card() {
+    var c = document.getElementById(CARD);
+    if (c) return c;
+    c = document.createElement('div');
+    c.id = CARD; c.className = 'card hidden';
+    (document.getElementById('app') || document.body).appendChild(c);
+    return c;
+  }
+
+  async function draw() {
+    var c = card();
+    var me = await mine();
+    var rows = await top();
+    var p = myPoints();
+    var on = !!(me && me.visible);
+    var h = '<h3 style="margin-top:0">🏆 لوحة الشرف</h3>' +
+      '<div style="background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:12px;margin-bottom:12px">' +
+      '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:#eee">' +
+      '<span>أظهر اسمي في لوحة الشرف</span>' +
+      '<input type="checkbox" id="boardOn"' + (on ? ' checked' : '') + ' style="width:24px;height:24px"></label>' +
+      '<div style="font-size:12.5px;color:#9a8f90;margin-top:6px;line-height:1.8">' + (on ? 'اسمك ظاهر للطلبة. تقدر تقفله في أي وقت.' : 'اسمك مش ظاهر لحد. لوحة الشرف اختيارية.') + '</div>' +
+      '<div style="font-size:12.5px;color:#f0b429;margin-top:6px">نقطك: ' + p.points + ' من ' + p.exams + ' امتحان</div></div>';
+    if (!rows.length) h += '<p class="note">مفيش حد في اللوحة لسه. لو شغّلت اسمك هتكون أول واحد.</p>';
+    else h += rows.map(function (r, i) {
+      var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '.'));
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:6px">' +
+        '<span style="font-size:14px;color:#eee">' + medal + ' ' + esc(r.name || 'طالب') + '</span>' +
+        '<span style="font-size:13px;color:#f0b429;font-weight:bold">' + (r.points | 0) + '</span></div>';
+    }).join('');
+    c.innerHTML = h;
+    var box = document.getElementById('boardOn');
+    if (box) box.onchange = async function () {
+      var ok = await put(box.checked);
+      if (!ok) { var n = document.createElement('p'); n.className = 'note'; n.textContent = 'مش قادر أحفظ دلوقتي، جرّب تاني.'; c.appendChild(n); return; }
+      draw();
+    };
+  }
+
+  function open() {
+    var app = document.getElementById('app');
+    var c = card();
+    if (app && c.parentNode !== app) app.appendChild(c);
+    c.classList.remove('hidden');
+    c.innerHTML = '<p class="note">بيحمّل...</p>';
+    draw();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function init() {
+    card();
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !document.getElementById('keroDrawerBoard')) {
+      var b = document.createElement('button');
+      b.id = 'keroDrawerBoard'; b.type = 'button'; b.className = 'dr'; b.textContent = '🏆 لوحة الشرف';
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} try { window.__KERO_BOARD.show(); } catch (e) { open(); } };
+      var note = dr.querySelector('.dnote');
+      if (note) dr.insertBefore(b, note); else dr.appendChild(b);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_BOARD = { show: open, draw: draw, points: myPoints, mine: mine, top: top, put: put };
+})();
+
+// Student batch: flashcards built from his own mistakes. A card shows the question, tapping it
+// flips to the right answer and the reason; "أعرفها" retires the card.
+(function () {
+  var MK = 'keroFlashKnown';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function key() { try { return window.keroKey ? keroKey(MK) : MK; } catch (e) { return MK; } }
+  function known() { try { return JSON.parse(localStorage.getItem(key()) || '{}') || {}; } catch (e) { return {}; } }
+  function setKnown(v) { try { localStorage.setItem(key(), JSON.stringify(v)); } catch (e) {} }
+
+  function wrongList() {
+    var out = [], seen = {};
+    try {
+      var list = (window.__KERO_HIST && window.__KERO_HIST.list ? window.__KERO_HIST.list() : []) || [];
+      list.forEach(function (e) {
+        if (!e || !e.wrong) return;
+        e.wrong.forEach(function (w) {
+          if (!w || !w.q || !w.c) return;
+          var id = String(w.q).slice(0, 80);
+          if (seen[id]) return;
+          seen[id] = 1;
+          out.push({ id: id, q: w.q, c: w.c, a: w.a, why: w.why || '', lt: w.lt || '', subj: e.subj || '' });
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  var CSS = '' +
+    '#keroFlash{position:fixed;inset:0;z-index:9996;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
+    '#keroFlash .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
+    '#keroFlash .hd b{font-size:18px;color:#f0b429}' +
+    '#keroFlash .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroFlash .fcard{background:#1b1a19;border:1px solid #3a3435;border-radius:16px;padding:16px;min-height:180px;font-size:15px;line-height:1.9;white-space:pre-wrap}' +
+    '#keroFlash .fmeta{color:#9a8f90;font-size:12px;margin:10px 0 0}' +
+    '#keroFlash .fopts{margin-top:10px;font-size:13.5px;color:#cfc9c9;line-height:1.9}' +
+    '#keroFlash .fans{margin-top:12px;padding:10px;border-radius:12px;background:#10251a;border:1px solid #245c33;color:#9ae6b4;font-size:13.5px;line-height:1.9;white-space:pre-wrap}' +
+    '#keroFlash .frow{display:flex;gap:8px;margin-top:14px}' +
+    '#keroFlash .frow button{flex:1;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;border:1px solid #3a3435;background:#2a2725;color:#eee}' +
+    '#keroFlash .frow .ok{background:#12351f;border-color:#245c33;color:#3fb950}' +
+    '#keroFlash .frow .later{background:#2a1b1c;border-color:#5a2a2d;color:#ff8b8f}';
+
+  function overlay() {
+    var o = document.getElementById('keroFlash');
+    if (o) return o;
+    o = document.createElement('div');
+    o.id = 'keroFlash';
+    document.body.appendChild(o);
+    return o;
+  }
+
+  var queue = [], idx = 0, flipped = false;
+
+  function draw() {
+    var o = overlay();
+    if (!queue.length) {
+      o.innerHTML = '<div class="hd"><b>🃏 كروت الحفظ</b><button class="cl" type="button" id="keroFlashX">إغلاق</button></div>' +
+        '<div class="fcard" style="text-align:center;color:#9a8f90">مفيش كروت دلوقتي. اعمل امتحان وتغلط في أسئلة، وهتلاقيها هنا.</div>';
+      o.querySelector('#keroFlashX').onclick = function () { o.style.display = 'none'; };
+      return;
+    }
+    if (idx >= queue.length) {
+      o.innerHTML = '<div class="hd"><b>🃏 كروت الحفظ</b><button class="cl" type="button" id="keroFlashX">إغلاق</button></div>' +
+        '<div class="fcard" style="text-align:center">خلصت الكروت 👏<div class="fmeta">اللي عرفته اتشال، والباقي هيرجعلك تاني.</div></div>' +
+        '<div class="frow"><button class="ok" type="button" id="keroFlashAgain">ابدأ من الأول</button></div>';
+      o.querySelector('#keroFlashX').onclick = function () { o.style.display = 'none'; };
+      o.querySelector('#keroFlashAgain').onclick = function () { start(); };
+      return;
+    }
+    var c = queue[idx];
+    var opts = (c.c || []).map(function (x, i) { return (i === c.a ? '✅ ' : '• ') + esc(x); }).join('<br>');
+    o.innerHTML = '<div class="hd"><b>🃏 كروت الحفظ</b><button class="cl" type="button" id="keroFlashX">إغلاق</button></div>' +
+      '<div class="fcard" id="keroFlashCard">' + esc(c.q) +
+      (flipped ? '<div class="fopts">' + opts + '</div><div class="fans">💡 ' + esc(c.why || 'راجع الدرس') + '</div>' : '<div class="fmeta">دوس على الكارت تشوف الإجابة</div>') +
+      '</div><div class="fmeta">' + (idx + 1) + ' من ' + queue.length + (c.lt ? ' • ' + esc(c.lt) : '') + '</div>' +
+      (flipped ? '<div class="frow"><button class="ok" type="button" id="keroFlashOk">أعرفها</button><button class="later" type="button" id="keroFlashLater">راجعها بعدين</button></div>' : '');
+    o.querySelector('#keroFlashX').onclick = function () { o.style.display = 'none'; };
+    o.querySelector('#keroFlashCard').onclick = function () { flipped = true; draw(); };
+    var ok = o.querySelector('#keroFlashOk');
+    if (ok) ok.onclick = function () {
+      var k = known(); k[c.id] = 1; setKnown(k);
+      idx++; flipped = false; draw();
+    };
+    var lt = o.querySelector('#keroFlashLater');
+    if (lt) lt.onclick = function () { idx++; flipped = false; draw(); };
+  }
+
+  function start() {
+    var k = known();
+    queue = wrongList().filter(function (c) { return !k[c.id]; });
+    idx = 0; flipped = false;
+    var o = overlay();
+    o.style.display = 'block'; o.scrollTop = 0;
+    draw();
+  }
+
+  function button() {
+    var host = document.getElementById('mistakesCard');
+    if (!host || document.getElementById('keroFlashBtn')) return;
+    var b = document.createElement('button');
+    b.id = 'keroFlashBtn'; b.type = 'button'; b.textContent = '🃏 كروت حفظ من غلطاتك';
+    b.style.cssText = 'width:100%;margin:0 0 12px;background:#2a2725;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.onclick = function (ev) { ev.preventDefault(); start(); };
+    host.insertBefore(b, host.firstChild);
+  }
+
+  function init() {
+    try { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
+    button();
+    setInterval(button, 3000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_FLASH = { start: start, cards: wrongList, known: known };
+})();
+
+// Student batch: share an exam result as an image (branded card, saved as PNG).
+(function () {
+  function fmtDate() { try { return new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+
+  function draw(title, score, total, pct, verdict) {
+    var W = 1080, H = 1350;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    var grad = g.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#141212'); grad.addColorStop(1, '#241a06');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#f0b429'; g.lineWidth = 8; g.strokeRect(28, 28, W - 56, H - 56);
+
+    g.direction = 'rtl'; g.textAlign = 'center';
+    g.fillStyle = '#f0b429'; g.font = 'bold 74px sans-serif';
+    g.fillText('Kero AI', W / 2, 190);
+    g.fillStyle = '#9a8f90'; g.font = '38px sans-serif';
+    g.fillText('مدرسك الذكي في رحلتك التعليمية', W / 2, 250);
+
+    g.fillStyle = '#ffffff'; g.font = 'bold 52px sans-serif';
+    var t = String(title || '').slice(0, 34);
+    g.fillText(t, W / 2, 400);
+
+    g.fillStyle = pct >= 85 ? '#3fb950' : (pct >= 60 ? '#f0b429' : '#ff8b8f');
+    g.font = 'bold 210px sans-serif';
+    g.fillText(String(score) + '/' + String(total), W / 2, 680);
+
+    g.fillStyle = '#ffffff'; g.font = 'bold 64px sans-serif';
+    g.fillText(String(pct) + '%', W / 2, 790);
+    g.fillStyle = '#cfc9c9'; g.font = '44px sans-serif';
+    g.fillText(String(verdict || ''), W / 2, 870);
+
+    g.fillStyle = '#9a8f90'; g.font = '36px sans-serif';
+    g.fillText(fmtDate(), W / 2, 1010);
+    g.fillStyle = '#f0b429'; g.font = 'bold 40px sans-serif';
+    g.fillText('kero-ai-six.vercel.app', W / 2, 1230);
+    return c;
+  }
+
+  function shareOrSave(canvas, name) {
+    var done = false;
+    try {
+      if (canvas.toBlob) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var file = null;
+          try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'نتيجتي في Kero AI' }).catch(function () {});
+            done = true;
+            return;
+          }
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = name; a.style.display = 'none';
+          document.body.appendChild(a); a.click();
+          setTimeout(function () { try { URL.revokeObjectURL(url); a.remove(); } catch (e) {} }, 2000);
+        }, 'image/png');
+      }
+    } catch (e) {}
+    return done;
+  }
+
+  function attach() {
+    var ov = document.getElementById('examOv');
+    if (!ov) return;
+    var card = ov.querySelector('.exCard');
+    if (!card) return;
+    var sc = card.querySelector('.exScore');
+    if (!sc || card.querySelector('#keroShareBtn')) return;
+    var txt = (sc.textContent || '').trim();           // "6 / 8"
+    var m = txt.match(/(\d+)\s*\/\s*(\d+)/);
+    if (!m) return;
+    var score = +m[1], total = +m[2];
+    var title = ((card.querySelector('.exT') || {}).textContent || '').replace('📝', '').trim();
+    var verdict = ((card.querySelector('.exEval') || {}).textContent || '').trim();
+    var pct = total ? Math.round(score * 100 / total) : 0;
+    var b = document.createElement('button');
+    b.id = 'keroShareBtn'; b.type = 'button'; b.textContent = '📤 شارك نتيجتك صورة';
+    b.style.cssText = 'width:100%;margin-top:10px;background:#2a2725;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.onclick = function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      try { shareOrSave(draw(title, score, total, pct, verdict), 'kero-result.png'); } catch (e) {}
+      b.textContent = '✅ الصورة جاهزة';
+      setTimeout(function () { b.textContent = '📤 شارك نتيجتك صورة'; }, 2500);
+    };
+    var row = card.querySelector('.exRow2');
+    if (row && row.parentNode) row.parentNode.insertBefore(b, row.nextSibling);
+    else card.appendChild(b);
+  }
+
+  function init() {
+    try {
+      new MutationObserver(function () { attach(); }).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+    attach();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_SHARE = { attach: attach, draw: draw };
+})();
+
+// Student batch: one small recorder for what he actually did (verification quizzes passed,
+// plan tasks finished), so the weekly report and the certificates read the same numbers.
+(function () {
+  var K = 'keroStats', CAP = 800;
+  function key() { try { return window.keroKey ? keroKey(K) : K; } catch (e) { return K; } }
+  function blank() { return { verify: [], tasks: [], certs: [] }; }
+  function read() {
+    try {
+      var v = JSON.parse(localStorage.getItem(key()) || '{}');
+      if (!v || typeof v !== 'object') v = blank();
+      if (!Array.isArray(v.verify)) v.verify = [];
+      if (!Array.isArray(v.tasks)) v.tasks = [];
+      if (!Array.isArray(v.certs)) v.certs = [];
+      return v;
+    } catch (e) { return blank(); }
+  }
+  function write(v) {
+    try {
+      v.verify = v.verify.slice(-CAP); v.tasks = v.tasks.slice(-CAP);
+      localStorage.setItem(key(), JSON.stringify(v));
+    } catch (e) {}
+  }
+  function addVerify(subj, lt) { var v = read(); v.verify.push({ ts: Date.now(), subj: subj || '', lt: lt || '' }); write(v); }
+  function addTask(subj, text) { var v = read(); v.tasks.push({ ts: Date.now(), subj: subj || '', text: String(text || '').slice(0, 120) }); write(v); }
+  function day(ts) { var d = new Date(ts); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function win(a, from, to) { return (a || []).filter(function (x) { return x && x.ts >= from && x.ts < to; }); }
+  function week() {
+    var v = read(), now = Date.now(), d7 = now - 7 * 86400000, d14 = now - 14 * 86400000;
+    return {
+      verify: win(v.verify, d7, now + 1), tasks: win(v.tasks, d7, now + 1),
+      prevVerify: win(v.verify, d14, d7), prevTasks: win(v.tasks, d14, d7)
+    };
+  }
+  function all() { var v = read(); return { verify: v.verify, tasks: v.tasks, certs: v.certs }; }
+  function subjectTasks() {
+    var m = {}, list = read().tasks;
+    list.forEach(function (t) { var s = t.subj || 'عام'; m[s] = (m[s] | 0) + 1; });
+    return m;
+  }
+  function verifyCount(subj) {
+    var n = 0; read().verify.forEach(function (x) { if (!subj || x.subj === subj) n++; });
+    return n;
+  }
+  function certify(id) { var v = read(); if (v.certs.indexOf(id) >= 0) return false; v.certs.push(id); write(v); return true; }
+  function certified() { return read().certs.slice(); }
+  window.__KERO_STATS = { addVerify: addVerify, addTask: addTask, week: week, all: all, subjectTasks: subjectTasks, verifyCount: verifyCount, certify: certify, certified: certified, day: day };
+})();
+
+// Student batch: the weekly level report — what he did in the last 7 days, how his marks moved
+// against the week before, and which subject needs the next session.
+(function () {
+  var CARD = 'keroReportCard', FULL = 'keroReportFull';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function stats() { return window.__KERO_STATS || null; }
+  function hist() { try { return (window.__KERO_HIST && window.__KERO_HIST.list()) || []; } catch (e) { return []; } }
+  function streakDays() {
+    try {
+      var v = JSON.parse(localStorage.getItem(window.keroKey ? keroKey('keroStreak') : 'keroStreak') || '{}');
+      return (v && v.days) || {};
+    } catch (e) { return {}; }
+  }
+  function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+
+  // everything the card and the full page show, computed once
+  function build() {
+    var now = Date.now(), d7 = now - 7 * 86400000, d14 = now - 14 * 86400000;
+    var H = hist();
+    function inWin(from, to) { return H.filter(function (e) { return e && e.ts >= from && e.ts < to; }); }
+    function marks(list) {
+      var s = 0, n = 0;
+      list.forEach(function (e) {
+        if (e.kind === 'essay') return;
+        s += (e.s | 0); n += (e.n | 0);
+      });
+      return { s: s, n: n, avg: pct(s, n), count: list.filter(function (e) { return e.kind !== 'essay'; }).length };
+    }
+    var wk = inWin(d7, now + 1), pv = inWin(d14, d7);
+    var mw = marks(wk), mp = marks(pv);
+    var st = stats();
+    var sw = st ? st.week() : { verify: [], tasks: [], prevVerify: [], prevTasks: [] };
+    var days = streakDays(), dayList = [];
+    for (var i = 6; i >= 0; i--) {
+      var t = new Date(now - i * 86400000);
+      var k = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+      dayList.push({ key: k, label: ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'][t.getDay()], on: !!days[k] });
+    }
+    // per-subject marks this week
+    var subs = {};
+    wk.forEach(function (e) {
+      if (e.kind === 'essay' || !e.subj) return;
+      var x = subs[e.subj] || (subs[e.subj] = { subj: e.subj, s: 0, n: 0, c: 0, tasks: 0 });
+      x.s += (e.s | 0); x.n += (e.n | 0); x.c++;
+    });
+    (sw.tasks || []).forEach(function (t) { if (t.subj && subs[t.subj]) subs[t.subj].tasks++; });
+    var rows = Object.keys(subs).map(function (k) { return subs[k]; }).sort(function (a, b) { return pct(a.s, a.n) - pct(b.s, b.n); });
+    var weak = rows.length ? rows[0] : null, best = rows.length ? rows[rows.length - 1] : null;
+    return {
+      exams: mw.count, avg: mw.avg, prevAvg: mp.avg, prevExams: mp.count,
+      questions: mw.n, tasks: (sw.tasks || []).length, prevTasks: (sw.prevTasks || []).length,
+      verify: (sw.verify || []).length, studyDays: dayList.filter(function (d) { return d.on; }).length,
+      days: dayList, rows: rows, weak: weak, best: best
+    };
+  }
+
+  function line(r) {
+    if (!r.exams && !r.tasks) return 'لسه مفيش نشاط الأسبوع ده. ابدأ بامتحان قصير في أي مادة عشان التقرير يبدأ يتحرك.';
+    if (r.avg && r.prevAvg && r.avg > r.prevAvg) return 'متوسطك اتحسن ' + (r.avg - r.prevAvg) + ' نقطة عن الأسبوع اللي فات. كمّل بنفس النظام.';
+    if (r.avg && r.prevAvg && r.avg < r.prevAvg) return 'متوسطك نزل ' + (r.prevAvg - r.avg) + ' نقطة. راجع الدروس اللي بتغلط فيها قبل أي امتحان جديد.';
+    if (r.weak && r.avg && r.avg < 60) return 'أضعف مادة عندك ' + r.weak.subj + '. ابدأ بيها النهاردة بامتحان قصير وراجع غلطاتك.';
+    if (r.studyDays >= 5) return 'مذاكرتك منتظمة (' + r.studyDays + ' أيام من ٧). حافظ على السلسلة.';
+    return 'لسه فيه أيام فاضية الأسبوع ده. حدّد مهمة واحدة كل يوم وخلّيها عادة.';
+  }
+
+  function mount() {
+    var lib = document.getElementById('lib');
+    if (!lib) return null;
+    var c = document.getElementById(CARD);
+    if (!c) {
+      c = document.createElement('div');
+      c.id = CARD;
+      c.style.cssText = 'background:rgba(240,180,41,.07);border:1px solid rgba(240,180,41,.35);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+      var anchor = document.getElementById('keroPlanCard') || document.getElementById('keroStudyCard');
+      if (anchor && anchor.parentNode === lib) lib.insertBefore(c, anchor.nextSibling);
+      else lib.insertBefore(c, lib.firstChild);
+    }
+    return c;
+  }
+
+  function draw() {
+    var c = mount(); if (!c) return;
+    var r = build();
+    var d = r.avg && r.prevAvg ? (r.avg - r.prevAvg) : 0;
+    var arrow = d > 0 ? '▲ +' + d : (d < 0 ? '▼ ' + d : '');
+    c.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
+        '<div style="font-size:13px;color:#f0b429;font-weight:bold">تقرير آخر ٧ أيام</div>' +
+        '<button type="button" id="keroRepOpen" style="background:none;border:1px solid rgba(240,180,41,.5);color:#f0b429;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">التفاصيل</button></div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:8px">' +
+        cell(r.exams, 'امتحانات') + cell(r.avg ? r.avg + '%' : '—', 'المتوسط' + (arrow ? ' ' + arrow : '')) + cell(r.tasks, 'مهام') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--muted,#9a8f90);line-height:1.9">أيام مذاكرة: ' + r.studyDays + ' من ٧ • امتحانات تأكيد: ' + r.verify + (r.best ? ' • أقوى مادة: ' + esc(r.best.subj) : '') + '</div>' +
+      '<div style="font-size:13px;line-height:1.9;margin-top:6px">' + esc(line(r)) + '</div>';
+    var b = c.querySelector('#keroRepOpen');
+    if (b) b.onclick = function () { open(); };
+  }
+  function cell(v, t) {
+    return '<div style="flex:1;min-width:0;background:rgba(0,0,0,.25);border-radius:10px;padding:8px;text-align:center">' +
+      '<div style="font-size:16px;font-weight:bold;color:#f0b429">' + esc(v) + '</div>' +
+      '<div style="font-size:11.5px;color:var(--muted,#9a8f90);margin-top:2px">' + esc(t) + '</div></div>';
+  }
+
+  var CSS = '#keroReportFull{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
+    '#keroReportFull .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
+    '#keroReportFull .hd b{font-size:17px;color:#f0b429}' +
+    '#keroReportFull .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroReportFull .rp{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
+    '#keroReportFull .rp b{color:#f0b429}' +
+    '#keroReportFull .bars{display:flex;align-items:flex-end;gap:6px;height:78px;margin:6px 0 4px}' +
+    '#keroReportFull .bar{flex:1;background:#2a2725;border-radius:6px 6px 0 0;position:relative;height:100%}' +
+    '#keroReportFull .bar i{position:absolute;left:0;right:0;bottom:0;background:#f0b429;border-radius:6px 6px 0 0;display:block}' +
+    '#keroReportFull .bl{display:flex;gap:6px;font-size:10.5px;color:#9a8f90}' +
+    '#keroReportFull .bl span{flex:1;text-align:center}' +
+    '#keroReportFull table{width:100%;border-collapse:collapse;font-size:12.5px}' +
+    '#keroReportFull td{padding:7px 4px;border-bottom:1px solid #2a2725;text-align:right}' +
+    '#keroReportFull td.n{color:#f0b429;font-weight:bold;direction:ltr;unicode-bidi:isolate}';
+
+  function open() {
+    var o = document.getElementById(FULL);
+    if (!o) {
+      o = document.createElement('div'); o.id = FULL;
+      if (!document.getElementById('keroReportCss')) {
+        var s = document.createElement('style'); s.id = 'keroReportCss'; s.textContent = CSS; document.head.appendChild(s);
+      }
+      document.body.appendChild(o);
+    }
+    var r = build(), d = r.avg && r.prevAvg ? (r.avg - r.prevAvg) : 0;
+    var bars = r.days.map(function (x) { return '<div class="bar"><i style="height:' + (x.on ? 100 : 4) + '%;opacity:' + (x.on ? 1 : .35) + '"></i></div>'; }).join('');
+    var labels = r.days.map(function (x) { return '<span>' + esc(x.label) + '</span>'; }).join('');
+    var rows = r.rows.length ? '<table><tr><td><b>المادة</b></td><td class="n"><b>امتحانات</b></td><td class="n"><b>المتوسط</b></td><td class="n"><b>مهام</b></td></tr>' +
+      r.rows.map(function (x) { return '<tr><td>' + esc(x.subj) + '</td><td class="n">' + x.c + '</td><td class="n">' + pct(x.s, x.n) + '%</td><td class="n">' + x.tasks + '</td></tr>'; }).join('') + '</table>'
+      : '<div style="color:#9a8f90">مفيش امتحانات مسجلة الأسبوع ده.</div>';
+    o.innerHTML = '<div class="hd"><b>تقرير آخر ٧ أيام</b><button class="cl" type="button" id="keroRepX">إغلاق</button></div>' +
+      '<div class="rp"><b>الملخص:</b><br>' + esc(line(r)) + '</div>' +
+      '<div class="rp"><b>أرقام الأسبوع</b><br>' +
+        'امتحانات: ' + r.exams + (r.prevExams ? ' (الأسبوع اللي فات ' + r.prevExams + ')' : '') + '<br>' +
+        'متوسط الدرجات: ' + (r.avg ? r.avg + '%' : '—') + (d ? ' (' + (d > 0 ? '+' : '') + d + ' عن الأسبوع اللي فات)' : '') + '<br>' +
+        'أسئلة اتحلت: ' + r.questions + '<br>' +
+        'مهام خلصتها: ' + r.tasks + '<br>' +
+        'امتحانات تأكيد ناجحة: ' + r.verify + '</div>' +
+      '<div class="rp"><b>أيام المذاكرة</b><div class="bars">' + bars + '</div><div class="bl">' + labels + '</div>' +
+        '<div style="margin-top:6px">' + r.studyDays + ' أيام من ٧</div></div>' +
+      '<div class="rp"><b>المواد</b>' + rows + '</div>' +
+      '<div class="rp"><b>الخطوة الجاية:</b><br>' + esc(nextStep(r)) + '</div>';
+    o.querySelector('#keroRepX').onclick = function () { o.style.display = 'none'; };
+    o.style.display = 'block'; o.scrollTop = 0;
+  }
+
+  function nextStep(r) {
+    if (r.weak && pct(r.weak.s, r.weak.n) < 70) return 'ابدأ النهاردة بامتحان قصير في ' + r.weak.subj + '، وبعدين راجع الدرس اللي غلطت فيه من صفحة غلطاتي.';
+    if (r.verify < 3) return 'خلّص ٣ مهام من خطتك بامتحان تأكيد عشان المستوى يبان في التقرير.';
+    if (r.studyDays < 4) return 'حاول تفتح الموقع ٤ أيام على الأقل الأسبوع الجاي عشان السلسلة تكبر.';
+    return 'مستواك ثابت. زوّد امتحان كامل واحد في أقوى مادة عشان تثبّت الدرجة العالية.';
+  }
+
+  function init() {
+    setTimeout(draw, 1800);
+    setInterval(draw, 120000);
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !document.getElementById('keroDrawerReport')) {
+      var b = document.createElement('button');
+      b.id = 'keroDrawerReport'; b.type = 'button'; b.className = 'dr'; b.textContent = 'تقرير الأسبوع';
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} open(); };
+      var note = dr.querySelector('.dnote');
+      if (note) dr.insertBefore(b, note); else dr.appendChild(b);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_REPORT = { draw: draw, open: open, build: build, line: line };
+})();
+
+// Student batch: شهادات تقدير — earned by real work (streak, plan tasks, verification quizzes,
+// a passed comprehensive exam) and downloadable as an image with his name and the date.
+(function () {
+  var CARD = 'keroCertCard', PAGE = 'keroCertPage';
+  var STREAKS = [7, 10, 15, 20, 30, 50, 100];
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function stats() { return window.__KERO_STATS || null; }
+  function name() { try { return (window.state && window.state.name) || ''; } catch (e) { return ''; } }
+  function arNum(n) { return String(n); }
+  function todayAr() { try { return new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function hist() { try { return (window.__KERO_HIST && window.__KERO_HIST.list()) || []; } catch (e) { return []; } }
+
+  // every certificate he could earn, and whether he has earned it
+  function all() {
+    var out = [], st = stats();
+    var streak = 0;
+    try { streak = (window.__KERO_STUDY && window.__KERO_STUDY.streak()) || 0; } catch (e) {}
+    STREAKS.forEach(function (d) {
+      out.push({ id: 'streak-' + d, group: 'سلسلة المذاكرة', title: 'شهادة تقدير', sub: d + ' يوم مذاكرة متواصلة', ok: streak >= d, need: 'وصل لسلسلة ' + d + ' يوم (إنت دلوقتي ' + streak + ')' });
+    });
+    var vn = st ? st.verifyCount() : 0;
+    out.push({ id: 'verify-10', group: 'امتحانات التأكيد', title: 'شهادة تقدير', sub: '١٠ امتحانات تأكيد ناجحة', ok: vn >= 10, need: 'نجح في ١٠ امتحانات تأكيد (إنت دلوقتي ' + vn + ')' });
+    var tm = st ? st.subjectTasks() : {};
+    Object.keys(tm).forEach(function (s) {
+      if (!s || s === 'عام') return;
+      out.push({ id: 'subj:' + s, group: 'خطة المذاكرة', title: 'شهادة تقدير', sub: 'خلصت مهام خطتك كاملة', subject: s, ok: (tm[s] | 0) >= 10, need: '١٠ مهام مكتملة في ' + s + ' (إنت دلوقتي ' + (tm[s] | 0) + ')' });
+    });
+    var comp = {};
+    hist().forEach(function (e) {
+      if (!e || e.kind !== 'mcq' || !e.subj || !e.n) return;
+      if (!/^شامل\s*:/.test(String(e.title || ''))) return;
+      if ((e.s | 0) * 100 / (e.n | 0) >= 60) comp[e.subj] = 1;
+    });
+    Object.keys(comp).forEach(function (s) {
+      out.push({ id: 'comp:' + s, group: 'الامتحانات الشاملة', title: 'شهادة تفوق', sub: 'نجحت في الامتحان الشامل', subject: s, ok: true, need: '' });
+    });
+    return out;
+  }
+
+  function earned() {
+    var st = stats(), got = st ? st.certified() : [];
+    return all().filter(function (c) { return c.ok && got.indexOf(c.id) >= 0; });
+  }
+  // anything newly earned is saved once, so the same certificate never celebrates twice
+  function sync() {
+    var st = stats(); if (!st) return [];
+    var fresh = [];
+    all().forEach(function (c) { if (c.ok && st.certify(c.id)) fresh.push(c); });
+    return fresh;
+  }
+
+  function mount() {
+    var lib = document.getElementById('lib');
+    if (!lib) return null;
+    var c = document.getElementById(CARD);
+    if (!c) {
+      c = document.createElement('div');
+      c.id = CARD;
+      c.style.cssText = 'background:rgba(63,185,80,.07);border:1px solid rgba(63,185,80,.35);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+      var anchor = document.getElementById('keroReportCard') || document.getElementById('keroPlanCard') || document.getElementById('keroStudyCard');
+      if (anchor && anchor.parentNode === lib) lib.insertBefore(c, anchor.nextSibling);
+      else lib.insertBefore(c, lib.firstChild);
+    }
+    return c;
+  }
+
+  function renderCard() {
+    var c = mount(); if (!c) return;
+    var fresh = sync();
+    var list = earned();
+    c.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+        '<div style="font-size:13px;color:#3fb950;font-weight:bold">شهاداتي (' + list.length + ')</div>' +
+        '<button type="button" id="keroCertOpen" style="background:none;border:1px solid rgba(63,185,80,.5);color:#3fb950;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">افتح الشهادات</button></div>' +
+      (fresh.length ? '<div style="font-size:13px;line-height:1.9;color:#9ae6b4;margin-bottom:4px">مبروك! ' + (fresh.length > 1 ? 'خدت ' + fresh.length + ' شهادات جديدة، آخرها: ' : 'خدت شهادة جديدة: ') + esc(fresh[fresh.length - 1].sub) + '</div>' : '') +
+      (list.length
+        ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + list.slice(-4).map(function (x) { return '<span style="font-size:11.5px;background:rgba(0,0,0,.25);border-radius:8px;padding:5px 8px;color:#cfc7c2">' + esc(x.sub) + '</span>'; }).join('') + '</div>'
+        : '<div style="font-size:13px;line-height:1.9;color:var(--muted,#9a8f90)">لسه مفيش شهادة. أول شهادة عندك بعد ٧ أيام مذاكرة متواصلة.</div>');
+    var b = c.querySelector('#keroCertOpen');
+    if (b) b.onclick = function () { open(); };
+  }
+
+  var CSS = '#keroCertPage{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
+    '#keroCertPage .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
+    '#keroCertPage .hd b{font-size:17px;color:#f0b429}' +
+    '#keroCertPage .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroCertPage .cRow{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
+    '#keroCertPage .cRow.lock{opacity:.6}' +
+    '#keroCertPage .cRow .ct{font-weight:bold;color:#f0b429;font-size:14.5px}' +
+    '#keroCertPage .cRow .cm{font-size:12.5px;color:#9a8f90}' +
+    '#keroCertPage .cBtn{width:100%;margin-top:8px;background:#3fb950;color:#08130b;border:0;border-radius:12px;padding:11px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer}' +
+    '#keroCertPage .gh{font-size:12.5px;color:#9a8f90;margin:14px 0 8px}' +
+    '#keroCertPage img.ctImg{width:100%;border-radius:12px;margin-top:8px;border:1px solid #3a3435;display:block}';
+
+  // the image itself: ivory paper, gold foil frame, embossed seal with ribbon, signature, stamp
+  var ACCENT = { streak: '#8f6a12', verify: '#1c6349', subj: '#4f3886', comp: '#8f2a3e' };
+  function accentOf(cert) {
+    var id = String(cert.id || '');
+    if (id.indexOf('streak') === 0) return ACCENT.streak;
+    if (id.indexOf('verify') === 0) return ACCENT.verify;
+    if (id.indexOf('subj') === 0) return ACCENT.subj;
+    if (id.indexOf('comp') === 0) return ACCENT.comp;
+    return ACCENT.streak;
+  }
+  var INK = '#2b231a', INK2 = '#5d5248', GOLD = '#a8802a';
+  function foil(g, x1, y1, x2, y2) {
+    var gr = g.createLinearGradient(x1, y1, x2, y2);
+    gr.addColorStop(0, '#b0842c'); gr.addColorStop(.28, '#e6c470');
+    gr.addColorStop(.52, '#a97c22'); gr.addColorStop(.76, '#f0d795'); gr.addColorStop(1, '#9c701f');
+    return gr;
+  }
+  function frame(g, W, H) {
+    g.strokeStyle = foil(g, 0, 0, W, H); g.lineWidth = 3.5;
+    g.strokeRect(40, 40, W - 80, H - 80);
+    g.strokeStyle = 'rgba(168,128,42,.45)'; g.lineWidth = 1;
+    g.strokeRect(56, 56, W - 112, H - 112);
+    g.strokeStyle = 'rgba(168,128,42,.22)'; g.lineWidth = 1;
+    g.strokeRect(64, 64, W - 128, H - 128);
+  }
+  // one corner scroll, mirrored by sx/sy — thin, drawn with the gold foil
+  function flourish(g, x, y, sx, sy) {
+    g.save(); g.translate(x, y); g.scale(sx, sy);
+    g.strokeStyle = 'rgba(168,128,42,.8)'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(2, 96); g.bezierCurveTo(10, 44, 44, 10, 96, 2); g.stroke();
+    g.strokeStyle = 'rgba(168,128,42,.45)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(16, 88); g.bezierCurveTo(24, 52, 52, 24, 88, 16); g.stroke();
+    g.fillStyle = 'rgba(168,128,42,.85)';
+    g.beginPath(); g.arc(104, 6, 3, 0, 7); g.fill();
+    g.beginPath(); g.arc(6, 104, 3, 0, 7); g.fill();
+    g.restore();
+  }
+  function diamond(g, x, y, r, color) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+    g.fillStyle = color; g.fillRect(-r, -r, r * 2, r * 2); g.restore();
+  }
+  function rule(g, x1, x2, y, color) {
+    var gr = g.createLinearGradient(x1, y, x2, y);
+    gr.addColorStop(0, 'rgba(168,128,42,0)'); gr.addColorStop(.5, color); gr.addColorStop(1, 'rgba(168,128,42,0)');
+    g.strokeStyle = gr; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+  }
+  function ornament(g, cx, y, accent) {
+    rule(g, cx - 200, cx - 34, y, 'rgba(168,128,42,.75)');
+    rule(g, cx + 34, cx + 200, y, 'rgba(168,128,42,.75)');
+    diamond(g, cx, y, 7, 'rgba(168,128,42,.95)');
+    diamond(g, cx - 22, y, 4, 'rgba(168,128,42,.7)');
+    diamond(g, cx + 22, y, 4, 'rgba(168,128,42,.7)');
+  }
+  function leaf(g, x, y, a, len, color) {
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = color;
+    g.beginPath(); g.ellipse(0, -len / 2, len * 0.2, len / 2, 0, 0, 7); g.fill();
+    g.restore();
+  }
+  function laurel(g, cx, cy, r) {
+    [-1, 1].forEach(function (side) {
+      g.save(); g.translate(cx, cy); g.scale(side, 1);
+      g.strokeStyle = 'rgba(168,128,42,.7)'; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(0, 0, r, Math.PI * 0.64, Math.PI * 1.16); g.stroke();
+      for (var i = 0; i < 6; i++) {
+        var a = Math.PI * 0.68 + i * (Math.PI * 0.078);
+        leaf(g, Math.cos(a) * r, Math.sin(a) * r, a + Math.PI / 2, 24 - i * 1.8, 'rgba(168,128,42,.55)');
+      }
+      g.restore();
+    });
+  }
+  // embossed seal: soft inner shadow ring, gold star, ribbon tails in the type's accent
+  function seal(g, cx, cy, r, accent) {
+    g.save();
+    // ribbon tails behind the medal
+    g.fillStyle = accent;
+    g.globalAlpha = .9;
+    g.beginPath();
+    g.moveTo(cx - 26, cy + r - 6); g.lineTo(cx - 6, cy + r + 54); g.lineTo(cx - 30, cy + r + 46); g.lineTo(cx - 46, cy + r + 62);
+    g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(cx + 26, cy + r - 6); g.lineTo(cx + 6, cy + r + 54); g.lineTo(cx + 30, cy + r + 46); g.lineTo(cx + 46, cy + r + 62);
+    g.closePath(); g.fill();
+    g.globalAlpha = 1;
+    // medal body
+    var gr = g.createRadialGradient(cx - r * .35, cy - r * .4, r * .15, cx, cy, r);
+    gr.addColorStop(0, '#f6e6bd'); gr.addColorStop(.55, '#dcbd75'); gr.addColorStop(1, '#a8802a');
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(120,88,20,.85)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(255,246,214,.75)'; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, r - 7, 0, 7); g.stroke();
+    g.fillStyle = 'rgba(255,250,232,.55)';
+    g.beginPath(); g.ellipse(cx - r * .3, cy - r * .38, r * .34, r * .2, -0.7, 0, 7); g.fill();
+    // star
+    g.fillStyle = accent;
+    g.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rad = i % 2 ? r * .2 : r * .44, ang = -Math.PI / 2 + i * Math.PI / 5;
+      g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+    }
+    g.closePath(); g.fill();
+    g.restore();
+  }
+  // a small round stamp, tilted, ink-like
+  function stamp(g, cx, cy, r, accent) {
+    g.save(); g.translate(cx, cy); g.rotate(-0.12);
+    g.strokeStyle = accent; g.globalAlpha = .55; g.lineWidth = 2.2;
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
+    g.lineWidth = 1; g.beginPath(); g.arc(0, 0, r - 6, 0, 7); g.stroke();
+    g.globalAlpha = .8; g.fillStyle = accent; g.textAlign = 'center'; g.direction = 'ltr';
+    g.font = 'bold 24px Georgia, "Times New Roman", serif';
+    g.fillText('Kero AI', 0, 4);
+    g.font = '10px Georgia, serif'; g.globalAlpha = .55;
+    g.fillText('· CERTIFIED ·', 0, 22);
+    g.restore();
+  }
+  function paper(g, W, H) {
+    var bg = g.createLinearGradient(0, 0, W * .6, H);
+    bg.addColorStop(0, '#fdfaf1'); bg.addColorStop(.5, '#f7f0df'); bg.addColorStop(1, '#efe4cd');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var warm = g.createRadialGradient(W / 2, 420, 80, W / 2, 420, 720);
+    warm.addColorStop(0, 'rgba(255,255,255,.75)'); warm.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = warm; g.fillRect(0, 0, W, H);
+    // fibre texture: very fine horizontal grain + a few specks
+    g.save(); g.globalAlpha = .05; g.strokeStyle = '#8a6a2f'; g.lineWidth = 1;
+    for (var y = 0; y < H; y += 7) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + 3); g.stroke(); }
+    g.globalAlpha = .06; g.fillStyle = '#7a5a22';
+    for (var i = 0; i < 420; i++) g.fillRect(Math.random() * W, Math.random() * H, 1.6, 1.2);
+    g.restore();
+  }
+
+  function thanks(cert) {
+    var id = String(cert.id || '');
+    if (id.indexOf('comp') === 0) return 'عدّيت امتحان شامل على المنهج كله وطلعت منه ناجح، وده مش سهل. ربنا يوفقك وتبقى من الأوائل في البكالوريا.';
+    if (id.indexOf('verify') === 0) return 'كل امتحان قصير عدّيته كان دليل إنك فاهم مش حافظ. فضلت تسأل نفسك وتتأكد، وده اللي هيوصلك.';
+    if (id.indexOf('subj') === 0) return 'خلصت اللي خططت له في المادة من غير أعذار. التنظيم ده هو الفرق بين اللي بيتمنى واللي بيوصل.';
+    return 'انتظمت على المذاكرة أيام ورا أيام، والاستمرار أصعب حاجة وأهمها. كمّل بنفس الروح وربنا يوفقك في البكالوريا.';
+  }
+  function drawImage(cert) {
+    var W = 1080, H = 1350, accent = accentOf(cert);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    paper(g, W, H);
+    frame(g, W, H);
+    flourish(g, 74, 74, 1, 1);
+    flourish(g, W - 74, 74, -1, 1);
+    flourish(g, 74, H - 74, 1, -1);
+    flourish(g, W - 74, H - 74, -1, -1);
+
+    g.textAlign = 'center'; g.direction = 'rtl';
+
+    laurel(g, W / 2, 188, 108);
+    seal(g, W / 2, 188, 60, accent);
+
+    // title: serif display face, gold foil fill, no glow
+    var title = String(cert.title || 'شهادة تقدير');
+    g.font = 'bold 78px "Noto Naskh Arabic", "Amiri", "Traditional Arabic", "Times New Roman", Georgia, serif';
+    g.fillStyle = foil(g, 260, 360, 820, 400);
+    g.fillText(title, W / 2, 392);
+
+    rule(g, 250, W - 250, 424, 'rgba(168,128,42,.8)');
+    diamond(g, W / 2, 424, 7, 'rgba(168,128,42,.95)');
+
+    g.fillStyle = INK2;
+    g.font = '31px "Noto Naskh Arabic", "Traditional Arabic", Tahoma, serif';
+    g.fillText('تُمنح هذه الشهادة إلى', W / 2, 494);
+
+    g.fillStyle = INK;
+    g.font = 'bold 84px "Noto Naskh Arabic", "Amiri", "Traditional Arabic", Tahoma, serif';
+    g.fillText(name() || 'الطالب', W / 2, 596);
+
+    g.fillStyle = accent;
+    g.font = 'bold 40px "Noto Naskh Arabic", Tahoma, serif';
+    wrap(g, cert.sub || '', W / 2, 678, W - 320, 54);
+
+    if (cert.subject) {
+      g.fillStyle = INK2;
+      g.font = '30px "Noto Naskh Arabic", Tahoma, serif';
+      g.fillText('مادة: ' + cert.subject, W / 2, 746);
+    }
+
+    g.fillStyle = accent;
+    g.font = 'bold 31px "Noto Naskh Arabic", Tahoma, serif';
+    g.fillText('شكراً لاجتهادك', W / 2, 826);
+
+    g.fillStyle = INK2;
+    g.font = '27px "Noto Naskh Arabic", Tahoma, serif';
+    wrap(g, thanks(cert), W / 2, 874, W - 300, 42);
+
+    ornament(g, W / 2, 998, accent);
+
+    // signature: script name above its line, nothing crossing it
+    g.fillStyle = accent;
+    try { g.letterSpacing = '0px'; } catch (e) {}
+    g.font = 'italic 42px Georgia, "Times New Roman", serif';
+    g.direction = 'ltr';
+    g.fillText('Kero AI', 275, 1044);
+    g.direction = 'rtl';
+    g.strokeStyle = 'rgba(120,96,50,.55)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(130, 1074); g.lineTo(420, 1074); g.stroke();
+    g.strokeStyle = 'rgba(120,96,50,.55)';
+    g.beginPath(); g.moveTo(W - 420, 1074); g.lineTo(W - 130, 1074); g.stroke();
+    g.fillStyle = INK2; g.font = '24px "Noto Naskh Arabic", Tahoma, serif';
+    g.fillText('التوقيع', 275, 1112);
+    g.fillText(todayAr(), W - 275, 1112);
+    g.fillText('التاريخ', W - 275, 1148);
+    stamp(g, W / 2, 1082, 54, accent);
+
+    g.fillStyle = foil(g, 460, 1190, 620, 1210);
+    g.font = 'bold 26px Georgia, "Times New Roman", serif';
+    g.direction = 'ltr';
+    g.fillText('Kero AI', W / 2, 1198);
+    g.direction = 'rtl';
+    g.fillStyle = 'rgba(93,82,72,.8)'; g.font = '22px "Noto Naskh Arabic", Tahoma, serif';
+    g.fillText('منصة مذاكرة البكالوريا', W / 2, 1230);
+    return cv;
+  }
+  function wrap(g, text, x, y, maxW, lh) {
+    var words = String(text || '').split(' '), line = '', lines = [];
+    words.forEach(function (w) {
+      var t = line ? line + ' ' + w : w;
+      if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+    });
+    if (line) lines.push(line);
+    lines.forEach(function (l, i) { g.fillText(l, x, y + i * lh); });
+  }
+  function save(cv, file) {
+    try {
+      cv.toBlob(function (b) {
+        if (!b) return;
+        var u = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = u; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      }, 'image/png');
+    } catch (e) {}
+  }
+
+  function open() {
+    var o = document.getElementById(PAGE);
+    if (!o) {
+      o = document.createElement('div'); o.id = PAGE;
+      if (!document.getElementById('keroCertCss')) {
+        var s = document.createElement('style'); s.id = 'keroCertCss'; s.textContent = CSS; document.head.appendChild(s);
+      }
+      document.body.appendChild(o);
+    }
+    var list = all(), got = (stats() ? stats().certified() : []);
+    var mine = list.filter(function (c) { return c.ok && got.indexOf(c.id) >= 0; });
+    var locked = list.filter(function (c) { return !(c.ok && got.indexOf(c.id) >= 0); });
+    var h = '<div class="hd"><b>شهاداتي (' + mine.length + ')</b><button class="cl" type="button" id="keroCertX">إغلاق</button></div>';
+    if (mine.length) {
+      h += '<div class="gh">الشهادات اللي خدتها:</div>' + mine.map(function (c, i) {
+        return '<div class="cRow"><div class="ct">' + esc(c.title) + '</div><div>' + esc(c.sub) + '</div>' +
+          '<div class="cm">' + esc(name() || 'الطالب') + ' • ' + esc(todayAr()) + '</div>' +
+          '<button type="button" class="cBtn" data-c="' + i + '">نزّل الشهادة صورة</button></div>';
+      }).join('');
+    } else {
+      h += '<div class="cRow"><div>لسه مفيش شهادة. أول شهادة عندك بعد ٧ أيام مذاكرة متواصلة.</div></div>';
+    }
+    if (locked.length) {
+      h += '<div class="gh">الشهادات الجاية:</div>' + locked.map(function (c) {
+        return '<div class="cRow lock"><div class="ct">' + esc(c.title) + '</div><div>' + esc(c.sub) + '</div>' +
+          '<div class="cm">' + esc(c.need || '') + '</div></div>';
+      }).join('');
+    }
+    o.innerHTML = h;
+    o.querySelector('#keroCertX').onclick = function () { o.style.display = 'none'; };
+    Array.prototype.forEach.call(o.querySelectorAll('.cBtn'), function (b) {
+      b.onclick = function () {
+        var c = mine[+b.getAttribute('data-c')];
+        if (!c) return;
+        save(drawImage(c), 'kero-cert-' + c.id.replace(/[^\w-]/g, '_') + '.png');
+        b.textContent = 'اتنزلت ✔';
+      };
+    });
+    o.style.display = 'block'; o.scrollTop = 0;
+  }
+
+  function init() {
+    setTimeout(renderCard, 2100);
+    setInterval(renderCard, 120000);
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !document.getElementById('keroDrawerCert')) {
+      var b = document.createElement('button');
+      b.id = 'keroDrawerCert'; b.type = 'button'; b.className = 'dr'; b.textContent = 'شهاداتي';
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} open(); };
+      var note = dr.querySelector('.dnote');
+      if (note) dr.insertBefore(b, note); else dr.appendChild(b);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_CERT = { render: renderCard, image: drawImage, open: open, all: all, sync: sync, earned: earned };
+})();
+
 // menu-driven single-page navigation: one page at a time, one chat button at the bottom of every page
 (function () {
-  var CARDS = ['lib', 'sums', 'quiz', 'acct', 'examsCard', 'myExamsCard', 'booksCard', 'mistakesCard', 'evalCard', 'suggCard', 'dashCard'];
-  var PAGES = ['sums', 'quiz', 'acct', 'examsCard', 'booksCard', 'mistakesCard', 'evalCard', 'suggCard', 'dashCard'];
+  var CARDS = ['lib', 'sums', 'quiz', 'acct', 'examsCard', 'myExamsCard', 'booksCard', 'mistakesCard', 'evalCard', 'suggCard', 'notesCard', 'boardCard', 'dashCard'];
+  var PAGES = ['sums', 'quiz', 'acct', 'examsCard', 'booksCard', 'mistakesCard', 'evalCard', 'suggCard', 'notesCard', 'boardCard', 'dashCard'];
   var CHAT_TXT = '💬 الانتقال إلى المحادثة';
 
   var CSS = '' +
@@ -7124,6 +8203,8 @@ ADDE(S, T, [
     wrap(window.__KERO_MISTAKES, 'show', 'mistakesCard');
     wrap(window.__KERO_EVAL, 'show', 'evalCard');
     wrap(window.__KERO_SUGG, 'show', 'suggCard');
+    wrap(window.__KERO_NOTES, 'show', 'notesCard');
+    wrap(window.__KERO_BOARD, 'show', 'boardCard');
     wrap(window.__KERO_DASH, 'show', 'dashCard');
 
     // the old tab bar is gone from the UI but still drives the cards underneath
@@ -9143,6 +10224,540 @@ ADDE(S, T, [
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.__KERO_WELCOME = { load: load };
+})();
+
+// Student batch 1: a countdown to his next exam, and a study streak with a daily goal.
+(function () {
+  var SK = 'keroStreak';
+  var GOAL = 3; // دروس في اليوم
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayBefore(d) { var x = new Date(d); x.setDate(x.getDate() - 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+
+  function readStreak() {
+    try {
+      var v = JSON.parse(localStorage.getItem(window.keroKey ? keroKey(SK) : SK) || '{}');
+      if (!v || typeof v !== 'object') v = {};
+      if (!v.days || typeof v.days !== 'object') v.days = {};
+      return v;
+    } catch (e) { return { days: {} }; }
+  }
+  function writeStreak(v) { try { localStorage.setItem(window.keroKey ? keroKey(SK) : SK, JSON.stringify(v)); } catch (e) {} }
+
+  // a day counts when he finishes an exam or opens a lesson that day
+  function markToday() {
+    var v = readStreak(), t = today();
+    if (!v.days[t]) { v.days[t] = 1; writeStreak(v); }
+  }
+  function countStreak() {
+    var v = readStreak(), n = 0, d = today();
+    if (!v.days[d]) d = dayBefore(d);
+    while (v.days[d]) { n++; d = dayBefore(d); }
+    return n;
+  }
+  function todayCount() {
+    var v = readStreak();
+    return v.days[today()] | 0;
+  }
+
+  async function schedule() {
+    try {
+      var S = SB();
+      if (!S.url || !S.key) return [];
+      var r = await fetch(S.url + '/rest/v1/site_settings?select=value&key=eq.extras', { headers: { apikey: S.key, Authorization: 'Bearer ' + S.key } });
+      if (!r.ok) return [];
+      var a = await r.json();
+      var v = (a && a[0] && a[0].value) || {};
+      return Array.isArray(v.schedule) ? v.schedule.filter(function (x) { return x && x.subject; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function nextExam(list) {
+    var best = null, now = new Date(); now.setHours(0, 0, 0, 0);
+    list.forEach(function (x) {
+      var d = new Date(String(x.date || '').replace(/-/g, '/'));
+      if (isNaN(d.getTime())) return;
+      d.setHours(0, 0, 0, 0);
+      if (d < now) return;
+      var days = Math.round((d - now) / 86400000);
+      if (!best || days < best.days) best = { subject: x.subject, date: x.date, days: days };
+    });
+    return best;
+  }
+
+  async function render() {
+    var lib = document.getElementById('lib');
+    if (!lib) return;
+    var box = document.getElementById('keroStudyCard');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroStudyCard';
+      box.style.cssText = 'background:rgba(22,166,217,.10);border:1px solid rgba(22,166,217,.45);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+      var ex = document.getElementById('keroExtrasCard');
+      if (ex && ex.parentNode === lib) lib.insertBefore(box, ex.nextSibling);
+      else lib.insertBefore(box, lib.firstChild);
+    }
+    var list = await schedule();
+    var nx = nextExam(list);
+    var streak = countStreak(), done = todayCount();
+    var h = '';
+    if (nx) {
+      h += '<div style="font-size:13px;color:#48c6ef;font-weight:bold;margin-bottom:4px">⏳ باقي ' +
+        (nx.days === 0 ? 'النهاردة' : (nx.days === 1 ? 'يوم واحد' : nx.days + ' يوم')) + ' على امتحان ' + esc(nx.subject) + '</div>' +
+        '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.8">' + esc(nx.date) + '</div>';
+    }
+    if (h) h += '<div style="height:1px;background:rgba(22,166,217,.3);margin:10px 0"></div>';
+    h += '<div style="font-size:13px;color:#48c6ef;font-weight:bold;margin-bottom:4px">🔥 سلسلة المذاكرة: ' + streak + ' يوم</div>' +
+      '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.8">هدف النهاردة: امتحان أو درس (' + done + '/' + GOAL + ')</div>' +
+      '<div style="display:flex;gap:4px;margin-top:6px">' +
+      [1, 2, 3].map(function (i) {
+        var on = done >= i;
+        return '<i style="flex:1;height:7px;border-radius:6px;background:' + (on ? '#48c6ef' : 'rgba(255,255,255,.12)') + '"></i>';
+      }).join('') + '</div>';
+    box.innerHTML = h;
+  }
+
+  function init() {
+    markToday();
+    setTimeout(render, 1600);
+    setInterval(render, 120000);
+    // finishing an exam or opening a lesson counts for the day
+    try {
+      if (window.__KERO_HIST && window.__KERO_HIST.add && !window.__KERO_HIST.add.__keroStreak) {
+        var o = window.__KERO_HIST.add;
+        var f = function () { markToday(); var r = o.apply(this, arguments); setTimeout(render, 300); return r; };
+        f.__keroStreak = 1;
+        window.__KERO_HIST.add = f;
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  function progress(n) {
+    var v = readStreak(), t = today();
+    v.days[t] = (v.days[t] | 0) + (n || 1);
+    writeStreak(v);
+    render();
+  }
+  function goalDone() { return todayCount(); }
+  function goalTarget() { return GOAL; }
+
+  window.__KERO_STUDY = { render: render, markToday: markToday, streak: countStreak, nextExam: nextExam, progress: progress, goalDone: goalDone, goalTarget: goalTarget, schedule: schedule };
+})();
+
+// Student batch 1 (plan): today's tasks — he writes them himself, or the AI builds them from
+// his exam dates, his subjects and the lessons he gets wrong most. Ticking a task feeds the
+// daily goal and the streak. The AI call goes through /api/ai, so the key stays on the server.
+(function () {
+  var CARD = 'keroPlanCard';
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function token() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function lk() { try { return window.keroKey ? keroKey('keroPlan') : 'keroPlan'; } catch (e) { return 'keroPlan'; } }
+
+  function local() {
+    try {
+      var v = JSON.parse(localStorage.getItem(lk()) || '{}');
+      return v && v.day === today() && Array.isArray(v.tasks) ? v : { day: today(), tasks: [] };
+    } catch (e) { return { day: today(), tasks: [] }; }
+  }
+  function setLocal(v) { try { localStorage.setItem(lk(), JSON.stringify(v)); } catch (e) {} }
+
+  async function load() {
+    var v = local();
+    var u = uid(); if (!u) return v;
+    var t = await token(); if (!t) return v;
+    try {
+      var r = await fetch(SB().url + '/rest/v1/plans?select=tasks,day&user_id=eq.' + encodeURIComponent(u) + '&day=eq.' + today(), { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      if (r.ok) {
+        var a = await r.json();
+        if (a && a[0] && Array.isArray(a[0].tasks) && a[0].tasks.length) { var srv = { day: today(), tasks: a[0].tasks }; setLocal(srv); return srv; }
+      }
+    } catch (e) {}
+    return v;
+  }
+  async function save(v) {
+    setLocal(v);
+    var u = uid(), t = await token();
+    if (!u || !t) return false;
+    try {
+      var r = await fetch(SB().url + '/rest/v1/plans?on_conflict=user_id,day', {
+        method: 'POST',
+        headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify([{ user_id: u, day: today(), tasks: v.tasks, updated_at: new Date().toISOString() }])
+      });
+      return r.ok;
+    } catch (e) { return false; }
+  }
+
+  // ---- what the AI needs to know: exam dates, subjects, the lessons he gets wrong most ----
+  function weakLessons() {
+    var out = [];
+    try {
+      var H = window.__KERO_HIST;
+      var list = H && H.list ? H.list() : [];
+      var map = {};
+      (list || []).forEach(function (e) {
+        if (!e || !e.wrong) return;
+        e.wrong.forEach(function (w) {
+          var lt = (w && w.lt) || '';
+          if (!lt) return;
+          map[lt] = map[lt] || { lt: lt, subj: e.subj || '', n: 0 };
+          map[lt].n++;
+        });
+      });
+      out = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
+    } catch (e) {}
+    return out;
+  }
+
+  async function context() {
+    var sch = [];
+    try { if (window.__KERO_STUDY && window.__KERO_STUDY.schedule) sch = await window.__KERO_STUDY.schedule(); } catch (e) {}
+    var st = ''; try { st = (window.state && window.state.track) || ''; } catch (e) {}
+    var name = ''; try { name = (window.state && window.state.name) || ''; } catch (e) {}
+    return { sch: sch, track: st, name: name, weak: weakLessons() };
+  }
+
+  function prompt(c) {
+    var lines = [];
+    lines.push('انت بتخطط مذاكرة لطالب في تانية بكالوريا (مسار ' + (c.track || 'غير محدد') + ').');
+    if (c.sch.length) {
+      lines.push('مواعيد امتحاناته:');
+      c.sch.forEach(function (x) { lines.push('- ' + x.subject + ': ' + (x.date || 'من غير تاريخ')); });
+    }
+    if (c.weak.length) {
+      lines.push('أكتر الدروس اللي بيغلط فيها:');
+      c.weak.forEach(function (w) { lines.push('- ' + w.lt + (w.subj ? ' (' + w.subj + ')' : '')); });
+    }
+    lines.push('اكتب خطة النهاردة: من ٣ لـ ٥ مهام قصيرة، كل مهمة سطر واحد بالعامية المصرية، تبدأ بفعل، ومحددة (مثال: "راجع الدرس 2-13 وحل ٨ أسئلة").');
+    lines.push('ابعت المهام بس، كل مهمة في سطر، من غير ترقيم ولا كلام زيادة ولا إيموجي.');
+    return lines.join('\n');
+  }
+
+  function parsePlan(text) {
+    var t = String(text || '').replace(/\r/g, '');
+    var out = [];
+    t.split('\n').forEach(function (ln) {
+      var s = ln.replace(/^[\s\-\*•\d\.\)\u2022]+/, '').trim();
+      if (!s || s.length < 6) return;
+      if (/^(المهام|خطة|plan|tasks)/i.test(s) && s.length < 20) return;
+      out.push(s);
+    });
+    if (out.length < 2) {
+      // the model answered as one paragraph: split on sentence ends
+      out = String(text || '').split(/[\.\n]+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 8; });
+    }
+    return out.slice(0, 6);
+  }
+
+  async function aiPlan() {
+    var c = await context();
+    var r = await fetch('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: prompt(c) }) });
+    if (!r.ok) throw new Error('bad');
+    var j = await r.json();
+    if (!j || typeof j.text !== 'string' || !j.text.trim()) throw new Error('bad');
+    return parsePlan(j.text);
+  }
+
+  // a plain fallback so the button still does something if the AI is down or over its free limit
+  async function plainPlan() {
+    var c = await context();
+    var out = [];
+    c.weak.slice(0, 3).forEach(function (w) { out.push('راجع ' + w.lt + ' وحل ٨ أسئلة عليه'); });
+    var nx = null;
+    try { nx = window.__KERO_STUDY.nextExam(c.sch); } catch (e) {}
+    if (nx && nx.days <= 7) out.unshift('حل امتحان كامل في ' + nx.subject + ' قبل يوم ' + nx.date);
+    var fill = ['راجع درس واحد النهاردة وحل ٦ أسئلة', 'راجع غلطاتك القديمة في «غلطاتي»', 'اقرا ملخص درس جديد واكتب ٣ نقط منه'];
+    for (var i = 0; out.length < 3 && i < fill.length; i++) if (out.indexOf(fill[i]) < 0) out.push(fill[i]);
+    return out.slice(0, 4);
+  }
+
+  // ---- tying a task to a lesson, so finishing it is proven by a short quiz ----
+  function allLessons() {
+    var out = [];
+    try {
+      Object.keys(REVQ || {}).forEach(function (subj) {
+        ((REVQ[subj] || {}).lessons || []).forEach(function (L) {
+          if (L && L.t && L.qs && L.qs.length >= 3) out.push({ subj: subj, t: L.t, qs: L.qs });
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+  function norm(s) { return String(s || '').replace(/[\u064B-\u0652]/g, '').replace(/\s+/g, ' ').trim(); }
+  function matchLesson(text) {
+    var t = norm(text);
+    if (!t) return null;
+    var list = allLessons(), best = null;
+    for (var i = 0; i < list.length; i++) {
+      var L = list[i], lt = norm(L.t);
+      if (lt && t.indexOf(lt) >= 0) { if (!best || lt.length > norm(best.t).length) best = L; }
+    }
+    if (best) return { subj: best.subj, lt: best.t };
+    // "الدرس 2-13" style: match the number he typed against a lesson title
+    var m = t.match(/(\d+)\s*[-–]\s*(\d+)/);
+    if (m) {
+      var code = m[1] + '-' + m[2];
+      for (var j = 0; j < list.length; j++) {
+        if (norm(list[j].t).indexOf(code) >= 0) return { subj: list[j].subj, lt: list[j].t };
+      }
+    }
+    return null;
+  }
+  function pickQuestions(link, n) {
+    var pool = [];
+    try {
+      var L = null;
+      ((REVQ[link.subj] || {}).lessons || []).forEach(function (x) { if (x.t === link.lt) L = x; });
+      if (!L) return [];
+      pool = (typeof lessonDraw === 'function') ? lessonDraw(link.subj, L) : (L.qs || []).slice();
+    } catch (e) { return []; }
+    pool = (pool || []).slice();
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    return pool.slice(0, n);
+  }
+
+  var VCSS = '#keroVerify{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
+    '#keroVerify .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
+    '#keroVerify .hd b{font-size:17px;color:#f0b429}' +
+    '#keroVerify .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroVerify .vq{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:14px;font-size:15px;line-height:1.9;margin-bottom:10px}' +
+    '#keroVerify .vc{display:block;width:100%;text-align:right;background:#242220;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:12px;margin-bottom:8px;font-family:inherit;font-size:14px;line-height:1.8;cursor:pointer}' +
+    '#keroVerify .vc.ok{border-color:#245c33;background:#12351f;color:#9ae6b4}' +
+    '#keroVerify .vc.no{border-color:#5a2a2d;background:#2a1b1c;color:#ffb3b5}' +
+    '#keroVerify .vmeta{color:#9a8f90;font-size:12.5px;margin-bottom:8px}' +
+    '#keroVerify .vres{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:14px;font-size:14.5px;line-height:1.9}' +
+    '#keroVerify .ve{width:100%;box-sizing:border-box;min-height:120px;background:#1b1a19;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:12px;font-family:inherit;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
+    '#keroVerify .vbtn{width:100%;background:#f0b429;color:#1a1508;border:0;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;margin-bottom:10px}' +
+    '#keroVerify .vpt{font-size:13px;line-height:1.9;margin-bottom:6px}' +
+    '#keroVerify .vpt.ok{color:#9ae6b4}' +
+    '#keroVerify .vpt.no{color:#ffb3b5}' +
+    '#keroVerify .vmodel{font-size:13.5px;line-height:1.9;color:#cfc7c2;border-top:1px solid #3a3435;padding-top:8px;margin-top:8px}';
+
+  function verifyOverlay() {
+    var o = document.getElementById('keroVerify');
+    if (o) return o;
+    o = document.createElement('div');
+    o.id = 'keroVerify';
+    if (!document.getElementById('keroVerifyCss')) {
+      var st = document.createElement('style'); st.id = 'keroVerifyCss'; st.textContent = VCSS; document.head.appendChild(st);
+    }
+    document.body.appendChild(o);
+    return o;
+  }
+
+  function pickEssays(link, n) {
+    var pool = [];
+    try { pool = ((typeof REVES !== 'undefined' ? REVES[link.subj + '|' + link.lt] : null) || []).slice(); } catch (e) { pool = []; }
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    return pool.slice(0, n);
+  }
+  // key-point matching, the same rule the essay exams are graded with
+  function keyHits(mine, pts) {
+    var txt = String(mine || ''), hit = [], miss = [];
+    (pts || []).forEach(function (pt) {
+      var words = String(pt).replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 3; });
+      var found = 0;
+      words.forEach(function (w) { if (txt.indexOf(w) >= 0) found++; });
+      if (words.length && found / words.length >= 0.34) hit.push(pt); else miss.push(pt);
+    });
+    return { hit: hit, miss: miss };
+  }
+
+  // cb(true) only when he passes; cb(false) when he does not
+  function verify(task, cb) {
+    var qs = pickQuestions({ subj: task.subj, lt: task.lt }, 3);
+    var es = pickEssays({ subj: task.subj, lt: task.lt }, 1);
+    var o = verifyOverlay();
+    o.style.display = 'block'; o.scrollTop = 0;
+    if (!qs.length && !es.length) { o.style.display = 'none'; cb(true); return; }
+    var total = qs.length + es.length, right = 0, essayOk = !es.length, i = 0;
+    function head() {
+      return '<div class="hd"><b>✔ تأكيد المهمة</b><button class="cl" type="button" id="vX">إغلاق</button></div>';
+    }
+    function close(onX) {
+      var b = o.querySelector('#vX');
+      if (b) b.onclick = function () { o.style.display = 'none'; if (onX) onX(); };
+    }
+    function finish() {
+      var pct = Math.round(right * 100 / total), passed = (pct >= 60) && essayOk;
+      o.innerHTML = head() + '<div class="vres">' +
+        (passed ? 'تمام 👏 جاوبت ' + right + ' من ' + total + '. المهمة اتحسبت.'
+                : 'جاوبت ' + right + ' من ' + total + (essayOk ? '' : ' — إجابة السؤال المقالي محتاجة نقاط أساسية من الدرس') + '. راجع الدرس وجرّب تاني، المهمة لسه مش محسوبة.') + '</div>';
+      close(null);
+      cb(passed);
+    }
+    function essayStage() {
+      var e = es[0];
+      o.innerHTML = head() +
+        '<div class="vmeta">' + esc(task.lt) + ' • سؤال مقالي</div>' +
+        '<div class="vq">' + esc(e.q) + '</div>' +
+        '<textarea id="vE" class="ve" placeholder="اكتب إجابتك هنا بالتفصيل..."></textarea>' +
+        '<button type="button" class="vbtn" id="vGo">صحّح إجابتي</button>';
+      close(function () { cb(false); });
+      o.querySelector('#vGo').onclick = function () {
+        var ta = o.querySelector('#vE'), mine = ta.value || '';
+        if (mine.trim().length < 12) { ta.style.borderColor = '#5a2a2d'; ta.focus(); return; }
+        var k = keyHits(mine, e.points), npts = (e.points || []).length;
+        essayOk = k.hit.length > 0;
+        if (essayOk) right++;
+        o.innerHTML = head() + '<div class="vres">' +
+          '<div style="margin-bottom:8px">' + (essayOk ? '✔ إجابتك فيها ' + k.hit.length + ' من ' + npts + ' نقط أساسية' : '✖ إجابتك مفيهاش النقط الأساسية (' + k.hit.length + ' من ' + npts + ')') + '</div>' +
+          (k.hit.length ? '<div class="vpt ok">✔ ' + k.hit.map(esc).join(' • ') + '</div>' : '') +
+          (k.miss.length ? '<div class="vpt no">✖ ' + k.miss.map(esc).join(' • ') + '</div>' : '') +
+          '<div class="vmodel"><b>الإجابة النموذجية:</b><br>' + esc(e.model || '') + '</div></div>' +
+          '<button type="button" class="vbtn" id="vFin" style="margin-top:10px">شوف النتيجة</button>';
+        close(function () { cb(false); });
+        o.querySelector('#vFin').onclick = finish;
+      };
+    }
+    function draw() {
+      if (i >= qs.length) { if (es.length) essayStage(); else finish(); return; }
+      var q = qs[i];
+      o.innerHTML = head() +
+        '<div class="vmeta">' + esc(task.lt) + ' • سؤال ' + (i + 1) + ' من ' + total + '</div>' +
+        '<div class="vq">' + esc(q.q) + '</div>' +
+        q.c.map(function (c, ci) { return '<button class="vc" type="button" data-ci="' + ci + '">' + esc(c) + '</button>'; }).join('');
+      close(function () { cb(false); });
+      Array.prototype.forEach.call(o.querySelectorAll('.vc'), function (b) {
+        b.onclick = function () {
+          var ci = +b.getAttribute('data-ci');
+          if (ci === q.a) { right++; b.classList.add('ok'); }
+          else {
+            b.classList.add('no');
+            Array.prototype.forEach.call(o.querySelectorAll('.vc'), function (b2) { if (+b2.getAttribute('data-ci') === q.a) b2.classList.add('ok'); });
+          }
+          Array.prototype.forEach.call(o.querySelectorAll('.vc'), function (b3) { b3.disabled = true; });
+          setTimeout(function () { i++; draw(); }, 650);
+        };
+      });
+    }
+    draw();
+  }
+
+  // ---- UI ----
+  function card() {
+    var lib = document.getElementById('lib');
+    if (!lib) return null;
+    var c = document.getElementById(CARD);
+    if (!c) {
+      c = document.createElement('div');
+      c.id = CARD;
+      c.style.cssText = 'background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.4);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+      var st = document.getElementById('keroStudyCard');
+      if (st && st.parentNode === lib) lib.insertBefore(c, st.nextSibling);
+      else lib.insertBefore(c, lib.firstChild);
+    }
+    return c;
+  }
+
+  var V = { day: today(), tasks: [] };
+
+  function draw() {
+    var c = card(); if (!c) return;
+    var done = V.tasks.filter(function (t) { return t.done; }).length;
+    var h = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
+      '<div style="font-size:13px;color:#3fb950;font-weight:bold">📋 خطة النهاردة' + (V.tasks.length ? ' (' + done + '/' + V.tasks.length + ')' : '') + '</div>' +
+      '<button type="button" id="keroPlanAi" style="background:none;border:1px solid rgba(63,185,80,.5);color:#3fb950;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">✨ خطّة بالذكاء الاصطناعي</button></div>';
+    if (!V.tasks.length) {
+      h += '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.9">مفيش مهام لسه. اكتب مهمة تحت، أو خلّي الذكاء الاصطناعي يبنيها من مواعيد امتحاناتك والدروس اللي بتغلط فيها.</div>';
+    } else {
+      h += V.tasks.map(function (t, i) {
+        return '<label style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;font-size:13.5px;line-height:1.8;color:' + (t.done ? '#8b8586' : 'var(--text,#eee)') + '">' +
+          '<input type="checkbox" class="keroPlanBox" data-i="' + i + '"' + (t.done ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:3px;flex:none">' +
+          '<span style="' + (t.done ? 'text-decoration:line-through' : '') + '">' + esc(t.text) +
+          (t.lt ? '<div style="font-size:11.5px;color:#7a9c86">يتأكد بامتحان قصير على الدرس (اختيار + مقالي)</div>' : '') + '</span></label>';
+      }).join('');
+    }
+    h += '<div style="display:flex;gap:6px;margin-top:8px">' +
+      '<input id="keroPlanInput" placeholder="مهمة النهاردة (مثال: راجع 2-5 وحل ١٠ أسئلة)" style="flex:1;min-width:0;background:rgba(0,0,0,.25);color:var(--text,#eee);border:1px solid rgba(63,185,80,.4);border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px">' +
+      '<button type="button" id="keroPlanAdd" style="background:#3fb950;color:#08130b;border:0;border-radius:10px;padding:9px 14px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer">ضيف</button></div>' +
+      '<p id="keroPlanMsg" style="margin:6px 0 0;font-size:12.5px;color:#9a8f90;min-height:16px"></p>';
+    c.innerHTML = h;
+
+    var ai = c.querySelector('#keroPlanAi');
+    if (ai) ai.onclick = async function () {
+      var msg = document.getElementById('keroPlanMsg');
+      ai.disabled = true;
+      if (msg) msg.textContent = 'بجهّز الخطة...';
+      var list = null, fell = false;
+      try { list = await aiPlan(); } catch (e) { list = null; }
+      if (!list || list.length < 2) {
+        fell = true;
+        try { list = await plainPlan(); } catch (e) { list = null; }
+      }
+      var said = '';
+      if (list && list.length) {
+        V.tasks = list.map(function (t) { var m = matchLesson(t); return { text: t, done: false, subj: m ? m.subj : '', lt: m ? m.lt : '' }; });
+        await save(V);
+        said = fell ? 'الذكاء الاصطناعي مشغول دلوقتي، دي خطة جاهزة من دروسك.' : 'جاهزة. علّم على اللي خلصته.';
+      } else {
+        said = 'مش قادر أبني خطة دلوقتي، اكتب مهامك تحت.';
+      }
+      draw();
+      var m2 = document.getElementById('keroPlanMsg');
+      if (m2) m2.textContent = said;
+      ai.disabled = false;
+    };
+    var add = c.querySelector('#keroPlanAdd');
+    var inp = c.querySelector('#keroPlanInput');
+    if (add && inp) {
+      add.onclick = async function () {
+        var t = (inp.value || '').trim();
+        if (t.length < 4) { var m = document.getElementById('keroPlanMsg'); if (m) m.textContent = 'اكتب المهمة الأول.'; return; }
+        var mm = matchLesson(t);
+        V.tasks.push({ text: t, done: false, subj: mm ? mm.subj : '', lt: mm ? mm.lt : '' });
+        inp.value = '';
+        await save(V); draw();
+      };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add.click(); } };
+    }
+    Array.prototype.forEach.call(c.querySelectorAll('.keroPlanBox'), function (b) {
+      b.onchange = async function () {
+        var i = +b.getAttribute('data-i');
+        if (!V.tasks[i]) return;
+        var task = V.tasks[i];
+        var was = task.done;
+        if (b.checked && !was && task.lt) {
+          b.checked = false;
+          verify(task, async function (passed) {
+            if (!passed) { draw(); return; }
+            task.done = true;
+            await save(V);
+            try { if (window.__KERO_STUDY) window.__KERO_STUDY.progress(1); } catch (e) {}
+            try { if (window.__KERO_STATS) { window.__KERO_STATS.addVerify(task.subj, task.lt); window.__KERO_STATS.addTask(task.subj, task.text); } } catch (e) {}
+            try { if (window.__KERO_REPORT) window.__KERO_REPORT.draw(); } catch (e) {}
+            draw();
+          });
+          return;
+        }
+        task.done = b.checked;
+        await save(V);
+        if (b.checked && !was) {
+          try { if (window.__KERO_STUDY) window.__KERO_STUDY.progress(1); } catch (e) {}
+          try { if (window.__KERO_STATS) window.__KERO_STATS.addTask(task.subj, task.text); } catch (e) {}
+          try { if (window.__KERO_REPORT) window.__KERO_REPORT.draw(); } catch (e) {}
+        }
+        else if (!b.checked && was) { try { if (window.__KERO_STUDY) window.__KERO_STUDY.progress(-1); } catch (e) {} }
+        draw();
+      };
+    });
+  }
+
+  async function init() {
+    setTimeout(async function () { V = await load(); draw(); }, 2000);
+    setInterval(async function () { var v = await load(); if (v.day === today()) { V = v; draw(); } }, 120000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_PLAN = { draw: draw, load: load, parsePlan: parsePlan, aiPlan: aiPlan, plainPlan: plainPlan, weak: weakLessons, matchLesson: matchLesson, verify: verify, keyHits: keyHits, pickEssays: pickEssays, get: function () { return V; } };
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
