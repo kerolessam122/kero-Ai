@@ -21886,20 +21886,10 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   function kb() { return window.__KB || {}; }
 
   // ---------- prompt ----------
-  function prompt(subj, unit, lesson) {
-    return 'إنت بتساعد أدمن يضيف أسئلة اختيار من متعدد لبنك أسئلة طالب تانية بكالوريا في مصر.\n' +
-      'المادة: ' + subj + '\nالوحدة: ' + unit + (lesson ? ('\nالدرس: ' + lesson) : '') + '\n\n' +
-      'المطلوب: استخرج كل أسئلة الاختيار من متعدد (اللي ليها 4 اختيارات) اللي في الملف ده.\n' +
-      'رجّع JSON بس، من غير أي كلام قبله أو بعده، ومن غير ```، بالشكل ده بالظبط:\n' +
-      '{"found": <عدد أسئلة الاختيار من متعدد اللي شوفتها في الملف>، "questions": [{"stem": "نص السؤال", "opt1": "...", "opt2": "...", "opt3": "...", "opt4": "...", "correct": 0, "why": "ليه ده الصح"}]}\n\n' +
-      'قواعد:\n' +
-      '1. اكتب بنفس لغة الملف ونفس صياغته.\n' +
-      '2. كل سؤال لازم 4 اختيارات بالظبط، مفيش أقل ولا أكتر.\n' +
-      '3. correct رقم من 0 لـ3: 0 يعني opt1 هو الصح، 1 يعني opt2، 2 يعني opt3، 3 يعني opt4.\n' +
-      '4. why جملة قصيرة تشرح ليه ده الصح، من نص الملف.\n' +
-      '5. ممنوع تألف أي سؤال مش موجود في الملف، وممنوع تخترع اختيارات مش فيه.\n' +
-      '6. لو مش متأكد من سؤال أو ناقص، سيبه بره المصفوفة، لكن احسبه في found.\n' +
-      '7. لو الملف مفيهوش أسئلة اختيار من متعدد، رجّع {"found": 0, "questions": []}.';
+  // the strict JSON rules live in the server's extract system instruction; the client only names the range
+  function prompt(subj, unit, lesson, from, to) {
+    return 'استخرج أسئلة الاختيار من متعدد من الملف المرفق، من رقم ' + from + ' لرقم ' + to + ' بس.\n' +
+      'المادة: ' + subj + (unit ? (' | الوحدة: ' + unit) : '') + (lesson ? (' | الدرس: ' + lesson) : '');
   }
 
   // ---------- file readers ----------
@@ -22050,7 +22040,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       if (partial) line += ' — الموديل قرا ' + B.items.length + ' من أصل ' + B.found + ' سؤال ظاهر في الملف';
       if (skip) line += ' — ' + skip + ' مش هيتحفظ';
       else if (!partial) line += ' — كلهم جاهزين';
-      msg(line, (partial || skip) ? 'warn' : true);
+      if (B.cut) line += ' — الرد اتقطع فممكن يكون فيه أسئلة ناقصة';
+      msg(line, (partial || skip || B.cut) ? 'warn' : true);
     }
   }
 
@@ -22058,42 +22049,66 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (B.busy) return;
     var S = document.getElementById('addSubj').value, U = document.getElementById('addUnit').value, L = document.getElementById('addLesson').value;
     var nm = String(f.name || ''), type = String(f.type || '');
-    var payload = { subject: S, track: (window.state && window.state.track) || '', messages: [] };
-    var pr = prompt(S, U, L);
-    B.busy = true; B.items = []; B.found = 0; drawPrev();
+    var payload = { track: (window.state && window.state.track) || '' };
+    B.busy = true; B.items = []; B.found = 0; B.cut = false; drawPrev();
     msg('بقرا الملف... ممكن ياخد شوية.', 'warn');
+    var txtText = '', ready = false;
     try {
       if (/\.txt$/i.test(nm) || /^text\//.test(type)) {
-        var txt = await readText(f);
-        if (txt.length > 60000) { txt = txt.slice(0, 60000); msg('الملف طويل، هبعت أول 60000 حرف بس.', 'warn'); }
-        payload.messages = [{ role: 'user', text: pr + '\n\n--- نص الملف ---\n' + txt }];
+        txtText = await readText(f);
+        if (txtText.length > 28000) { txtText = txtText.slice(0, 28000); msg('الملف طويل، هبعت أول 28000 حرف بس.', 'warn'); }
+        ready = true;
       } else if (/pdf$/i.test(type) || /\.pdf$/i.test(nm)) {
         if (f.size > 1800000) { msg('الملف كبير أوي (أكتر من 1.8 ميجا). صوّر الصفحة أو ابعت ملف txt.', false); B.busy = false; return; }
         payload.file = await readPdf(f);
-        payload.messages = [{ role: 'user', text: pr }];
+        ready = true;
       } else if (/^image\//.test(type)) {
         payload.images = [await readImage(f)];
-        payload.messages = [{ role: 'user', text: pr }];
+        ready = true;
       } else {
         msg('الملف ده مش مدعوم. ابعت txt أو PDF أو صورة صفحة.', false); B.busy = false; return;
       }
-      var r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-      var j = null;
-      try { j = await r.json(); } catch (e) { j = null; }
-      if (!r.ok || !j || typeof j.text !== 'string') {
-        msg('مش عرفت أقرا الملف. صوّر الصفحة أو ابعت ملف txt.', false); B.busy = false; return;
-      }
-      var out = parseReply(j.text);
-      if (!out) { msg('مش عرفت أقرا الملف. صوّر الصفحة أو ابعت ملف txt.', false); B.busy = false; return; }
-      if (!out.questions.length) { msg('مفيش أسئلة اختيار من متعدد في الملف.', false); B.busy = false; return; }
-      B.found = out.found | 0;
-      B.items = out.questions.map(norm).filter(function (q) { return q.stem || q.o.some(function (x) { return x; }); });
-      B.busy = false;
-      drawPrev();
     } catch (e) {
       B.busy = false;
       msg('مش عرفت أقرا الملف. صوّر الصفحة أو ابعت ملف txt.', false);
+      return;
     }
+    if (!ready) { B.busy = false; return; }
+
+    // up to 3 batches of 8, so one cut answer loses a batch and not everything
+    var got = [], from = 1, found = 0, failed = false;
+    for (var bi = 0; bi < 3; bi++) {
+      var pr = prompt(S, U, L, from, from + 7);
+      var body = { mode: 'extract', subject: S, track: payload.track, unit: U, lesson: L, from: from, to: from + 7, messages: [] };
+      body.messages = [{ role: 'user', text: txtText ? (pr + '\n\n--- نص الملف ---\n' + txtText) : pr }];
+      if (payload.file) body.file = payload.file;
+      if (payload.images) body.images = payload.images;
+      if (bi > 0) msg('بقرا الملف... دفعة ' + (bi + 1) + ' من 3.', 'warn');
+      var r = null, j = null;
+      try {
+        r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        try { j = await r.json(); } catch (e2) { j = null; }
+      } catch (e3) { r = null; j = null; }
+      if (!r || !r.ok || !j || typeof j.text !== 'string') { if (bi === 0) failed = true; break; }
+      var out = parseReply(j.text);
+      if (!out) { if (j.truncated) B.cut = true; if (bi === 0) failed = true; break; }
+      found = Math.max(found, out.found | 0);
+      if (!out.questions.length) break;
+      got = got.concat(out.questions);
+      if (j.truncated) B.cut = true;
+      from = got.length + 1;
+      if (found && got.length >= found) break;
+    }
+    B.busy = false;
+    B.found = found || got.length;
+    if (!got.length) {
+      if (B.cut) msg('الرد اتقطع قبل ما يطلع أي سؤال. جرب تاني أو قسّم الملف.', false);
+      else if (failed) msg('مش عرفت أقرا الملف. صوّر الصفحة أو ابعت ملف txt.', false);
+      else msg('مفيش أسئلة اختيار من متعدد في الملف.', false);
+      return;
+    }
+    B.items = got.map(norm).filter(function (q) { return q.stem || q.o.some(function (x) { return x; }); });
+    drawPrev();
   }
 
   async function saveAll() {
