@@ -8837,6 +8837,14 @@ ADDE(S, T13, [
   function arNum(n) { return String(n); }
   function todayAr() { try { return new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function hist() { try { return (window.__KERO_HIST && window.__KERO_HIST.list()) || []; } catch (e) { return []; } }
+  // exam certificates: a lesson exam answered with the full score, saved the moment it is earned
+  function examCerts() {
+    try {
+      var K = window.keroKey ? keroKey('keroCertExam') : 'keroCertExam';
+      var v = JSON.parse(localStorage.getItem(K) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
 
   // every certificate he could earn, and whether he has earned it
   function all() {
@@ -8861,6 +8869,14 @@ ADDE(S, T13, [
     });
     Object.keys(comp).forEach(function (s) {
       out.push({ id: 'comp:' + s, group: 'الامتحانات الشاملة', title: 'شهادة تفوق', sub: 'نجحت في الامتحان الشامل', subject: s, ok: true, need: '' });
+    });
+    examCerts().forEach(function (e) {
+      if (!e || !e.title) return;
+      out.push({
+        id: 'exam:' + (e.subj || '') + '|' + e.title, group: 'الامتحانات', title: 'شهادة تفوق',
+        sub: 'درجة كاملة في: ' + e.title, subject: e.subj || '',
+        score: (e.s | 0) + ' / ' + (e.n | 0), dateAr: e.dateAr || '', ok: true, need: ''
+      });
     });
     return out;
   }
@@ -8920,9 +8936,10 @@ ADDE(S, T13, [
     '#keroCertPage img.ctImg{width:100%;border-radius:12px;margin-top:8px;border:1px solid var(--border);display:block}';
 
   // the image itself: ivory paper, gold foil frame, embossed seal with ribbon, signature, stamp
-  var ACCENT = { streak: '#8f6a12', verify: '#1c6349', subj: '#4f3886', comp: '#8f2a3e' };
+  var ACCENT = { streak: '#8f6a12', verify: '#1c6349', subj: '#4f3886', comp: '#8f2a3e', exam: '#125a72' };
   function accentOf(cert) {
     var id = String(cert.id || '');
+    if (id.indexOf('exam') === 0) return ACCENT.exam;
     if (id.indexOf('streak') === 0) return ACCENT.streak;
     if (id.indexOf('verify') === 0) return ACCENT.verify;
     if (id.indexOf('subj') === 0) return ACCENT.subj;
@@ -9052,6 +9069,7 @@ ADDE(S, T13, [
 
   function thanks(cert) {
     var id = String(cert.id || '');
+    if (id.indexOf('exam') === 0) return 'جاوبت على امتحان الدرس كله صح، من غير ولا غلطة. ده معناه إنك فاهم الدرس مش حافظه، وده اللي بيفرق في البكالوريا.';
     if (id.indexOf('comp') === 0) return 'عدّيت امتحان شامل على المنهج كله وطلعت منه ناجح، وده مش سهل. ربنا يوفقك وتبقى من الأوائل في البكالوريا.';
     if (id.indexOf('verify') === 0) return 'كل امتحان قصير عدّيته كان دليل إنك فاهم مش حافظ. فضلت تسأل نفسك وتتأكد، وده اللي هيوصلك.';
     if (id.indexOf('subj') === 0) return 'خلصت اللي خططت له في المادة من غير أعذار. التنظيم ده هو الفرق بين اللي بيتمنى واللي بيوصل.';
@@ -9099,6 +9117,13 @@ ADDE(S, T13, [
       g.font = '30px "Noto Naskh Arabic", Tahoma, serif';
       g.fillText('مادة: ' + cert.subject, W / 2, 746);
     }
+    if (cert.score) {
+      g.fillStyle = accent;
+      g.font = 'bold 32px "Noto Naskh Arabic", Tahoma, serif';
+      g.direction = 'ltr';
+      g.fillText(cert.score, W / 2, 790);
+      g.direction = 'rtl';
+    }
 
     g.fillStyle = accent;
     g.font = 'bold 31px "Noto Naskh Arabic", Tahoma, serif';
@@ -9123,7 +9148,7 @@ ADDE(S, T13, [
     g.beginPath(); g.moveTo(W - 420, 1074); g.lineTo(W - 130, 1074); g.stroke();
     g.fillStyle = INK2; g.font = '24px "Noto Naskh Arabic", Tahoma, serif';
     g.fillText('التوقيع', 275, 1112);
-    g.fillText(todayAr(), W - 275, 1112);
+    g.fillText(cert.dateAr || todayAr(), W - 275, 1112);
     g.fillText('التاريخ', W - 275, 1148);
     stamp(g, W / 2, 1082, 54, accent);
 
@@ -9172,7 +9197,7 @@ ADDE(S, T13, [
     if (mine.length) {
       h += '<div class="gh">الشهادات اللي خدتها:</div>' + mine.map(function (c, i) {
         return '<div class="cRow"><div class="ct">' + esc(c.title) + '</div><div>' + esc(c.sub) + '</div>' +
-          '<div class="cm">' + esc(name() || 'الطالب') + ' • ' + esc(todayAr()) + '</div>' +
+          '<div class="cm">' + esc(name() || 'الطالب') + ' • ' + esc(c.dateAr || todayAr()) + '</div>' +
           '<button type="button" class="cBtn" data-c="' + i + '">نزّل الشهادة صورة</button></div>';
       }).join('');
     } else {
@@ -22595,11 +22620,13 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   '#keroLoginGuide:active{background:var(--panel)!important}' +
 
   // ---------- library quick actions ----------
-  '.keroLibBtns{display:flex!important;gap:10px!important;margin:14px 0 4px!important}' +
+  '.keroLibBtns{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;margin:14px 0 4px!important}' +
   '.keroLibBtns .keroLibBtn{flex:1 1 0!important;min-width:0!important;min-height:52px!important;' +
     'background:linear-gradient(180deg,#f8c662,#eea726)!important;color:#1a1204!important;' +
-    'border:0!important;border-radius:16px!important;padding:14px 8px!important;font-size:14px!important;' +
-    'font-weight:800!important;font-family:inherit!important;box-shadow:0 8px 22px rgba(245,184,61,.16)!important}' +
+    'border:0!important;border-radius:14px!important;padding:12px 3px!important;font-size:12.5px!important;' +
+    'font-weight:800!important;font-family:inherit!important;white-space:nowrap!important;' +
+    'overflow:hidden!important;text-overflow:ellipsis!important;' +
+    'box-shadow:0 8px 22px rgba(245,184,61,.16)!important}' +
   '.keroLibBtns .keroLibBtn:active{transform:translateY(1px)}' +
 
   // ---------- home: the subject picker reads first, everything under it belongs to that subject ----------
@@ -22679,9 +22706,26 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     for (var i = 0; i < bs.length; i++) if (match.test(bs[i].textContent)) { bs[i].click(); return true; }
     return false;
   }
+  // the row belongs under the subject picker itself, so the picker and the three sections
+  // are one block on one screen instead of the picker being scrolled away above them
+  function place(lib, row) {
+    var sb = document.getElementById('subjBtn');
+    var host = sb ? sb.parentElement : null;
+    if (host) {
+      if (row.parentElement !== host || row.previousElementSibling !== sb) host.insertBefore(row, sb.nextSibling);
+      return;
+    }
+    var h = null, ks = lib.children;
+    for (var i = 0; i < ks.length; i++) if (ks[i].tagName === 'H3') { h = ks[i]; break; }
+    lib.insertBefore(row, h ? h.nextSibling : lib.firstChild);
+  }
   function libBtns() {
     var lib = document.getElementById('lib');
-    if (!lib || lib.classList.contains('hidden') || document.getElementById('keroLibBtns')) return;
+    var have0 = document.getElementById('keroLibBtns');
+    if (!lib || lib.classList.contains('hidden')) { if (have0) have0.style.display = 'none'; return; }
+    if (have0) have0.style.display = '';
+    var have = have0;
+    if (have) { place(lib, have); return; }
     var row = document.createElement('div');
     row.id = 'keroLibBtns'; row.className = 'keroLibBtns';
     var mk = function (id, label, rx) {
@@ -22691,9 +22735,10 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       b.onclick = function (ev) { ev.preventDefault(); goTo(rx); };
       return b;
     };
+    row.appendChild(mk('keroSumsBtn', '📝 الملخصات', /^📝 الملخصات$/));
     row.appendChild(mk('keroQuizBtn', '❓ الأسئلة', /^❓ أسئلة$/));
     row.appendChild(mk('keroBooksBtn', '📚 الكتب', /^📚 الكتب$/));
-    lib.appendChild(row);
+    place(lib, row);
   }
   function wrapLib() {
     if (typeof window.drawLib !== 'function' || window.drawLib.__keroLibBtns) return;
@@ -22782,14 +22827,28 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   '#examOv .exFb{font-size:14.5px!important;line-height:2!important}' +
   '#examOv .exT{font-size:16px!important}';
 
+  // closing must stick: the summary lift watches #sums, so putting the lesson back used to
+  // re-open the page it had just closed. The window below keeps the lift quiet, and closing
+  // from a summary lands on that unit's lesson list instead of leaving the lesson inline.
+  var QUIET = 0;
   function closeRead() {
     var o = document.getElementById('keroRead');
     if (o) {
+      var from = o.getAttribute('data-from');
       try { if (o.__restore) o.__restore(); } catch (e) {}
       try {
         if (o.__node && o.__box && document.body.contains(o.__box) && !document.body.contains(o.__node)) o.__box.appendChild(o.__node);
       } catch (e) {}
       o.parentNode.removeChild(o);
+      QUIET = Date.now() + 1200;
+      if (from === 'sums') {
+        try {
+          var bs = [].slice.call(document.querySelectorAll('#sums button.revExamBtn'));
+          for (var i = 0; i < bs.length; i++) {
+            if (bs[i].textContent.indexOf('\u0631\u062C\u0648\u0639 \u0644\u062F\u0631\u0648\u0633 \u0627\u0644\u0648\u062D\u062F\u0629') >= 0) { bs[i].click(); break; }
+          }
+        } catch (e) {}
+      }
     }
     document.body.style.overflow = '';
   }
@@ -22818,6 +22877,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
 
   // ---- summaries: base7 renders the chosen lesson into #sums; lift that one lesson into the reading view ----
   function liftSums() {
+    if (Date.now() < QUIET) return;
     var box = document.getElementById('sums');
     if (!box || box.classList.contains('hidden')) return;
     if (document.getElementById('keroRead')) return;
@@ -22851,6 +22911,288 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     watchSums();
   }
   window.__KERO_READ76 = { open: openRead, close: closeRead };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1200);
+  setTimeout(boot, 3000);
+})();
+
+// build 77: the end of an exam lands on a real result screen — the score out of the total,
+// the percentage, how many right and how many wrong, the grade as a student reads it, and
+// what he can do next (review the wrong ones, open the lesson). A full score earns a
+// certificate that lands in «شهاداتي». The question flow itself is untouched: this only
+// re-dresses the end state that startExam already renders.
+(function () {
+  function todayAr() {
+    try { return new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (e) { return ''; }
+  }
+  function storeKey() { try { return window.keroKey ? keroKey('keroCertExam') : 'keroCertExam'; } catch (e) { return 'keroCertExam'; } }
+  function readStore() {
+    try { var v = JSON.parse(localStorage.getItem(storeKey()) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
+  // a full score is the only thing that earns an exam certificate, and only one per lesson exam
+  function award(subj, title, s, n) {
+    if (!subj || !title) return '';
+    var id = 'exam:' + subj + '|' + title;
+    var list = readStore(), found = false;
+    list.forEach(function (x) {
+      if (x && x.id === id) { found = true; x.s = s; x.n = n; x.ts = Date.now(); x.dateAr = todayAr(); }
+    });
+    if (!found) list.push({ id: id, subj: subj, title: title, s: s, n: n, ts: Date.now(), dateAr: todayAr() });
+    try { localStorage.setItem(storeKey(), JSON.stringify(list.slice(-200))); } catch (e) {}
+    try { if (window.__KERO_STATS && window.__KERO_STATS.certify) window.__KERO_STATS.certify(id); } catch (e) {}
+    try { if (window.__KERO_CERT && window.__KERO_CERT.render) window.__KERO_CERT.render(); } catch (e) {}
+    return id;
+  }
+
+  var CSS = '' +
+  // the exam screen follows the rest of the site instead of its own brown-black
+  '#examOv{background:var(--bg)!important;color:var(--text)!important}' +
+  '#examOv .exT{color:var(--text)!important}' +
+  '#examOv .exX{background:var(--panel)!important;color:var(--text)!important;' +
+    'border:1px solid var(--border)!important;border-radius:10px!important;font-family:inherit!important}' +
+  '#examOv .exProg{color:var(--muted)!important}' +
+  '#examOv .exQ{background:var(--card)!important;border-color:var(--border)!important;color:var(--text)!important}' +
+  '#examOv .exC{background:var(--panel)!important;border-color:var(--border)!important;color:var(--text)!important}' +
+  '#examOv .exFb{background:var(--card)!important;border-color:var(--border)!important;color:var(--text)!important}' +
+  '#examOv .exFb b{color:var(--accent)!important}' +
+  '#examOv .exFlag{color:var(--accent)!important}' +
+  '#examOv .exNext{background:var(--accent)!important;color:var(--on-accent)!important;font-family:inherit!important}' +
+  '#examOv .exList{background:var(--card)!important;border-color:var(--border)!important;color:var(--text)!important}' +
+
+  // ---------- the result screen ----------
+  '.kres{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--border);' +
+    'border-radius:20px;padding:18px 16px 16px;margin:14px 0 12px;text-align:center}' +
+  '.kres::before{content:"";position:absolute;inset:0;pointer-events:none;' +
+    'background:radial-gradient(120% 76% at 50% 0%,rgba(245,184,61,.15),transparent 62%)}' +
+  '.kresTop{position:relative;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:4px}' +
+  '.kresTitle{position:relative;font-size:14.5px;font-weight:800;color:var(--text);line-height:1.7;margin-bottom:14px}' +
+  '.kresMain{position:relative;display:flex;align-items:baseline;justify-content:center;gap:9px;' +
+    'direction:ltr;unicode-bidi:isolate}' +
+  '.kresBig{font-size:46px;font-weight:800;color:var(--accent);line-height:1}' +
+  '.kresOf{font-size:19px;font-weight:700;color:var(--muted)}' +
+  '.kresPct{font-size:14px;font-weight:800;color:var(--text);background:var(--panel);' +
+    'border:1px solid var(--border);border-radius:999px;padding:5px 11px;margin-inline-start:4px}' +
+  '.kresBar{position:relative;height:9px;border-radius:999px;background:var(--panel);' +
+    'border:1px solid var(--border-soft);margin:15px 0 13px;overflow:hidden}' +
+  '.kresBar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffcf6b,#f5b83d)}' +
+  '.kresRow{position:relative;display:flex;gap:8px}' +
+  '.kresCell{flex:1 1 0;min-width:0;background:var(--panel);border:1px solid var(--border-soft);' +
+    'border-radius:14px;padding:10px 6px}' +
+  '.kresCell b{display:block;font-size:19px;font-weight:800;line-height:1.35}' +
+  '.kresCell span{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}' +
+  '.kresCell.ok b{color:#5fd38a}' +
+  '.kresCell.no b{color:var(--err,#ff8b8b)}' +
+  '.kresCell.gr{flex:1.35 1 0}' +
+  '.kresCell.gr b{font-size:16px;color:var(--accent2,var(--accent))}' +
+  '.kresRev{display:block;width:100%;text-align:center;margin:0 0 10px;min-height:48px;' +
+    'background:var(--panel);border:1px solid var(--border);border-radius:14px;color:var(--text);' +
+    'font-family:inherit;font-size:13.5px;font-weight:800}' +
+  '.kresRev:active{border-color:var(--accent)}' +
+  '.kresActs{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}' +
+  '.kresActs button{min-height:50px;border-radius:14px;border:1px solid var(--border);' +
+    'background:var(--panel);color:var(--text);font-family:inherit;font-size:14px;font-weight:800}' +
+  '.kresActs .kresGo{background:linear-gradient(180deg,#f8c662,#eea726);border:0;color:#1a1204;' +
+    'box-shadow:0 8px 22px rgba(245,184,61,.16)}' +
+  '.kresCert{display:flex;align-items:center;gap:10px;margin:0 0 2px;padding:12px;' +
+    'border:1px solid rgba(245,184,61,.45);border-radius:16px;' +
+    'background:linear-gradient(180deg,rgba(245,184,61,.17),rgba(245,184,61,.05))}' +
+  '.kresCert div{flex:1 1 auto;min-width:0;text-align:right;font-size:13px;line-height:1.8;' +
+    'font-weight:700;color:var(--text)}' +
+  '.kresCert button{flex:none;min-height:44px;background:linear-gradient(180deg,#f8c662,#eea726);' +
+    'color:#1a1204;border:0;border-radius:12px;padding:11px 14px;font-family:inherit;' +
+    'font-size:13px;font-weight:800}' +
+
+  // ---------- the two cards that were still green ----------
+  '#keroPlanCard{background:var(--card)!important;border-color:var(--border)!important}' +
+  '#keroPlanCard>div:first-child>div:first-child{color:var(--accent)!important}' +
+  '#keroPlanCard #keroPlanAi{color:var(--accent)!important;border-color:var(--border)!important}' +
+  '#keroPlanCard #keroPlanInput{background:var(--input-bg)!important;border-color:var(--border)!important;' +
+    'color:var(--text)!important}' +
+  '#keroPlanCard #keroPlanAdd{background:var(--accent)!important;color:var(--on-accent)!important}' +
+  '#keroCertCard{background:var(--card)!important;border-color:var(--border)!important}' +
+  '#keroCertCard>div:first-child>div:first-child{color:var(--accent)!important}' +
+  '#keroCertCard #keroCertOpen{color:var(--accent)!important;border-color:var(--border)!important}' +
+  '#keroCertCard span{color:var(--muted)!important;background:var(--panel)!important}';
+
+  function gradeOf(pct) {
+    if (pct >= 100) return { t: 'امتياز', c: 'gr' };
+    if (pct >= 90) return { t: 'ممتاز', c: 'gr' };
+    if (pct >= 80) return { t: 'جيد جدًا', c: 'gr' };
+    if (pct >= 65) return { t: 'جيد', c: 'gr' };
+    if (pct >= 50) return { t: 'مقبول', c: 'gr' };
+    return { t: 'ضعيف', c: 'no' };
+  }
+
+  // what the exam in play is, read from the overlay itself: the question flow lives in a
+  // closure that is not on window, so the title comes off the header and the subject off state
+  function meta() {
+    var subj = '', title = '';
+    try { subj = (window.state && window.state.subject) || ''; } catch (e) {}
+    var t = document.querySelector('#examOv .exT');
+    if (t) title = String(t.textContent || '').replace(/^[^\u0600-\u06FF]+/, '').trim();
+    return { subj: subj, title: title };
+  }
+
+  function openSums(m) {
+    try { if (m.subj && window.state) window.state.subject = m.subj; } catch (e) {}
+    try { if (typeof window.pickSubject === 'function' && m.subj) window.pickSubject(m.subj); } catch (e) {}
+    try { if (typeof window.tab === 'function') window.tab('sums'); } catch (e) {}
+  }
+  function unitBtns() {
+    return [].slice.call(document.querySelectorAll('#sums button.revExamBtn')).filter(function (b) { return b.textContent.indexOf('\uD83D\uDCC2') >= 0; });
+  }
+  function backBtns() {
+    return [].slice.call(document.querySelectorAll('#sums button.revExamBtn')).filter(function (b) { return b.textContent.indexOf('\u0631\u062C\u0648\u0639 \u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062D\u062F\u0627\u062A') >= 0; });
+  }
+  function openLessonByTitle(title) {
+    for (var pass = 0; pass < 12; pass++) {
+      var ls = [].slice.call(document.querySelectorAll('#sums button.revExamBtn')).filter(function (b) {
+        return b.textContent.indexOf(title) >= 0 && b.textContent.indexOf('\uD83D\uDCD6') >= 0;
+      });
+      if (ls.length) { ls[0].click(); return true; }
+      var bs = backBtns();
+      if (bs.length) { bs[0].click(); continue; }
+      var us = unitBtns();
+      if (!us.length) return false;
+      us[pass % us.length].click();
+    }
+    return false;
+  }
+  function openUnit(u) {
+    var us = unitBtns();
+    for (var i = 0; i < us.length; i++) {
+      if (us[i].textContent.indexOf(u) >= 0) { us[i].click(); return true; }
+    }
+    return false;
+  }
+  function goTo(t) {
+    try { var d = document.querySelector('#examOv .exDone'); if (d) d.click(); } catch (e) {}
+    if (!t) return;
+    openSums(t);
+    try {
+      if (t.kind === 'unit') openUnit(t.u);
+      else openLessonByTitle(t.title);
+    } catch (e) {}
+  }
+
+  function enhance(ov) {
+    var card = ov.querySelector('.exCard'); if (!card) return;
+    var scEl = card.querySelector('.exScore'); if (!scEl) return;
+    var sig = String(scEl.textContent || '').replace(/\s+/g, '');
+    if (card.getAttribute('data-kres') === sig && card.querySelector('.kres')) return;
+    var m = sig.match(/(\d+)\/(\d+)/); if (!m) return;
+    var s = +m[1], n = +m[2]; if (!n || s > n) return;
+    card.setAttribute('data-kres', sig);
+
+    var pct = Math.round(s * 100 / n);
+    var wrongN = Math.max(0, n - s);
+    var g = gradeOf(pct);
+
+    var box = document.createElement('div');
+    box.className = 'kres';
+    box.innerHTML =
+      '<div class="kresTop">🏁 نتيجتك</div>' +
+      '<div class="kresTitle">' + (meta().title ? String(meta().title).replace(/</g, '&lt;') : 'الامتحان') + '</div>' +
+      '<div class="kresMain"><span class="kresBig">' + s + '</span>' +
+        '<span class="kresOf">/ ' + n + '</span>' +
+        '<span class="kresPct">' + pct + '%</span></div>' +
+      '<div class="kresBar"><i style="width:' + (pct > 0 ? Math.max(3, Math.min(100, pct)) : 0) + '%"></i></div>' +
+      '<div class="kresRow">' +
+        '<div class="kresCell ok"><b>' + s + '</b><span>صح</span></div>' +
+        '<div class="kresCell no"><b>' + wrongN + '</b><span>غلط</span></div>' +
+        '<div class="kresCell ' + g.c + '"><b>' + g.t + '</b><span>التقدير</span></div>' +
+      '</div>';
+    scEl.parentNode.insertBefore(box, scEl);
+    var ev = card.querySelector('.exEval');
+    scEl.parentNode.removeChild(scEl);
+    if (ev && ev.parentNode) ev.parentNode.removeChild(ev);
+
+    // the wrong ones stay one tap away, not spread out under the score
+    var lists = [].slice.call(card.querySelectorAll('.exList'));
+    var wrongList = null;
+    lists.forEach(function (l) { if (/راجع غلطاتك/.test(l.textContent)) wrongList = l; });
+    if (wrongList) {
+      wrongList.style.display = 'none';
+      var rb = document.createElement('button');
+      rb.type = 'button'; rb.className = 'kresRev';
+      rb.textContent = '👀 راجع غلطاتك (' + wrongN + ')';
+      rb.onclick = function () {
+        var open = wrongList.style.display === 'none';
+        wrongList.style.display = open ? 'block' : 'none';
+        rb.textContent = open ? '🙈 اخفي الغلطات' : '👀 راجع غلطاتك (' + wrongN + ')';
+      };
+      card.insertBefore(rb, wrongList);
+    }
+
+    // what he can do next
+    var info = meta();
+    var oldRow = card.querySelector('.exRow2');
+    var acts = document.createElement('div'); acts.className = 'kresActs';
+
+    if (s === n && info.subj && info.title) {
+      award(info.subj, info.title, s, n);
+      var cp = document.createElement('div'); cp.className = 'kresCert';
+      var txt = document.createElement('div');
+      txt.textContent = '🏆 جبت الدرجة كاملة. شهادتك اتحفظت في «شهاداتي».';
+      var cb = document.createElement('button'); cb.type = 'button'; cb.textContent = 'اعرضها';
+      cb.onclick = function () {
+        try { if (oldRow) oldRow.querySelector('.exDone').click(); } catch (e) {}
+        try { var ov2 = document.getElementById('examOv'); if (ov2) ov2.parentNode.removeChild(ov2); } catch (e) {}
+        try { if (window.__KERO_CERT && window.__KERO_CERT.open) window.__KERO_CERT.open(); } catch (e) {}
+      };
+      cp.appendChild(txt); cp.appendChild(cb);
+      acts.appendChild(cp);
+    }
+
+    var t = null;
+    if (info.title && info.title.indexOf('شامل: ') === 0) t = { kind: 'unit', subj: info.subj, u: info.title.slice(6), title: info.title };
+    else if (info.title) t = { kind: 'lesson', subj: info.subj, title: info.title };
+    if (t) {
+      var gb = document.createElement('button'); gb.type = 'button'; gb.className = 'kresGo';
+      gb.textContent = t.kind === 'unit' ? '📂 افتح الوحدة' : '📖 افتح الدرس';
+      gb.onclick = function () { goTo(t); };
+      acts.appendChild(gb);
+    }
+    if (oldRow) {
+      var re = oldRow.querySelector('.exRe'), dn = oldRow.querySelector('.exDone');
+      if (re) {
+        var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = '🔄 أعد الامتحان';
+        b1.onclick = function () { re.click(); };
+        acts.appendChild(b1);
+      }
+      if (dn) {
+        var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'تم';
+        b2.onclick = function () { dn.click(); };
+        acts.appendChild(b2);
+      }
+      oldRow.style.display = 'none';
+    }
+    card.appendChild(acts);
+  }
+
+  function watch() {
+    var mo = new MutationObserver(function () {
+      var ov = document.getElementById('examOv');
+      if (!ov) return;
+      if (!ov.__kresWatch) {
+        ov.__kresWatch = 1;
+        new MutationObserver(function () { enhance(ov); }).observe(ov, { childList: true, subtree: true });
+      }
+      enhance(ov);
+    });
+    mo.observe(document.body, { childList: true });
+  }
+
+  function boot() {
+    if (!document.getElementById('keroExamRes77')) {
+      var st = document.createElement('style'); st.id = 'keroExamRes77'; st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    watch();
+  }
+  window.__KERO_EXAMRES = { award: award, store: readStore, grade: gradeOf };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(boot, 1200);
   setTimeout(boot, 3000);
