@@ -9161,15 +9161,32 @@ ADDE(S, T, [
     '#' + OV + ' p{color:#c9bfc0;font-size:15px;line-height:1.9;margin:0 0 18px;max-width:320px}' +
     '#' + OV + ' button{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}';
 
-  async function myStatus() {
+  // { st: 'approved' | 'pending' | 'rejected' | '', known: true when the server really answered }
+  async function readStatus(attempt) {
     var u = uid(), t = await tok();
-    if (!u || !t) return '';
+    if (!u || !t) return { st: '', known: false };
     try {
       var r = await fetch(base() + 'user_status?select=status&user_id=eq.' + encodeURIComponent(u) + '&limit=1', { headers: hdr(t) });
-      if (!r.ok) return '';
+      if (r.status === 401 && !attempt) {
+        try { if (keroAuth && keroAuth.session) await keroAuth.session(); } catch (e) {}
+        return readStatus(1);
+      }
+      if (!r.ok) return { st: '', known: false };
       var a = await r.json();
-      return (a && a[0] && a[0].status) || 'pending';
-    } catch (e) { return ''; }
+      if (!Array.isArray(a) || !a.length) return { st: 'pending', known: true, empty: true };
+      return { st: (a[0] && a[0].status) || 'pending', known: true };
+    } catch (e) { return { st: '', known: false }; }
+  }
+  async function myStatus() { var r = await readStatus(0); return r.st; }
+
+  // once the server has said "approved" we keep it, so a failed or empty read never kicks him out
+  var AK = 'keroApproved';
+  // the flag belongs to one account, so switching accounts on the same phone cannot reuse it
+  function remembered() {
+    try { var v = localStorage.getItem(AK) || ''; return !!v && v === uid(); } catch (e) { return false; }
+  }
+  function remember(ok) {
+    try { if (ok && uid()) localStorage.setItem(AK, uid()); else localStorage.removeItem(AK); } catch (e) {}
   }
 
   async function isAdmin() {
@@ -9188,9 +9205,10 @@ ADDE(S, T, [
     if (o) return o;
     o = document.createElement('div');
     o.id = OV;
-    o.innerHTML = '<div class="ic">⏳</div><h2>حسابك في انتظار الموافقة</h2><p>حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.</p><button id="keroPendingSugg" type="button">📝 ابعت مقترح أو استفسار</button>';
+    o.innerHTML = '<div class="ic">⏳</div><h2>حسابك في انتظار الموافقة</h2><p>حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.</p><button id="keroPendingSugg" type="button">📝 ابعت مقترح أو استفسار</button><button id="keroPendingAgain" type="button" style="margin-top:8px;background:none;border:1px solid #3a3435;color:#c9bfc0">🔄 أعد التحقق</button>';
     document.body.appendChild(o);
     o.querySelector('#keroPendingSugg').onclick = function () { try { window.__KERO_SUGG.show(); } catch (e) {} };
+    o.querySelector('#keroPendingAgain').onclick = function () { try { check(); } catch (e) {} };
     return o;
   }
 
@@ -9198,16 +9216,21 @@ ADDE(S, T, [
     var app = document.getElementById('app');
     if (!app || app.classList.contains('hidden')) return;
     if (await isAdmin()) { overlay().style.display = 'none'; return; }
-    var st = await myStatus();
+    var r = await readStatus(0), st = r.st;
     var o = overlay();
-    if (st === 'approved' || st === '') { o.style.display = 'none'; return; }
+    if (st === 'approved') { remember(true); o.style.display = 'none'; return; }
+    if (st === 'rejected') { remember(false); }
     if (st === 'rejected') {
       o.querySelector('h2').textContent = 'حسابك مرفوض';
       o.querySelector('p').textContent = 'الحساب ده مرفوض. لو ده حصل بالغلط، ابعت لنا في المقترحات.';
-    } else {
-      o.querySelector('h2').textContent = 'حسابك في انتظار الموافقة';
-      o.querySelector('p').textContent = 'حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.';
+      o.style.display = 'flex';
+      return;
     }
+    // pending: show it only when the server really answered, and never once he has been approved
+    if (remembered()) { o.style.display = 'none'; return; }
+    if (!r.known) { return; }   // a failed call changes nothing
+    o.querySelector('h2').textContent = 'حسابك في انتظار الموافقة';
+    o.querySelector('p').textContent = 'حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.';
     o.style.display = 'flex';
   }
 
@@ -9259,13 +9282,15 @@ ADDE(S, T, [
       api.html = async function (t) { var a = await oh(t); try { a += await adminHtml(t); } catch (e) {} return a; };
       api.bind = function (t, rr) { ob(t, rr); try { adminBind(t, rr); } catch (e) {} };
     }
-    setTimeout(check, 2500);
-    setInterval(check, 5000);
+    setTimeout(check, 1500);
+    setInterval(check, 10000);
+    try { window.addEventListener('focus', function () { check(); }); } catch (e) {}
+    try { document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); }); } catch (e) {}
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 2000); });
   else setTimeout(init, 2000);
-  window.__KERO_APPROVALS = { check: check, myStatus: myStatus };
+  window.__KERO_APPROVALS = { check: check, myStatus: myStatus, readStatus: readStatus, remember: remember, remembered: remembered };
 })();
 
 // site gate: closed site page and hidden subjects, driven by the admin settings table
