@@ -15214,6 +15214,196 @@ var L = REVQ[S].lessons[i];
 ].forEach(function (x) { L.qs.push({ q: x[0], c: x[1], a: x[2], why: x[3], d: true, lt: T }); });
 })();
 
+// auto-approve requests: an admin switch that accepts new account requests without manual approval.
+(function () {
+  var KEY = 'autoapprove';
+  var state = { on: false, loaded: false };
+  function S() { return window.KERO_SUPABASE || {}; }
+  function base() { return S().url + '/rest/v1/'; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function tok() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function hdr(t) { return { apikey: S().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+  function pub() { return { apikey: S().key }; }
+
+  // ---- read / write the setting ----
+  async function load() {
+    try {
+      var r = await fetch(base() + 'site_settings?select=value&key=eq.' + KEY, { headers: pub() });
+      if (r.ok) {
+        var a = await r.json();
+        var v = (a && a[0] && a[0].value) || {};
+        state.on = v.on === true;
+      }
+    } catch (e) {}
+    state.loaded = true;
+    return state.on;
+  }
+  async function save(on) {
+    var t = await tok();
+    if (!t) return false;
+    try {
+      var r = await fetch(base() + 'site_settings?on_conflict=key', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ key: KEY, value: { on: !!on }, updated_at: new Date().toISOString() }]) });
+      if (!r.ok) return false;
+      state.on = !!on;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- pending accounts (admin RPC already used by the approvals section) ----
+  async function pendingRows() {
+    var t = await tok(); if (!t) return [];
+    try {
+      var r = await fetch(base() + 'rpc/kero_admin_pending', { method: 'POST', headers: hdr(t), body: '{}' });
+      if (!r.ok) return [];
+      var a = await r.json();
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  async function approveAll() {
+    var rows = await pendingRows();
+    if (!rows.length) return 0;
+    var t = await tok(); if (!t) return 0;
+    var body = rows.map(function (x) { return { user_id: x.id, status: 'approved', decided_at: new Date().toISOString() }; });
+    try {
+      var r = await fetch(base() + 'user_status?on_conflict=user_id', { method: 'POST', headers: hdr(t), body: JSON.stringify(body) });
+      return r.ok ? rows.length : 0;
+    } catch (e) { return 0; }
+  }
+
+  // ---- a pending account approves itself when the switch is on ----
+  var busy = false;
+  async function selfApprove() {
+    if (busy) return false;
+    busy = true;
+    try {
+      var on = state.loaded ? state.on : await load();
+      if (!on) return false;
+      var u = uid(), t = await tok();
+      if (!u || !t) return false;
+      var r = await fetch(base() + 'user_status?on_conflict=user_id', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: u, status: 'approved', decided_at: new Date().toISOString() }]) });
+      if (!r.ok) return false;
+      try { localStorage.setItem('keroApproved', u); } catch (e) {}
+      var o = document.getElementById('keroPending');
+      if (o) o.style.display = 'none';
+      return true;
+    } catch (e) { return false; }
+    finally { busy = false; }
+  }
+
+  // watch the waiting screen: if it opens while the switch is on, approve and let him in
+  function watchPending() {
+    setInterval(function () {
+      var o = document.getElementById('keroPending');
+      if (!o || o.style.display !== 'flex') return;
+      selfApprove().then(function (ok) {
+        if (!ok) return;
+        try { if (typeof window.enterApp === 'function') window.enterApp(localStorage.getItem('keroName') || ''); } catch (e) {}
+        try { if (window.__KERO_APPROVALS && window.__KERO_APPROVALS.check) window.__KERO_APPROVALS.check(); } catch (e) {}
+      });
+    }, 4000);
+  }
+
+  // ---- the admin page ----
+  var PAGE = 'keroAutoApprovePage';
+  function card() {
+    var wrap = document.createElement('div');
+    wrap.id = PAGE;
+    wrap.setAttribute('data-aa', '1');
+    wrap.innerHTML =
+      '<div style="background:#1b1817;border:1px solid #2e2a2b;border-radius:16px;padding:16px;margin:10px 0">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+      '<div><div style="font-size:15px;font-weight:bold;color:#eee">قبول الطلبات تلقائيًا</div>' +
+      '<div id="aaState" style="font-size:13px;color:#9a8f90;margin-top:6px">بيتحمّل…</div></div>' +
+      '<button type="button" id="aaSwitch" style="min-width:88px;border:0;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;background:#2e2a2b;color:#eee">—</button>' +
+      '</div>' +
+      '<p style="font-size:13px;line-height:1.9;color:#c9bfc0;margin:12px 0 0">لما يكون مفعّل، أي حساب جديد يتقبل أوتوماتيك من غير ما توافق على كل طلب لوحده. لما يكون مقفول، كل طلب بيستنى موافقتك زي ما هو.</p>' +
+      '<div id="aaCount" style="font-size:13px;color:#9a8f90;margin-top:8px"></div>' +
+      '</div>';
+    var btn = wrap.querySelector('#aaSwitch');
+    btn.onclick = async function () {
+      var next = !state.on;
+      btn.disabled = true;
+      btn.textContent = '…';
+      var ok = await save(next);
+      btn.disabled = false;
+      if (!ok) { wrap.querySelector('#aaState').textContent = 'مش عارف أحفظ التغيير، جرّب تاني.'; paint(); return; }
+      paint();
+      if (next) {
+        var n = await approveAll();
+        if (n) wrap.querySelector('#aaCount').textContent = 'اتقبل ' + n + ' طلب مستني دلوقتي.';
+      }
+    };
+    return wrap;
+  }
+  function paint() {
+    var wrap = document.getElementById(PAGE);
+    if (!wrap) return;
+    var b = wrap.querySelector('#aaSwitch'), st = wrap.querySelector('#aaState');
+    if (!b || !st) return;
+    if (!state.loaded) { st.textContent = 'بيتحمّل…'; b.textContent = '…'; return; }
+    if (state.on) {
+      st.textContent = 'مفعّل — الطلبات الجديدة بتتقبل أوتوماتيك';
+      st.style.color = '#3ddc84';
+      b.textContent = 'إيقاف';
+      b.style.background = '#3ddc84';
+      b.style.color = '#10231a';
+    } else {
+      st.textContent = 'مقفول — كل طلب بيستنى موافقتك';
+      st.style.color = '#9a8f90';
+      b.textContent = 'تشغيل';
+      b.style.background = '#f0b429';
+      b.style.color = '#1a1616';
+    }
+  }
+
+  function mount() {
+    var box = document.getElementById('dashBody');
+    if (!box) return;
+    if (box.querySelector('#' + PAGE)) return;
+    if (!box.children.length) return;
+    if (box.querySelector('#dashGrid')) {
+      // the grid was already built; add the section and let the grid rebuild itself
+      var h = document.createElement('h4');
+      h.textContent = 'قبول تلقائي للطلبات';
+      box.appendChild(h);
+      box.appendChild(card());
+      try { if (window.__KERO_DASHGRID && window.__KERO_DASHGRID.start) window.__KERO_DASHGRID.start(); } catch (e) {}
+      paint();
+      load().then(function () { paint(); if (state.on) approveAll(); });
+      return;
+    }
+    var h = document.createElement('h4');
+    h.textContent = 'قبول تلقائي للطلبات';
+    box.appendChild(h);
+    box.appendChild(card());
+    paint();
+    load().then(function () { paint(); if (state.on) approveAll(); });
+  }
+
+  function boot() {
+    load();
+    watchPending();
+    var box = document.getElementById('dashBody');
+    if (box) {
+      var mo = new MutationObserver(function () { mount(); });
+      mo.observe(box, { childList: true });
+      mount();
+    } else {
+      var tries = 0;
+      var iv = setInterval(function () {
+        tries++;
+        var b = document.getElementById('dashBody');
+        if (b) { clearInterval(iv); boot(); }
+        else if (tries > 60) clearInterval(iv);
+      }, 500);
+    }
+  }
+
+  window.__KERO_AA = { load: load, save: save, isOn: function () { return state.on; }, selfApprove: selfApprove, approveAll: approveAll, mount: mount };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 1200); });
+  else setTimeout(boot, 1200);
+})();
+
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
 // question lives inside a lesson exam and the unit comprehensive exam pool. No separate button.
 (function () {
