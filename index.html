@@ -15517,7 +15517,7 @@ var L = REVQ[S].lessons[i];
     if (document.getElementById('keroNotifCss')) return;
     var s = document.createElement('style'); s.id = 'keroNotifCss';
     s.textContent =
-      '#' + BTN + '{position:relative;background:#1f1b1b;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:16px;cursor:pointer;line-height:1}' +
+      '#' + BTN + '{position:absolute;top:10px;left:10px;z-index:70;background:#1f1b1b;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:16px;cursor:pointer;line-height:1}' +
       '#' + BTN + ' .dot{position:absolute;top:-4px;left:-4px;min-width:17px;height:17px;border-radius:9px;background:#e05252;color:#fff;font-size:11px;line-height:17px;text-align:center;padding:0 4px;font-weight:bold;display:none}' +
       '#' + PANEL + '{position:fixed;inset:0;z-index:9990;background:rgba(10,8,8,.72);display:none;direction:rtl}' +
       '#' + PANEL + ' .sheet{position:absolute;top:0;left:0;right:0;max-height:78vh;overflow:auto;background:#161313;border-bottom:1px solid #2e2a2b;border-radius:0 0 18px 18px;padding:14px 14px 18px;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
@@ -15535,16 +15535,79 @@ var L = REVQ[S].lessons[i];
     document.head.appendChild(s);
   }
 
+  function visible(el) { try { return !!(el && el.offsetParent !== null && el.getClientRects().length); } catch (e) { return false; } }
+
+  function rects(el) { try { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; } catch (e) { return null; } }
+  function hits(a, b) { return !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b); }
+
+  function textRect(h1) {
+    try {
+      var rng = document.createRange();
+      rng.selectNodeContents(h1);
+      var r = rng.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    } catch (e) { return rects(h1); }
+  }
+
+  function fitTitle(b, head) {
+    var h1 = head.querySelector('h1');
+    if (!h1) return;
+    if (!h1.getAttribute('data-fs')) h1.setAttribute('data-fs', getComputedStyle(h1).fontSize || '24px');
+    var base = parseFloat(h1.getAttribute('data-fs')) || 24;
+    var br = rects(b);
+    if (!br) return;
+    h1.style.fontSize = base + 'px';
+    h1.style.paddingRight = '';
+    var tr = textRect(h1);
+    if (tr && !hits(br, tr)) return;
+    var pad = Math.max(0, Math.round((br.r - tr.l) + 10));
+    h1.style.paddingRight = pad + 'px';
+    tr = textRect(h1);
+    var size = base;
+    while (tr && hits(br, tr) && size > 17) {
+      size -= 1;
+      h1.style.fontSize = size + 'px';
+      tr = textRect(h1);
+    }
+  }
+
+  function place(b) {
+    try {
+      var head = document.querySelector('header');
+      if (head && b.parentNode !== head) head.appendChild(b);
+      b.style.position = 'absolute';
+      b.style.right = 'auto';
+      b.style.display = 'flex';
+      b.style.alignItems = 'center';
+      b.style.justifyContent = 'center';
+      var hr = head.getBoundingClientRect();
+      var W = 38, H = 34, gap = 6;
+      var cb = document.getElementById('keroColorBtn');
+      var cbr = cb ? rects(cb) : null;
+      var top = cbr ? Math.round(cbr.t - hr.top + ((cbr.b - cbr.t) - H) / 2) : 10;
+      if (top < 4) top = 10;
+      var left = cbr ? Math.round(cbr.l - hr.left - W - gap) : Math.round(hr.width - W - 10);
+      if (left < 4) left = 4;
+      b.style.left = left + 'px';
+      b.style.top = top + 'px';
+      fitTitle(b, head);
+    } catch (e) {}
+  }
+
   function button() {
     var b = document.getElementById(BTN);
-    if (b) return b;
-    var host = document.getElementById('topacct') || document.querySelector('header');
-    if (!host) return null;
-    b = document.createElement('button');
-    b.id = BTN; b.type = 'button'; b.title = 'الإشعارات'; b.setAttribute('aria-label', 'الإشعارات');
-    b.innerHTML = '🔔<span class="dot"></span>';
-    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); open(); };
-    if (host.id === 'topacct') host.insertBefore(b, host.firstChild); else host.appendChild(b);
+    var app = document.getElementById('app');
+    if (!b) {
+      var head = document.querySelector('header');
+      if (!head) return null;
+      b = document.createElement('button');
+      b.id = BTN; b.type = 'button'; b.title = 'الإشعارات'; b.setAttribute('aria-label', 'الإشعارات');
+      b.innerHTML = '🔔<span class="dot"></span>';
+      b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); open(); };
+      head.appendChild(b);
+    }
+    place(b);
+    try { b.style.display = (app && app.classList.contains('hidden')) ? 'none' : 'flex'; } catch (e) {}
     return b;
   }
 
@@ -15623,7 +15686,7 @@ var L = REVQ[S].lessons[i];
     var tries = 0;
     var iv = setInterval(function () {
       tries++;
-      if (button()) { clearInterval(iv); refresh(); setInterval(refresh, 60000); }
+      if (button()) { clearInterval(iv); refresh(); setInterval(refresh, 60000); setInterval(function () { try { button(); } catch (e) {} }, 2500); }
       else if (tries > 40) clearInterval(iv);
     }, 500);
   }
