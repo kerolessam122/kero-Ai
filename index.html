@@ -16203,7 +16203,7 @@ var L = REVQ[S].lessons[i];
     var c = document.getElementById('keroTmClock'); if (!c) return;
     c.textContent = st.swOn ? fmt(swElapsed()) : fmt(remain());
     var md = document.getElementById('keroTmMode');
-    if (md) md.textContent = st.swOn ? 'عداد تصاعدي' : (st.mode === 'break' ? 'استراحة ٥ دقايق' : 'وقت تركيز ' + (st.focusMin || 25) + ' دقيقة');
+    if (md) md.textContent = st.swOn ? 'عداد تصاعدي' : (st.mode === 'break' ? 'استراحة 5 دقايق' : 'وقت تركيز ' + (st.focusMin || 25) + ' دقايق');
     var tb = document.getElementById('keroTmTabT'), sb = document.getElementById('keroTmTabS');
     if (tb) tb.classList.toggle('on', !st.swOn);
     if (sb) sb.classList.toggle('on', !!st.swOn);
@@ -16218,7 +16218,7 @@ var L = REVQ[S].lessons[i];
     var chips = document.querySelectorAll('#keroTimerCard .tmPick button[data-m]');
     for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', Number(chips[i].getAttribute('data-m')) === (st.focusMin || 25));
     var t = document.getElementById('keroTmToday'); if (t) t.innerHTML = 'اليوم: <b>' + hhmm(st.log[ymd()] || 0) + '</b>';
-    var w = document.getElementById('keroTmWeek'); if (w) w.innerHTML = 'آخر ٧ أيام: <b>' + hhmm(weekMin()) + '</b>';
+    var w = document.getElementById('keroTmWeek'); if (w) w.innerHTML = 'آخر 7 أيام: <b>' + hhmm(weekMin()) + '</b>';
     var b = document.getElementById('keroTmStart');
     if (b) {
       if (st.swOn) b.textContent = swRun() ? 'إيقاف مؤقت' : (swElapsed() > 0 ? 'كمّل' : 'ابدأ');
@@ -16267,7 +16267,7 @@ var L = REVQ[S].lessons[i];
     if (st.mode === 'focus') { addMin((st.run && st.run.day) || ymd(), Math.round(FOCUS / 60)); st.mode = 'break'; }
     else { st.mode = 'focus'; }
     st.run = null; save(); render();
-    try { if (window.keroToast) keroToast(st.mode === 'break' ? 'خلصت جلسة تركيز 👏 خد استراحة ٥ دقايق' : 'خلصت الاستراحة، يلا نكمّل 💪'); } catch (e) {}
+    try { if (window.keroToast) keroToast(st.mode === 'break' ? 'خلصت جلسة تركيز 👏 خد استراحة 5 دقايق' : 'خلصت الاستراحة، يلا نكمّل 💪'); } catch (e) {}
   }
   function tick() {
     if (!st.swOn && st.run && st.run.startedAt && remain() <= 0) { done(); return; }
@@ -16282,7 +16282,7 @@ var L = REVQ[S].lessons[i];
     d.innerHTML = '<div class="tmTop"><div class="tmT">⏱️ مؤقّت الدراسة</div><div class="tmMode" id="keroTmMode"></div></div>' +
       '<div class="tmModeRow"><button type="button" id="keroTmTabT">مؤقّت</button><button type="button" id="keroTmTabS">عداد تصاعدي</button></div>' +
       '<div class="tmClock" id="keroTmClock">25:00</div>' +
-      '<div class="tmPick" id="keroTmPick"><button type="button" data-m="5">٥</button><button type="button" data-m="15">١٥</button><button type="button" data-m="25">٢٥</button><button type="button" data-m="45">٤٥</button><button type="button" data-m="60">٦٠</button><input id="keroTmMin" type="number" min="1" max="240" inputmode="numeric" placeholder="دقايق"><button type="button" class="tmSet" id="keroTmSet">ضبط</button></div>' +
+      '<div class="tmPick" id="keroTmPick"><button type="button" data-m="5">5</button><button type="button" data-m="15">15</button><button type="button" data-m="25">25</button><button type="button" data-m="45">45</button><button type="button" data-m="60">60</button><input id="keroTmMin" type="number" min="1" max="240" inputmode="numeric" placeholder="دقايق"><button type="button" class="tmSet" id="keroTmSet">ضبط</button></div>' +
       '<div class="tmBtns"><button class="pri" id="keroTmStart">ابدأ</button><button id="keroTmReset">إعادة</button><button id="keroTmFlip">استراحة / تركيز</button><button id="keroTmStop">إيقاف</button></div>' +
       '<div class="tmStats"><span id="keroTmToday"></span><span id="keroTmWeek"></span></div>';
     var daily = document.getElementById('keroDaily');
@@ -16327,6 +16327,7 @@ var L = REVQ[S].lessons[i];
   function place() {
     var hello = document.getElementById('hello'), app = document.getElementById('app');
     if (!hello || !app || hello.parentNode !== app) return;
+    if (document.body.classList.contains('keroHome')) return;
     var d = document.getElementById('keroDaily'), t = document.getElementById('keroTimerCard');
     if (d && !d.dataset.parked && d.previousElementSibling !== hello) app.insertBefore(d, hello.nextSibling);
     if (t && !t.dataset.parked && d && t.previousElementSibling !== d) app.insertBefore(t, d.nextSibling);
@@ -16903,6 +16904,9 @@ var L = REVQ[S].lessons[i];
       if (lblEl) lblEl.style.display = '';
       host.style.display = '';
       var pick = specNow();
+      var sig = pick + '|' + list.join(',');
+      if (host.__sig === sig && host.children.length) return;
+      host.__sig = sig;
       host.innerHTML = '';
       list.forEach(function (s) {
         var b = document.createElement('button');
@@ -22814,11 +22818,16 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   'footer a{font-weight:700!important}';
 
   // ---------- chat mode flag: read the real computed state, not just the class ----------
+  var chatBusy = false;
   function chatSync() {
-    var cv = document.getElementById('chatView');
-    if (!cv) return;
-    var on = getComputedStyle(cv).display !== 'none';
-    document.body.classList.toggle('keroChatOn', on);
+    if (chatBusy) return;
+    chatBusy = true;
+    try {
+      var cv = document.getElementById('chatView');
+      if (!cv) return;
+      var on = !cv.classList.contains('hidden') && cv.style.display !== 'none';
+      document.body.classList.toggle('keroChatOn', on);
+    } finally { chatBusy = false; }
   }
 
   // ---------- drawer order + group headings ----------
@@ -22942,7 +22951,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     libBtns();
     loginGuide();
     try {
-      new MutationObserver(chatSync).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+      var cv0 = document.getElementById('chatView');
+      if (cv0) new MutationObserver(chatSync).observe(cv0, { attributes: true, attributeFilter: ['class'] });
     } catch (e) {}
     setInterval(function () { chatSync(); organizeDrawer(); wrapLib(); libBtns(); loginGuide(); }, 900);
   }
@@ -23586,10 +23596,13 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       return ra - rb;
     });
     var guide = q('keroDrawerGuide');
-    kept.forEach(function (b) { dr.insertBefore(b, stash); });
+    var now = [].slice.call(dr.children).filter(function (c) { return c.tagName === 'BUTTON'; });
+    var same = now.length === kept.length && now.every(function (b, i) { return b === kept[i]; });
+    if (!same) { kept.forEach(function (b) { dr.insertBefore(b, stash); }); }
     if (guide && guide.parentNode !== dr) dr.insertBefore(guide, dr.firstChild);
-    [].slice.call(dr.querySelectorAll('.keroDrSec')).forEach(function (s) { if (s.parentNode) s.parentNode.removeChild(s); });
-    dr.setAttribute('data-tidy', '1');
+    var secs = [].slice.call(dr.querySelectorAll('.keroDrSec'));
+    if (secs.length) secs.forEach(function (s) { if (s.parentNode) s.parentNode.removeChild(s); });
+    if (dr.getAttribute('data-tidy') !== '1') dr.setAttribute('data-tidy', '1');
   }
 
   // ---------- تقييمي becomes the home of the tools ----------
@@ -23635,7 +23648,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   function syncMine() {
     var ev = q('evalCard'), c = q('keroMineCard');
     if (!ev || !c) return;
-    var on = !ev.classList.contains('hidden') && getComputedStyle(ev).display !== 'none';
+    var on = !ev.classList.contains('hidden') && ev.style.display !== 'none';
     c.classList.toggle('hidden', !on);
   }
 
@@ -23659,15 +23672,20 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var plan = q('keroPlanCard'), daily = q('keroDaily');
     if (plan && plan.parentNode !== app) app.appendChild(plan);
     var seq = [hello, pickCard, plan, daily].filter(Boolean);
-    var anchor = app.firstElementChild;
-    seq.forEach(function (n) { if (n.parentNode === app && n !== anchor) app.insertBefore(n, anchor); });
+    var okOrder = true;
+    for (var i = 0; i < seq.length; i++) { if (app.children[i] !== seq[i]) { okOrder = false; break; } }
+    if (!okOrder) {
+      for (var j = seq.length - 1; j >= 0; j--) {
+        if (seq[j].parentNode === app) app.insertBefore(seq[j], app.firstElementChild);
+      }
+    }
     var lib = q('lib');
     if (lib) {
       if (homeMode) { lib.classList.add('hidden'); lib.style.display = 'none'; }
       else if (!lib.classList.contains('hidden')) lib.style.display = '';
     }
     try {
-      var on = !!lib && !lib.classList.contains('hidden') && getComputedStyle(lib).display !== 'none';
+      var on = !!lib && !lib.classList.contains('hidden') && lib.style.display !== 'none';
       document.body.classList.toggle('keroLibOn', on);
     } catch (e) {}
   }
@@ -23806,7 +23824,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     }
     var name = val('name') || (q('acName') ? q('acName').value : '');
     var track = val('track') || '';
-    box.innerHTML = row('الاسم', name) + row('الشعبة', track) + row('الإيميل', cachedEmail || '—');
+    var html = row('الاسم', name) + row('الشعبة', track) + row('الإيميل', cachedEmail || '—');
+    if (box.__h !== html) { box.__h = html; box.innerHTML = html; }
   }
 
   // his own numbers: overall evaluation, then progress
@@ -23908,10 +23927,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var acctOrder = ['keroAcctInfo', 'keroAcctEditBtn', 'keroAcctEval', 'keroAcctSugg'];
     var h3o = ac.querySelector('h3');
     if (h3o && h3o.parentNode !== ac) ac.insertBefore(h3o, ac.firstChild);
-    acctOrder.forEach(function (id) {
-      var e = q(id);
-      if (e && e.parentNode === ac) ac.appendChild(e);
-    });
+    var want = acctOrder.map(function (id) { return q(id); }).filter(Boolean);
+    var cur = [].slice.call(ac.children).filter(function (c) { return want.indexOf(c) >= 0; });
+    var same = cur.length === want.length && cur.every(function (c, i) { return c === want[i]; });
+    if (!same) {
+      want.forEach(function (e) { if (e.parentNode === ac) ac.appendChild(e); });
+    }
     if (!q('keroAcctEditBtn')) {
       var b = document.createElement('button');
       b.id = 'keroAcctEditBtn';
@@ -24087,19 +24108,26 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     } catch (e) {}
   }
 
-  var t0 = Date.now();
-  function sync() {
-    if (signed()) unlock();
-    else lock(Date.now() - t0 > 700);
+  var t0 = Date.now(), lastSigned = null, booted = false;
+  function sync(force) {
+    var s = signed();
+    if (s === lastSigned && !force) return;
+    lastSigned = s;
+    if (s) unlock(); else lock(Date.now() - t0 > 700);
   }
 
   function boot() {
-    sync();
-    setInterval(sync, 800);
+    if (booted) return;
+    booted = true;
+    sync(true);
     try {
-      window.addEventListener('pageshow', function () { sync(); });
-      window.addEventListener('storage', function (ev) { if (!ev || !ev.key || ev.key === 'keroAuthUid') sync(); });
-      window.addEventListener('load', function () { setTimeout(sync, 60); });
+      setInterval(function () { sync(true); }, 900);
+      [300, 1000, 2600].forEach(function (d) { setTimeout(function () { sync(true); }, d); });
+      window.addEventListener('pageshow', function () { sync(true); });
+      window.addEventListener('storage', function (ev) { if (!ev || !ev.key || ev.key === 'keroAuthUid') sync(true); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(true); });
+      document.addEventListener('click', function () { setTimeout(function () { sync(); }, 0); }, true);
+      window.addEventListener('load', function () { setTimeout(function () { sync(true); }, 60); });
     } catch (e) {}
   }
 
