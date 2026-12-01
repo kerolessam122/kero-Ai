@@ -6,6 +6,7 @@ const TRACKS = ['الطب وعلوم الحياة', 'الهندسة وعلوم �
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MAX_MESSAGES = 10;
 const MAX_CHARS = 800;
+const MAX_CHARS_EXTRACT = 30000; // import mode: the whole file text must reach the model (chat keeps 800)
 const PER_MINUTE = 8;
 const OK_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGES = 2;
@@ -45,6 +46,23 @@ function systemPrompt(subject, track) {
   ].filter(Boolean).join('\n');
 }
 
+function extractPrompt(subject, unit, lesson, from, to) {
+  return [
+    'إنت أداة استخراج أسئلة. مهمتك تاخد الملف المرفق وترجّع أسئلة اختيار من متعدد بصيغة JSON بس.',
+    `المادة: ${subject}.` + (unit ? ` الوحدة: ${unit}.` : '') + (lesson ? ` الدرس: ${lesson}.` : ''),
+    `استخرج الأسئلة من رقم ${from} لرقم ${to} بس، بترتيب ظهورها في الملف. لو فيه أسئلة أكتر من كده متخرجهاش في الرد ده، بس احسبها في found.`,
+    'رجّع JSON بس، بدون أي كلام قبله أو بعده، وبدون ```، بالشكل ده بالظبط:',
+    '{"found": <العدد الكلي لأسئلة الاختيار من متعدد اللي شوفتها في الملف>، "questions": [{"stem": "نص السؤال", "opt1": "...", "opt2": "...", "opt3": "...", "opt4": "...", "correct": 0, "why": "ليه ده الصح"}]}',
+    'قواعد صارمة:',
+    '1. ممنوع أي كلام خارج JSON. ممنوع مقدمة أو خاتمة أو شرح أو سؤال للطالب.',
+    '2. كل سؤال لازم 4 اختيارات بالظبط. correct رقم من 0 لـ3 (0 يعني opt1 هو الصح).',
+    '3. why جملة قصيرة من نص الملف تشرح ليه ده الصح.',
+    '4. ممنوع تألف أسئلة أو اختيارات مش موجودة في الملف. لو مش متأكد من سؤال سيبه بره واحسبه في found.',
+    '5. اكتب بنفس لغة الملف ونفس صياغته.',
+    '6. لو الملف مفيهوش أسئلة اختيار من متعدد، رجّع {"found": 0, "questions": []}.',
+  ].filter(Boolean).join('\n');
+}
+
 function fail(res, status, message) {
   res.status(status).json({ error: message });
 }
@@ -64,7 +82,16 @@ module.exports = async (req, res) => {
   const images = body && body.images;
   const audio = body && body.audio;
   const file = body && body.file;
-  if (!SUBJECTS.includes(subject) || !Array.isArray(messages) || messages.length === 0) return fail(res, 400, 'بيانات غلط.');
+  const mode = body && body.mode;
+  const isExtract = mode === 'extract';
+  const unit = body && typeof body.unit === 'string' ? body.unit : '';
+  const lesson = body && typeof body.lesson === 'string' ? body.lesson : '';
+  const from = Math.max(1, (body && Number(body.from)) || 1);
+  const to = Math.max(from, (body && Number(body.to)) || (from + 7));
+  if (!Array.isArray(messages) || messages.length === 0) return fail(res, 400, 'بيانات غلط.');
+  if (isExtract) {
+    if (typeof subject !== 'string' || !subject.trim()) return fail(res, 400, 'بيانات غلط.');
+  } else if (!SUBJECTS.includes(subject)) return fail(res, 400, 'بيانات غلط.');
 
   if (images !== undefined) {
     if (!Array.isArray(images) || images.length === 0 || images.length > MAX_IMAGES) return fail(res, 400, 'ممكن تبعت صورة أو اتنين بحد أقصى.');
@@ -84,9 +111,11 @@ module.exports = async (req, res) => {
   const totalB64 = (images || []).reduce((s, im) => s + im.data.length, 0) + (audio && audio.data ? audio.data.length : 0) + (file && file.data ? file.data.length : 0);
   if (totalB64 > MAX_TOTAL_B64) return fail(res, 413, 'المرفقات كبيرة أوي. ابعت حاجة واحدة في المرة.');
 
-  const contents = messages.slice(-MAX_MESSAGES)
-    .filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string' && m.text.trim())
-    .map(m => ({ role: m.role, parts: [{ text: m.text.slice(0, MAX_CHARS) }] }));
+  const contents = isExtract
+    ? [{ role: 'user', parts: [{ text: String((messages[messages.length - 1] || {}).text || '').slice(0, MAX_CHARS_EXTRACT) }] }]
+    : messages.slice(-MAX_MESSAGES)
+      .filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string' && m.text.trim())
+      .map(m => ({ role: m.role, parts: [{ text: m.text.slice(0, MAX_CHARS) }] }));
   if (contents.length === 0 || contents[contents.length - 1].role !== 'user') return fail(res, 400, 'بيانات غلط.');
 
   const extraParts = [];
@@ -104,9 +133,9 @@ module.exports = async (req, res) => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt(subject, TRACKS.includes(track) ? track : '') }] },
+        systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, TRACKS.includes(track) ? track : '') }] },
         contents,
-        generationConfig: { maxOutputTokens: 1100, temperature: 0.6 },
+        generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 1100, temperature: 0.6 },
       }),
     });
   } catch (e) {
@@ -118,9 +147,11 @@ module.exports = async (req, res) => {
     return fail(res, 502, `Gemini رجّع خطأ (${upstream.status}).`);
   }
   const data = await upstream.json();
-  const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  const cand = (data.candidates || [])[0] || {};
+  const parts = (cand.content || {}).parts || [];
   const text = parts.map(p => p.text || '').join('').trim();
-  if (!text) return fail(res, 502, 'مجاش رد. جرب تسأل بطريقة تانية.');
+  if (!text) return fail(res, 502, isExtract ? 'مجاش رد من الموديل. جرب تاني.' : 'مجاش رد. جرب تسأل بطريقة تانية.');
+  if (isExtract) return res.status(200).json({ text, truncated: cand.finishReason === 'MAX_TOKENS' });
   res.status(200).json({ text });
 };
 
