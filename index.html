@@ -1743,7 +1743,7 @@ function startEssay(subj, li, items) {
   var ov = document.createElement('div'); ov.id = 'examOv';
   var card = document.createElement('div'); card.className = 'exCard';
   ov.appendChild(card); document.body.appendChild(ov);
-  var i = 0, last = '';
+  var i = 0, last = '', done = [];
   function esc3(s2) { return String(s2).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function head() { return '<div class="exTop"><div class="exT">✍️ سؤال مقالي ' + (i + 1) + ' من ' + items.length + '</div><button class="exX" type="button">إغلاق</button></div>'; }
   function bindX() { card.querySelector('.exX').onclick = function () { ov.remove(); }; }
@@ -1766,6 +1766,8 @@ function startEssay(subj, li, items) {
     var txt = ta.value || '';
     if (!txt.trim()) { ta.focus(); ta.placeholder = 'اكتب إجابتك الأول وبعدين اطلب التصحيح'; return; }
     last = txt;
+    done = done.filter(function (d0) { return d0.q !== it.q; });
+    done.push({ q: it.q, model: it.model, mine: txt, pts: it.points });
     var nt = ' ' + normAr(txt) + ' ';
     var got = 0;
     var rows = it.points.map(function (p) {
@@ -1784,7 +1786,10 @@ function startEssay(subj, li, items) {
       '</div>';
     bindX();
     card.querySelector('#esR').onclick = function () { showQ(); };
-    card.querySelector('#esN').onclick = function () { if (i + 1 < items.length) { i++; last = ''; showQ(); } else ov.remove(); };
+    card.querySelector('#esN').onclick = function () {
+      if (i + 1 < items.length) { i++; last = ''; showQ(); }
+      else { ov.remove(); try { if (window.__KERO_HIST) window.__KERO_HIST.add({ kind: 'essay', subj: subj, title: 'مقالي: ' + (li && li.t ? li.t : ''), items: done }); } catch (e) {} }
+    };
   }
   showQ();
 }
@@ -1872,6 +1877,7 @@ function startExam(subj, title, qs) {
       exs[subj + '|' + title] = { s: score, n: qs.length, ts: Date.now() };
       localStorage.setItem(EXK, JSON.stringify(exs));
     } catch (e) {}
+    try { if (window.__KERO_HIST) window.__KERO_HIST.add({ kind: 'mcq', subj: subj, title: title, s: score, n: qs.length, wrong: wrong }); } catch (e) {}
   }
   showQ();
 }
@@ -4917,6 +4923,313 @@ ADDE(S, T6, [
  { q: 'لماذا يستخدم الغواصون مخلوطًا من الأكسجين والنيتروجين بدل الأكسجين النقي؟ اشرح بالضغوط الجزئية.', model: 'مع زيادة العمق يرتفع الضغط الكلي، وبالتالي يرتفع الضغط الجزئي لكل غاز وفق الكسر المولي. والأكسجين النقي عند ضغط جزئي مرتفع يسبب تسممًا للأكسجين وتلفًا للرئة والجهاز العصبي. وبتخفيف الأكسجين بالنيتروجين يبقى ضغطه الجزئي في المدى الآمن، مع الحفاظ على ما يحتاجه الجسم. وتُعدَّل نسب المخلوط حسب العمق.', points: ['ارتفاع الضغط مع العمق', 'الضغط الجزئي = الكلي × الكسر', 'خطر الأكسجين النقي', 'تعديل النسب'], why: 'تطبيق من مقدمة الدرس.' },
  { q: 'مخلوط غازات ضغطه الكلي 2.0×10^5 Pa ويتكون من ثلاثة غازات كسورها المولية 0.5 و 0.3 و 0.2. احسب الضغط الجزئي لكل غاز.', model: 'الضغط الجزئي = الضغط الكلي × الكسر المولي: الأول 2.0×10^5 × 0.5 = 1.0×10^5 Pa، والثاني 6.0×10^4 Pa، والثالث 4.0×10^4 Pa. ومجموعها 2.0×10^5 Pa وهو الضغط الكلي، وهذا تحقق من صحة الحساب.', points: ['تطبيق الصيغة لكل غاز', 'الضغوط الثلاثة', 'التحقق بالجمع', 'تساوي المجموع مع الضغط الكلي'], why: 'يمارس الحساب والتحقق.' }
 ]);
+})();
+
+// Side menu + "الامتحانات" history page: every finished exam is saved per account (localStorage, namespaced by keroKey)
+(function () {
+  var HKEY = 'keroExHist';
+  var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function hkey() { try { return (window.keroKey ? window.keroKey(HKEY) : HKEY); } catch (e) { return HKEY; } }
+  function load() { try { var a = JSON.parse(localStorage.getItem(hkey()) || '[]'); return Object.prototype.toString.call(a) === '[object Array]' ? a : []; } catch (e) { return []; } }
+  function save(a) { try { localStorage.setItem(hkey(), JSON.stringify(a.slice(0, 80))); } catch (e) {} }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(ts) { var d = new Date(ts || Date.now()); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ' — ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function uid() { return 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  // one-time import of the old "last score" records so the page isn't empty for exams taken before this update
+  function seed() {
+    var a = load(); if (a.length) return;
+    try {
+      var old = JSON.parse(localStorage.getItem(window.keroKey ? window.keroKey('keroExam') : 'keroExam') || '{}');
+      var out = [];
+      Object.keys(old).forEach(function (k) {
+        var v = old[k] || {}, parts = String(k).split('|');
+        out.push({ id: uid() + out.length, ts: v.ts || Date.now(), kind: 'mcq', subj: parts[0] || '', title: parts[1] || k, s: v.s | 0, n: v.n | 0, wrong: null, seeded: true });
+      });
+      if (out.length) save(out.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); }));
+    } catch (e) {}
+  }
+
+  window.__KERO_HIST = {
+    add: function (rec) {
+      try {
+        var a = load(), e = { id: uid(), ts: Date.now(), kind: rec.kind === 'essay' ? 'essay' : 'mcq', subj: rec.subj || '', title: rec.title || '' };
+        if (e.kind === 'essay') {
+          e.items = (rec.items || []).map(function (it) { return { q: it.q || '', model: it.model || '', mine: it.mine || '', pts: it.pts || [] }; });
+          e.n = e.items.length;
+        } else {
+          e.s = rec.s | 0; e.n = rec.n | 0;
+          e.wrong = (rec.wrong || []).map(function (q) { var pk = (q._pick != null ? q._pick : (q.pick != null ? q.pick : null)); return { q: q.q, c: q.c || [], a: q.a, pick: pk, why: q.why || '' }; });
+        }
+        a.unshift(e); save(a); renderList('examsList'); renderList('myExamsList');
+      } catch (err) {}
+    },
+    list: load
+  };
+
+  var CSS = '' +
+    '#app nav{flex-wrap:wrap}' + '#app nav button{flex:1 1 30%;min-width:0;white-space:nowrap;font-size:13.5px}' +
+    '#keroMenuBtn{position:fixed;top:10px;left:10px;z-index:70;background:#2a2725;color:#f7f0f0;border:1px solid #3a3435;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:bold;line-height:1}' +
+    '#keroScrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9996;border:0;padding:0}' +
+    '#keroDrawer{position:fixed;top:0;right:0;height:100%;width:80%;max-width:320px;background:#171314;border-left:1px solid #3a3435;z-index:9997;padding:16px 14px;box-sizing:border-box;overflow-y:auto;transition:transform .2s ease}' +
+    '#keroDrawer.off{display:none}' + '@keyframes keroDrawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}' + '#keroDrawer:not(.off){animation:keroDrawerIn .18s ease}' +
+    '#keroDrawer h3{margin:4px 0 12px;font-size:17px;color:#f0b429}' +
+    '#keroDrawer button.dr{display:block;width:100%;text-align:right;background:#211b1c;border:1px solid #3a3435;color:#f7f0f0;border-radius:12px;padding:12px 14px;font-size:15px;margin:8px 0;cursor:pointer}' +
+    '#keroDrawer button.dr:active{border-color:#f0b429}' +
+    '#keroDrawer .dnote{font-size:12px;color:#b3a1a3;line-height:1.7;margin-top:12px}' +
+    '#examsCard .hrow,#myExamsCard .hrow{display:block;width:100%;text-align:right;background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:14px;padding:12px 14px;margin:9px 0;color:#f7f0f0 !important;cursor:pointer}' +
+    '#examsCard .hrow span,#myExamsCard .hrow span{display:block}' + '#examsCard .hrow .ht,#myExamsCard .hrow .ht{font-weight:bold;font-size:14.5px;line-height:1.6;color:#f7f0f0 !important}' +
+    '#examsCard .hrow .hm,#myExamsCard .hrow .hm{font-size:12px;color:#b3a1a3 !important;margin-top:4px;line-height:1.6}' +
+    '#examsCard .hrow .hs,#myExamsCard .hrow .hs{float:left;font-weight:bold;color:#f0b429 !important;font-size:13px;margin-top:2px;display:inline-block}' +
+    '#examsCard .hempty,#myExamsCard .hempty{background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
+    '#booksCard .bk{display:block;background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:12px 14px;margin:8px 0;color:#f7f0f0;text-decoration:none;font-size:14px;line-height:1.7}' +
+    '#booksCard .bk b{color:#f0b429;font-weight:bold;display:block;font-size:14.5px}' +
+    '#booksCard .bk span{display:block;font-size:12px;color:#b3a1a3;margin-top:2px}' +
+    '#booksCard .bgrp{font-size:13px;color:#b3a1a3;margin:12px 0 4px}' +
+    '#myExamsCard .hempty{margin-top:6px}' +
+    '#keroHistOv{position:fixed;inset:0;z-index:9998;background:#131013;color:#f7f0f0;padding:16px;overflow:auto;direction:rtl}' +
+    '#keroHistOv .hCard{max-width:520px;margin:0 auto}' +
+    '#keroHistOv .hTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}' +
+    '#keroHistOv .hT{font-weight:bold;font-size:15px}' +
+    '#keroHistOv .hX{background:#2a2725;color:#eee;border:0;border-radius:10px;padding:7px 14px;font-size:14px}' +
+    '#keroHistOv .hScore{text-align:center;font-size:40px;font-weight:bold;color:#f0b429;margin:12px 0 2px}' +
+    '#keroHistOv .hMeta{text-align:center;font-size:12.5px;color:#b3a1a3;margin-bottom:12px}' +
+    '#keroHistOv .hQ{background:#211b1c;border:1px solid #3a3435;border-radius:14px;padding:13px;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
+    '#keroHistOv .hQ .q{font-weight:bold;margin-bottom:6px}' +
+    '#keroHistOv .hQ .no{color:#e5484d}' +
+    '#keroHistOv .hQ .ok{color:#3fb950}' +
+    '#keroHistOv .hQ .why{color:#f0b429;font-size:12px;margin-top:6px;line-height:1.7}' +
+    '#keroHistOv .hQ .mine{background:#1c1a18;border:1px dashed #3a3435;border-radius:10px;padding:8px;margin-top:6px;font-size:13px;color:#d8cfd0}' +
+    '#keroHistOv .hNote{background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:12px;font-size:13px;line-height:1.8;color:#d8cfd0;margin-bottom:10px}';
+
+  function init() {
+    var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+    var app = document.getElementById('app');
+    if (app && !document.getElementById('keroMenuBtn')) {
+      var mb = document.createElement('button'); mb.id = 'keroMenuBtn'; mb.type = 'button'; mb.textContent = '☰ القائمة';
+      app.appendChild(mb);
+      mb.onclick = function () { openDrawer(true); };
+    }
+
+    var nav = document.querySelector('#app nav');
+    if (nav && !document.getElementById('tabE')) {
+      var tb = document.createElement('button'); tb.id = 'tabE'; tb.type = 'button'; tb.textContent = 'الامتحانات';
+      nav.appendChild(tb);
+      tb.onclick = function () { showExams(); };
+    }
+    var ab0 = document.getElementById('acctBtn');
+    if (ab0 && !ab0.__keroExBound) {
+      ab0.__keroExBound = 1;
+      ab0.addEventListener('click', function () {
+        setTimeout(function () {
+          var ac = document.getElementById('acct'); if (!ac) return;
+          var vis = !ac.classList.contains('hidden');
+          var mine = document.getElementById('myExamsCard');
+          if (mine) { mine.classList.toggle('hidden', !vis); if (vis) renderList('myExamsList'); }
+        }, 0);
+      });
+    }
+    ['tabLib', 'tabS', 'tabQ'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b && !b.__keroExBound) { b.__keroExBound = 1; b.addEventListener('click', function () { ['examsCard', 'myExamsCard', 'booksCard', 'acct'].forEach(function (id) { var c = document.getElementById(id); if (c) c.classList.add('hidden'); }); var t = document.getElementById('tabE'); if (t) t.classList.remove('on'); }); }
+    });
+
+    if (!document.getElementById('keroDrawer')) {
+      var scrim = document.createElement('button'); scrim.id = 'keroScrim'; scrim.className = 'hidden'; scrim.type = 'button'; scrim.setAttribute('aria-label', 'إغلاق القائمة');
+      scrim.onclick = function () { openDrawer(false); };
+      var dr = document.createElement('div'); dr.id = 'keroDrawer'; dr.className = 'off';
+      dr.innerHTML = '<h3>القائمة</h3>' +
+        '<button class="dr" type="button" data-act="acct">👤 حسابي</button>' +
+        '<button class="dr" type="button" data-act="books">📚 الكتب الخارجية</button>' +
+        '<button class="dr" type="button" data-act="lib">🏠 المكتبة</button>' +
+        '<button class="dr" type="button" data-act="sums">📝 الملخصات</button>' +
+        '<button class="dr" type="button" data-act="quiz">❓ أسئلة</button>' +
+        '<button class="dr" type="button" data-act="exams">🗂️ الامتحانات اللي عملتها</button>' +
+        '<button class="dr" type="button" data-act="chat">💬 المحادثة</button>' +
+        '<div class="dnote">امتحاناتك ونتايجها بتتحفظ في حسابك على الجهاز ده، وتقدر ترجع لأي امتحان وتشوف غلطاتك.</div>';
+      document.body.appendChild(scrim); document.body.appendChild(dr);
+      dr.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('button.dr') : null; if (!b) return;
+        var act = b.getAttribute('data-act'); openDrawer(false);
+        if (act === 'lib') { tab('lib'); }
+        else if (act === 'sums') { tab('sums'); }
+        else if (act === 'quiz') { tab('quiz'); }
+        else if (act === 'exams') { showExams(); }
+        else if (act === 'chat') { location.hash = '#chat'; route(); }
+        else if (act === 'acct') { showAcct(); }
+        else if (act === 'books') { showBooks(); }
+      });
+    }
+    seed();
+  }
+
+  function openDrawer(on) {
+    var dr = document.getElementById('keroDrawer'), sc = document.getElementById('keroScrim');
+    if (!dr || !sc) return;
+    dr.classList.toggle('off', !on); sc.classList.toggle('hidden', !on);
+  }
+
+  function ensureMyExams() {
+    var c = document.getElementById('myExamsCard');
+    if (c) return c;
+    c = document.createElement('div'); c.id = 'myExamsCard'; c.className = 'card hidden';
+    c.innerHTML = '<h3 style="margin-top:0">🗂️ امتحاناتي</h3>' +
+      '<p class="note" style="margin:0 0 10px">كل امتحان عملته محفوظ هنا — اضغط عليه تشوف الأسئلة اللي غلطت فيها والإجابة الصح.</p>' +
+      '<div id="myExamsList"></div>';
+    var ac = document.getElementById('acct');
+    if (ac && ac.parentNode) ac.parentNode.insertBefore(c, ac.nextSibling);
+    else { var app3 = document.getElementById('app'); if (app3) app3.appendChild(c); }
+    return c;
+  }
+
+  var BOOKS = [
+    ['الكيمياء — الجزء الأول (إنجليزي)', 'Chemistry-En-EB-part1.pdf'],
+    ['الكيمياء — الجزء الأول (عربي)', 'Chemistry-Ar-EB-part1.pdf'],
+    ['الرياضيات — الجزء الأول (إنجليزي)', 'Mathematics-En-EB-Part1.pdf'],
+    ['الرياضيات — الجزء الأول (عربي)', 'Mathematics-Ar-EB-Part1.pdf'],
+    ['الفيزياء — الجزء الأول (إنجليزي)', 'Physics-En-EB-Part1.pdf'],
+    ['الفيزياء — الجزء الأول (عربي)', 'Physics-Ar-EB-part1.pdf'],
+    ['اللغة الإنجليزية L1 — الجزء الأول', 'Eng-L1-EB-Part1.pdf'],
+    ['اللغة الإنجليزية L1 — الجزء الثاني', 'Eng-L1-EB-Part2.pdf'],
+    ['اللغة العربية — الجزء الأول', 'Arabic-EB-part1.pdf'],
+    ['اللغة العربية — الجزء الثاني', 'Arabic-EB-part2.pdf'],
+    ['إدارة الأعمال — الجزء الأول', 'Business-En-EB-Part1.pdf'],
+    ['المحاسبة — الجزء الأول (إنجليزي)', 'Accounting-En-EB-part1.pdf'],
+    ['المحاسبة — الجزء الأول (عربي)', 'Accuonting-Ar-EB-Part1.pdf'],
+    ['علم النفس — الجزء الأول', 'Psychology-EB-part1.pdf']
+  ];
+  function ensureBooks() {
+    var c = document.getElementById('booksCard');
+    if (c) return c;
+    c = document.createElement('div'); c.id = 'booksCard'; c.className = 'card hidden';
+    var base = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
+    var h = '<h3 style="margin-top:0">📚 الكتب الخارجية</h3>' +
+      '<p class="note" style="margin:0 0 6px">كتب وملازم بصيغة PDF تنزلها وتفتحها على الموبايل. دوس على أي كتاب يفتحلك في تاب جديد.</p>' +
+      '<div class="bgrp">كتب الوزارة — الجزء الأول</div>';
+    BOOKS.forEach(function (b) {
+      h += '<a class="bk" href="' + base + b[1] + '" target="_blank" rel="noopener"><b>' + b[0] + '</b><span>PDF — اضغط للتحميل</span></a>';
+    });
+    h += '<div class="bgrp">كتب وملازم خارجية</div>' +
+      '<div class="hempty">لسه مفيش كتب خارجية مرفوعة هنا. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في القسم ده.</div>';
+    c.innerHTML = h;
+    var quiz = document.getElementById('quiz');
+    if (quiz && quiz.parentNode) quiz.parentNode.insertBefore(c, quiz.nextSibling);
+    else { var app4 = document.getElementById('app'); if (app4) app4.appendChild(c); }
+    return c;
+  }
+
+  function ensureCard() {
+    var c = document.getElementById('examsCard');
+    if (c) return c;
+    c = document.createElement('div'); c.id = 'examsCard'; c.className = 'card hidden';
+    c.innerHTML = '<h3 style="margin-top:0">🗂️ الامتحانات اللي عملتها</h3>' +
+      '<p class="note" style="margin:0 0 10px">اضغط على أي امتحان تشوف الأسئلة اللي غلطت فيها والإجابة الصح.</p>' +
+      '<div id="examsList"></div>';
+    var quiz = document.getElementById('quiz');
+    if (quiz && quiz.parentNode) quiz.parentNode.insertBefore(c, quiz.nextSibling);
+    else { var app2 = document.getElementById('app'); if (app2) app2.appendChild(c); }
+    return c;
+  }
+
+  var CARDS = ['lib', 'sums', 'quiz', 'acct', 'examsCard', 'myExamsCard', 'booksCard'];
+  function hideAll(keep) {
+    CARDS.forEach(function (id) { if (id === keep) return; var e = document.getElementById(id); if (e) e.classList.add('hidden'); });
+    ['tabLib', 'tabS', 'tabQ', 'tabE'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
+  }
+  function showExams() {
+    var card = ensureCard();
+    hideAll('examsCard');
+    var t = document.getElementById('tabE'); if (t) t.classList.add('on');
+    card.classList.remove('hidden');
+    renderList('examsList');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function showAcct() {
+    hideAll('acct');
+    var ab = document.getElementById('acctBtn');
+    var ac = document.getElementById('acct');
+    if (ac) ac.classList.remove('hidden');
+    if (ab) { try { ab.click(); } catch (e) {} }
+    if (ac) ac.classList.remove('hidden');
+    var mine = ensureMyExams();
+    mine.classList.remove('hidden');
+    renderList('myExamsList');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function showBooks() {
+    hideAll('booksCard');
+    var c = ensureBooks();
+    c.classList.remove('hidden');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function renderList(target) {
+    var box = document.getElementById(target || 'examsList'); if (!box) return;
+    var a = load();
+    if (!a.length) {
+      box.innerHTML = '<div class="hempty">لسه معملتش أي امتحان. افتح أي درس واضغط <b>اختبر نفسك</b> أو <b>سؤال مقالي</b>، وبعد ما تخلص الامتحان هيتسجل هنا وتقدر ترجعله في أي وقت.</div>';
+      return;
+    }
+    var h = '';
+    a.forEach(function (e) {
+      var sc = e.kind === 'essay' ? ((e.n || 0) + ' مقالي') : ((e.s | 0) + ' / ' + (e.n | 0));
+      var kindTxt = e.kind === 'essay' ? 'امتحان مقالي' : 'امتحان اختيار من متعدد';
+      h += '<button class="hrow" type="button" data-id="' + esc(e.id) + '">' +
+        '<span class="hs">' + esc(sc) + '</span>' +
+        '<span class="ht">' + esc(e.title || 'امتحان') + '</span>' +
+        '<span class="hm">' + esc(e.subj || '') + ' • ' + kindTxt + ' • ' + esc(fmt(e.ts)) + '</span>' +
+        '</button>';
+    });
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.hrow'), function (b) {
+      b.onclick = function () { openDetail(b.getAttribute('data-id')); };
+    });
+  }
+
+  function openDetail(id) {
+    var a = load(), e = null;
+    for (var i = 0; i < a.length; i++) if (a[i].id === id) { e = a[i]; break; }
+    if (!e) return;
+    var old = document.getElementById('keroHistOv'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'keroHistOv';
+    var body = '';
+    if (e.kind === 'essay') {
+      body += '<div class="hScore">' + (e.n || 0) + '</div><div class="hMeta">' + esc(e.subj || '') + ' • ' + esc(fmt(e.ts)) + '</div>';
+      (e.items || []).forEach(function (it, k) {
+        body += '<div class="hQ"><div class="q">' + (k + 1) + '- ' + esc(it.q) + '</div>' +
+          (it.mine ? '<div class="mine"><b>إجابتك:</b><br>' + esc(it.mine) + '</div>' : '<div class="why">مكتبتش إجابة للسؤال ده.</div>') +
+          '<div class="ok" style="margin-top:6px"><b>الإجابة النموذجية:</b> ' + esc(it.model) + '</div>' +
+          (it.pts && it.pts.length ? '<div class="why">النقاط الأساسية: ' + it.pts.map(esc).join(' • ') + '</div>' : '') +
+          '</div>';
+      });
+    } else {
+      body += '<div class="hScore">' + (e.s | 0) + ' / ' + (e.n | 0) + '</div><div class="hMeta">' + esc(e.subj || '') + ' • ' + esc(fmt(e.ts)) + '</div>';
+      if (!e.wrong) {
+        body += '<div class="hNote">الامتحان ده اتعمل قبل ما نضيف سجل الغلطات، فمحفوظ منه النتيجة والتاريخ بس. أي امتحان جديد هيتسجل بكل تفاصيل الغلطات.</div>';
+      } else if (!e.wrong.length) {
+        body += '<div class="hNote">كل إجاباتك كانت صح في الامتحان ده 👏</div>';
+      } else {
+        body += '<div class="hNote">الأسئلة اللي غلطت فيها (' + e.wrong.length + '):</div>';
+        e.wrong.forEach(function (w, k) {
+          var mine = (w.pick == null || !w.c[w.pick]) ? '—' : w.c[w.pick];
+          var right = (w.a == null || !w.c[w.a]) ? '—' : w.c[w.a];
+          body += '<div class="hQ"><div class="q">' + (k + 1) + '- ' + esc(w.q) + '</div>' +
+            '<div class="no">إجابتك: ' + esc(mine) + '</div>' +
+            '<div class="ok">الصح: ' + esc(right) + '</div>' +
+            (w.why ? '<div class="why">💡 ' + esc(w.why) + '</div>' : '') +
+            '</div>';
+        });
+      }
+    }
+    ov.innerHTML = '<div class="hCard"><div class="hTop"><div class="hT">' + esc(e.title || 'امتحان') + '</div><button class="hX" type="button">إغلاق</button></div>' + body + '</div>';
+    document.body.appendChild(ov);
+    ov.querySelector('.hX').onclick = function () { ov.remove(); };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.__KERO_EXAMS = { show: showExams, acct: showAcct, books: showBooks, render: renderList, detail: openDetail, drawer: openDrawer };
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
