@@ -7232,38 +7232,38 @@ ADDE(S, T13, [
 
   var CSS = '' +
     '#app nav{flex-wrap:wrap}' + '#app nav button{flex:1 1 30%;min-width:0;white-space:nowrap;font-size:13.5px}' +
-    '#keroMenuBtn{position:fixed;top:10px;left:10px;z-index:70;background:#2a2725;color:#f7f0f0;border:1px solid #3a3435;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:bold;line-height:1}' +
+    '#keroMenuBtn{position:fixed;top:10px;left:10px;z-index:70;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:bold;line-height:1}' +
     '#keroScrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9996;border:0;padding:0}' +
-    '#keroDrawer{position:fixed;top:0;right:0;height:100%;width:80%;max-width:320px;background:#171314;border-left:1px solid #3a3435;z-index:9997;padding:16px 14px;box-sizing:border-box;overflow-y:auto;transition:transform .2s ease}' +
+    '#keroDrawer{position:fixed;top:0;right:0;height:100%;width:80%;max-width:320px;background:var(--panel);border-left:1px solid var(--border);z-index:9997;padding:16px 14px;box-sizing:border-box;overflow-y:auto;transition:transform .2s ease}' +
     '#keroDrawer.off{display:none}' + '@keyframes keroDrawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}' + '#keroDrawer:not(.off){animation:keroDrawerIn .18s ease}' +
-    '#keroDrawer h3{margin:4px 0 12px;font-size:17px;color:#f0b429}' +
-    '#keroDrawer button.dr{display:block;width:100%;text-align:right;background:#211b1c;border:1px solid #3a3435;color:#f7f0f0;border-radius:12px;padding:12px 14px;font-size:15px;margin:8px 0;cursor:pointer}' +
-    '#keroDrawer button.dr:active{border-color:#f0b429}' +
-    '#keroDrawer .dnote{font-size:12px;color:#b3a1a3;line-height:1.7;margin-top:12px}' +
-    '#examsCard .hrow,#myExamsCard .hrow{display:block;width:100%;text-align:right;background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:14px;padding:12px 14px;margin:9px 0;color:#f7f0f0 !important;cursor:pointer}' +
-    '#examsCard .hrow span,#myExamsCard .hrow span{display:block}' + '#examsCard .hrow .ht,#myExamsCard .hrow .ht{font-weight:bold;font-size:14.5px;line-height:1.6;color:#f7f0f0 !important}' +
-    '#examsCard .hrow .hm,#myExamsCard .hrow .hm{font-size:12px;color:#b3a1a3 !important;margin-top:4px;line-height:1.6}' +
-    '#examsCard .hrow .hs,#myExamsCard .hrow .hs{float:left;font-weight:bold;color:#f0b429 !important;font-size:13px;margin-top:2px;display:inline-block;direction:ltr;unicode-bidi:isolate}' +
-    '#examsCard .hempty,#myExamsCard .hempty{background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
-    '#booksCard .bk{display:block;background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:12px 14px;margin:8px 0;color:#f7f0f0;text-decoration:none;font-size:14px;line-height:1.7}' +
-    '#booksCard .bk b{color:#f0b429;font-weight:bold;display:block;font-size:14.5px}' +
-    '#booksCard .bk span{display:block;font-size:12px;color:#b3a1a3;margin-top:2px}' +
-    '#booksCard .bgrp{font-size:13px;color:#b3a1a3;margin:12px 0 4px}' +
+    '#keroDrawer h3{margin:4px 0 12px;font-size:17px;color:var(--accent)}' +
+    '#keroDrawer button.dr{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;margin:8px 0;cursor:pointer}' +
+    '#keroDrawer button.dr:active{border-color:var(--accent)}' +
+    '#keroDrawer .dnote{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}' +
+    '#examsCard .hrow,#myExamsCard .hrow{display:block;width:100%;text-align:right;background:var(--card) !important;border:1px solid var(--border) !important;border-radius:14px;padding:12px 14px;margin:9px 0;color:var(--text) !important;cursor:pointer}' +
+    '#examsCard .hrow span,#myExamsCard .hrow span{display:block}' + '#examsCard .hrow .ht,#myExamsCard .hrow .ht{font-weight:bold;font-size:14.5px;line-height:1.6;color:var(--text) !important}' +
+    '#examsCard .hrow .hm,#myExamsCard .hrow .hm{font-size:12px;color:var(--muted) !important;margin-top:4px;line-height:1.6}' +
+    '#examsCard .hrow .hs,#myExamsCard .hrow .hs{float:left;font-weight:bold;color:var(--accent) !important;font-size:13px;margin-top:2px;display:inline-block;direction:ltr;unicode-bidi:isolate}' +
+    '#examsCard .hempty,#myExamsCard .hempty{background:var(--card) !important;border:1px solid var(--border) !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
+    '#booksCard .bk{display:block;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:8px 0;color:var(--text);text-decoration:none;font-size:14px;line-height:1.7}' +
+    '#booksCard .bk b{color:var(--accent);font-weight:bold;display:block;font-size:14.5px}' +
+    '#booksCard .bk span{display:block;font-size:12px;color:var(--muted);margin-top:2px}' +
+    '#booksCard .bgrp{font-size:13px;color:var(--muted);margin:12px 0 4px}' +
     '#myExamsCard .hempty{margin-top:6px}' +
-    '#keroHistOv{position:fixed;inset:0;z-index:9998;background:#131013;color:#f7f0f0;padding:16px;overflow:auto;direction:rtl}' +
+    '#keroHistOv{position:fixed;inset:0;z-index:9998;background:#131013;color:var(--text);padding:16px;overflow:auto;direction:rtl}' +
     '#keroHistOv .hCard{max-width:520px;margin:0 auto}' +
     '#keroHistOv .hTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}' +
     '#keroHistOv .hT{font-weight:bold;font-size:15px}' +
-    '#keroHistOv .hX{background:#2a2725;color:#eee;border:0;border-radius:10px;padding:7px 14px;font-size:14px}' +
-    '#keroHistOv .hScore{text-align:center;font-size:40px;font-weight:bold;color:#f0b429;margin:12px 0 2px};direction:ltr;unicode-bidi:isolate}' +
-    '#keroHistOv .hMeta{text-align:center;font-size:12.5px;color:#b3a1a3;margin-bottom:12px}' +
-    '#keroHistOv .hQ{background:#211b1c;border:1px solid #3a3435;border-radius:14px;padding:13px;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
+    '#keroHistOv .hX{background:var(--panel);color:#eee;border:0;border-radius:10px;padding:7px 14px;font-size:14px}' +
+    '#keroHistOv .hScore{text-align:center;font-size:40px;font-weight:bold;color:var(--accent);margin:12px 0 2px};direction:ltr;unicode-bidi:isolate}' +
+    '#keroHistOv .hMeta{text-align:center;font-size:12.5px;color:var(--muted);margin-bottom:12px}' +
+    '#keroHistOv .hQ{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:13px;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
     '#keroHistOv .hQ .q{font-weight:bold;margin-bottom:6px}' +
     '#keroHistOv .hQ .no{color:#e5484d}' +
     '#keroHistOv .hQ .ok{color:#3fb950}' +
-    '#keroHistOv .hQ .why{color:#f0b429;font-size:12px;margin-top:6px;line-height:1.7}' +
-    '#keroHistOv .hQ .mine{background:#1c1a18;border:1px dashed #3a3435;border-radius:10px;padding:8px;margin-top:6px;font-size:13px;color:#d8cfd0}' +
-    '#keroHistOv .hNote{background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:12px;font-size:13px;line-height:1.8;color:#d8cfd0;margin-bottom:10px}';
+    '#keroHistOv .hQ .why{color:var(--accent);font-size:12px;margin-top:6px;line-height:1.7}' +
+    '#keroHistOv .hQ .mine{background:#1c1a18;border:1px dashed var(--border);border-radius:10px;padding:8px;margin-top:6px;font-size:13px;color:#d8cfd0}' +
+    '#keroHistOv .hNote{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:13px;line-height:1.8;color:#d8cfd0;margin-bottom:10px}';
 
   function init() {
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -7304,7 +7304,7 @@ ADDE(S, T13, [
       var dr = document.createElement('div'); dr.id = 'keroDrawer'; dr.className = 'off';
       dr.innerHTML = '<h3>القائمة</h3>' +
         '<button class="dr" type="button" data-act="acct">👤 حسابي</button>' +
-        '<button class="dr" type="button" data-act="books">📚 الكتب الخارجية</button>' +
+        '<button class="dr" type="button" data-act="books">📚 الكتب</button>' +
         '<button class="dr" type="button" data-act="mist">🩹 غلطاتي</button>' +
         '<button class="dr" type="button" data-act="eval">📊 تقييمي</button>' +
         '<button class="dr" type="button" data-act="lib">🏠 المكتبة</button>' +
@@ -7381,14 +7381,14 @@ ADDE(S, T13, [
     if (c) return c;
     c = document.createElement('div'); c.id = 'booksCard'; c.className = 'card hidden';
     var base = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
-    var h = '<h3 style="margin-top:0">📚 الكتب الخارجية</h3>' +
+    var h = '<h3 style="margin-top:0">📚 الكتب</h3>' +
       '<p class="note" style="margin:0 0 6px">كتب وملازم بصيغة PDF تنزلها وتفتحها على الموبايل. دوس على أي كتاب يفتحلك في تاب جديد.</p>' +
-      '<div class="bgrp">كتب الوزارة — النسخة العربية أولًا</div>';
+      '<div class="bgrp">كتب الوزارة</div>';
     BOOKS.forEach(function (b) {
       h += '<a class="bk" href="' + base + b[1] + '" target="_blank" rel="noopener"><b>' + b[0] + '</b><span>PDF — اضغط للتحميل</span></a>';
     });
-    h += '<div class="bgrp">كتب وملازم خارجية</div>' +
-      '<div class="hempty">لسه مفيش كتب خارجية مرفوعة هنا. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في القسم ده.</div>';
+    h += '<div class="bgrp">كتب خارجية</div>' +
+      '<div class="hempty">لسه مفيش كتب خارجية هنا. الكتب اللي فوق كلها كتب وزارة. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في المجموعة دي.</div>';
     c.innerHTML = h;
     var quiz = document.getElementById('quiz');
     if (quiz && quiz.parentNode) quiz.parentNode.insertBefore(c, quiz.nextSibling);
@@ -7570,25 +7570,25 @@ ADDE(S, T13, [
   }
 
   var CSS = '' +
-    '#mistakesCard .mk{background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:14px;padding:13px;margin:10px 0}' +
-    '#mistakesCard .mk .mq{font-weight:bold;font-size:14.5px;line-height:1.9;color:#f7f0f0}' +
-    '#mistakesCard .mk .mmeta{font-size:12px;color:#b3a1a3;margin:4px 0 8px;line-height:1.7}' +
+    '#mistakesCard .mk{background:var(--card) !important;border:1px solid var(--border) !important;border-radius:14px;padding:13px;margin:10px 0}' +
+    '#mistakesCard .mk .mq{font-weight:bold;font-size:14.5px;line-height:1.9;color:var(--text)}' +
+    '#mistakesCard .mk .mmeta{font-size:12px;color:var(--muted);margin:4px 0 8px;line-height:1.7}' +
     '#mistakesCard .mk .mno{color:#e5484d;font-size:13.5px;line-height:1.8}' +
     '#mistakesCard .mk .mok{color:#3fb950;font-size:13.5px;line-height:1.8}' +
-    '#mistakesCard .mk .mwhy{color:#f0b429;font-size:12.5px;line-height:1.8;margin-top:6px}' +
+    '#mistakesCard .mk .mwhy{color:var(--accent);font-size:12.5px;line-height:1.8;margin-top:6px}' +
     '#mistakesCard .mk .mrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}' +
-    '#mistakesCard .mk .mrow button{flex:1 1 44%;background:#2a2725;border:1px solid #3a3435;color:#f7f0f0;border-radius:11px;padding:10px 8px;font-size:13px;cursor:pointer}' +
-    '#mistakesCard .mk .mrow button.go{background:#f0b429;color:#1a1614;border-color:#f0b429;font-weight:bold}' +
+    '#mistakesCard .mk .mrow button{flex:1 1 44%;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:11px;padding:10px 8px;font-size:13px;cursor:pointer}' +
+    '#mistakesCard .mk .mrow button.go{background:var(--accent);color:#1a1614;border-color:var(--accent);font-weight:bold}' +
     '#mistakesCard .mk .mrow button.ai{flex:1 1 100%}' +
-    '#mistakesCard .mk .aibox{background:#1c1a18;border:1px dashed #3a3435;border-radius:11px;padding:10px;margin-top:9px;font-size:13px;line-height:1.9;color:#e6dedf}' +
-    '#mistakesCard .sim{background:#1c1a18;border:1px dashed #3a3435;border-radius:12px;padding:11px;margin-top:10px}' +
-    '#mistakesCard .sim .sq{font-size:14px;line-height:1.9;margin-bottom:8px;color:#f7f0f0}' +
-    '#mistakesCard .sim .sc{display:block;width:100%;text-align:right;background:#211b1c;border:1px solid #3a3435;color:#f7f0f0;border-radius:10px;padding:10px;font-size:13.5px;margin:6px 0;line-height:1.7}' +
+    '#mistakesCard .mk .aibox{background:#1c1a18;border:1px dashed var(--border);border-radius:11px;padding:10px;margin-top:9px;font-size:13px;line-height:1.9;color:#e6dedf}' +
+    '#mistakesCard .sim{background:#1c1a18;border:1px dashed var(--border);border-radius:12px;padding:11px;margin-top:10px}' +
+    '#mistakesCard .sim .sq{font-size:14px;line-height:1.9;margin-bottom:8px;color:var(--text)}' +
+    '#mistakesCard .sim .sc{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:13.5px;margin:6px 0;line-height:1.7}' +
     '#mistakesCard .sim .sc.ok{border-color:#3fb950;color:#3fb950}' +
     '#mistakesCard .sim .sc.no{border-color:#e5484d;color:#e5484d}' +
     '#mistakesCard .sim .sfb{font-size:13px;line-height:1.8;margin-top:6px;color:#d8cfd0}' +
-    '#mistakesCard .hempty{background:#211b1c !important;border:1px solid #3a3435 !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
-    '#mistakesCard .mcount{font-size:12.5px;color:#b3a1a3;margin:0 0 10px}';
+    '#mistakesCard .hempty{background:var(--card) !important;border:1px solid var(--border) !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
+    '#mistakesCard .mcount{font-size:12.5px;color:var(--muted);margin:0 0 10px}';
 
   function ensureCard() {
     var c = document.getElementById('mistakesCard');
@@ -7873,27 +7873,27 @@ ADDE(S, T13, [
   }
 
   var CSS = '' +
-    '#evalCard .evBig{background:#211b1c;border:1px solid #3a3435;border-radius:16px;padding:16px;text-align:center;margin:10px 0}' +
-    '#evalCard .evNum{font-size:44px;font-weight:bold;color:#f0b429;line-height:1;direction:ltr;unicode-bidi:isolate}' +
-    '#evalCard .evSub{font-size:12.5px;color:#b3a1a3;margin-top:8px;line-height:1.8}' +
-    '#evalCard h4{font-size:14.5px;color:#f0b429;margin:18px 0 8px}' +
-    '#evalCard .evRow{background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:11px 13px;margin:8px 0}' +
-    '#evalCard .evRow .t{font-size:14px;font-weight:bold;color:#f7f0f0;line-height:1.7}' +
-    '#evalCard .evRow .m{font-size:12px;color:#b3a1a3;margin-top:4px;line-height:1.7}' +
+    '#evalCard .evBig{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center;margin:10px 0}' +
+    '#evalCard .evNum{font-size:44px;font-weight:bold;color:var(--accent);line-height:1;direction:ltr;unicode-bidi:isolate}' +
+    '#evalCard .evSub{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.8}' +
+    '#evalCard h4{font-size:14.5px;color:var(--accent);margin:18px 0 8px}' +
+    '#evalCard .evRow{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin:8px 0}' +
+    '#evalCard .evRow .t{font-size:14px;font-weight:bold;color:var(--text);line-height:1.7}' +
+    '#evalCard .evRow .m{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.7}' +
     '#evalCard .bar{height:7px;border-radius:6px;background:#2f2a29;margin-top:8px;overflow:hidden}' +
-    '#evalCard .bar i{display:block;height:100%;background:#f0b429}' +
-    '#evalCard .bar.low i{background:#e5484d}#evalCard .bar.mid i{background:#f0b429}#evalCard .bar.hi i{background:#3fb950}' +
+    '#evalCard .bar i{display:block;height:100%;background:var(--accent)}' +
+    '#evalCard .bar.low i{background:#e5484d}#evalCard .bar.mid i{background:var(--accent)}#evalCard .bar.hi i{background:#3fb950}' +
     '#evalCard .evUp{color:#3fb950;font-size:12px}#evalCard .evDown{color:#e5484d;font-size:12px}' +
-    '#evalCard .evTip{background:#211b1c;border:1px solid #3a3435;border-right:3px solid #f0b429;border-radius:12px;padding:12px 14px;margin:8px 0;font-size:13.5px;line-height:1.95;color:#e6dedf}' +
-    '#evalCard .evCta{display:block;width:100%;background:#f0b429;color:#1a1614;border:0;border-radius:12px;padding:13px;font-size:14.5px;font-weight:bold;margin-top:14px;cursor:pointer}' +
-    '#evalCard .exb{background:#211b1c;border:1px solid #3a3435;border-radius:13px;padding:12px 13px;margin:9px 0}' +
-    '#evalCard .exb .eh{font-size:14px;font-weight:bold;color:#f7f0f0;line-height:1.7}' +
-    '#evalCard .exb .em{font-size:12px;color:#b3a1a3;margin:4px 0 8px}' +
+    '#evalCard .evTip{background:var(--card);border:1px solid var(--border);border-right:3px solid var(--accent);border-radius:12px;padding:12px 14px;margin:8px 0;font-size:13.5px;line-height:1.95;color:#e6dedf}' +
+    '#evalCard .evCta{display:block;width:100%;background:var(--accent);color:#1a1614;border:0;border-radius:12px;padding:13px;font-size:14.5px;font-weight:bold;margin-top:14px;cursor:pointer}' +
+    '#evalCard .exb{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:12px 13px;margin:9px 0}' +
+    '#evalCard .exb .eh{font-size:14px;font-weight:bold;color:var(--text);line-height:1.7}' +
+    '#evalCard .exb .em{font-size:12px;color:var(--muted);margin:4px 0 8px}' +
     '#evalCard .exb .ok{color:#3fb950;font-size:13px;line-height:1.85}' +
     '#evalCard .exb .no{color:#e5484d;font-size:13px;line-height:1.85}' +
-    '#evalCard .exb .why{color:#f0b429;font-size:12.5px;line-height:1.85;margin-top:3px}' +
+    '#evalCard .exb .why{color:var(--accent);font-size:12.5px;line-height:1.85;margin-top:3px}' +
     '#evalCard .exb .q{font-size:13.5px;line-height:1.85;margin:8px 0 4px;color:#e6dedf}' +
-    '#evalCard .hempty{background:#211b1c;border:1px solid #3a3435;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0}';
+    '#evalCard .hempty{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0}';
 
   function ensureCard() {
     var c = document.getElementById('evalCard');
@@ -8123,7 +8123,7 @@ ADDE(S, T13, [
     var ac = document.getElementById('acct');
     if (ac && !document.getElementById('keroAcctOut')) {
       var sep = document.createElement('hr');
-      sep.style.cssText = 'border-color:#2a2725;margin:16px 0';
+      sep.style.cssText = 'border-color:var(--panel);margin:16px 0';
       var ab = document.createElement('button');
       ab.id = 'keroAcctOut'; ab.type = 'button'; ab.textContent = '🚪 تسجيل الخروج من الحساب';
       ab.onclick = function (ev) { ev.preventDefault(); out(); };
@@ -8200,18 +8200,18 @@ ADDE(S, T13, [
     var subs = (window.SUBJECTS || []).slice();
     var h = '<h3 style="margin-top:0">🗒️ دفتر ملاحظاتي</h3>' +
       '<p class="note" style="margin-top:0">ملاحظاتك هنا ليك لوحدك، محدش بيشوفها.</p>' +
-      '<select id="noteSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<select id="noteSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
       '<option value="">من غير مادة</option>' + subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
-      '<textarea id="noteBody" placeholder="اكتب ملاحظتك (قاعدة، فكرة، حاجة نسيتها...)" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:12px;padding:11px;font-family:inherit;font-size:14.5px;line-height:1.8"></textarea>' +
+      '<textarea id="noteBody" placeholder="اكتب ملاحظتك (قاعدة، فكرة، حاجة نسيتها...)" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:12px;padding:11px;font-family:inherit;font-size:14.5px;line-height:1.8"></textarea>' +
       '<button id="noteAdd" type="button" class="primary" style="width:100%;margin-top:8px;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold">حفظ الملاحظة</button>' +
       '<p id="noteMsg" style="margin:8px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p>';
     if (!NOTES.length) h += '<p class="note">مفيش ملاحظات لسه.</p>';
     else h += NOTES.map(function (n) {
       return '<div class="sItem" data-nid="' + esc(n.id) + '" style="background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.9;color:#ddd;white-space:pre-wrap">' +
-        (n.subj ? '<div style="color:#f0b429;font-size:12px;margin-bottom:4px">' + esc(n.subj) + '</div>' : '') +
+        (n.subj ? '<div style="color:var(--accent);font-size:12px;margin-bottom:4px">' + esc(n.subj) + '</div>' : '') +
         esc(n.body) +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">' +
-        '<span style="color:#9a8f90;font-size:11.5px">' + fmt(n.ts) + '</span>' +
+        '<span style="color:var(--muted);font-size:11.5px">' + fmt(n.ts) + '</span>' +
         '<button type="button" data-del="' + esc(n.id) + '" style="background:none;border:1px solid #5a2a2d;color:#ff8b8f;border-radius:8px;padding:4px 10px;font-family:inherit;font-size:12px;cursor:pointer">حذف</button></div></div>';
     }).join('');
     c.innerHTML = h;
@@ -8342,14 +8342,14 @@ ADDE(S, T13, [
       '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:#eee">' +
       '<span>أظهر اسمي في لوحة الشرف</span>' +
       '<input type="checkbox" id="boardOn"' + (on ? ' checked' : '') + ' style="width:24px;height:24px"></label>' +
-      '<div style="font-size:12.5px;color:#9a8f90;margin-top:6px;line-height:1.8">' + (on ? 'اسمك ظاهر للطلبة. تقدر تقفله في أي وقت.' : 'اسمك مش ظاهر لحد. لوحة الشرف اختيارية.') + '</div>' +
-      '<div style="font-size:12.5px;color:#f0b429;margin-top:6px">نقطك: ' + p.points + ' من ' + p.exams + ' امتحان</div></div>';
+      '<div style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.8">' + (on ? 'اسمك ظاهر للطلبة. تقدر تقفله في أي وقت.' : 'اسمك مش ظاهر لحد. لوحة الشرف اختيارية.') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--accent);margin-top:6px">نقطك: ' + p.points + ' من ' + p.exams + ' امتحان</div></div>';
     if (!rows.length) h += '<p class="note">مفيش حد في اللوحة لسه. لو شغّلت اسمك هتكون أول واحد.</p>';
     else h += rows.map(function (r, i) {
       var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '.'));
       return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:6px">' +
         '<span style="font-size:14px;color:#eee">' + medal + ' ' + esc(r.name || 'طالب') + '</span>' +
-        '<span style="font-size:13px;color:#f0b429;font-weight:bold">' + (r.points | 0) + '</span></div>';
+        '<span style="font-size:13px;color:var(--accent);font-weight:bold">' + (r.points | 0) + '</span></div>';
     }).join('');
     c.innerHTML = h;
     var box = document.getElementById('boardOn');
@@ -8417,14 +8417,14 @@ ADDE(S, T13, [
   var CSS = '' +
     '#keroFlash{position:fixed;inset:0;z-index:9996;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
     '#keroFlash .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
-    '#keroFlash .hd b{font-size:18px;color:#f0b429}' +
-    '#keroFlash .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
-    '#keroFlash .fcard{background:#1b1a19;border:1px solid #3a3435;border-radius:16px;padding:16px;min-height:180px;font-size:15px;line-height:1.9;white-space:pre-wrap}' +
-    '#keroFlash .fmeta{color:#9a8f90;font-size:12px;margin:10px 0 0}' +
+    '#keroFlash .hd b{font-size:18px;color:var(--accent)}' +
+    '#keroFlash .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroFlash .fcard{background:#1b1a19;border:1px solid var(--border);border-radius:16px;padding:16px;min-height:180px;font-size:15px;line-height:1.9;white-space:pre-wrap}' +
+    '#keroFlash .fmeta{color:var(--muted);font-size:12px;margin:10px 0 0}' +
     '#keroFlash .fopts{margin-top:10px;font-size:13.5px;color:#cfc9c9;line-height:1.9}' +
     '#keroFlash .fans{margin-top:12px;padding:10px;border-radius:12px;background:#10251a;border:1px solid #245c33;color:#9ae6b4;font-size:13.5px;line-height:1.9;white-space:pre-wrap}' +
     '#keroFlash .frow{display:flex;gap:8px;margin-top:14px}' +
-    '#keroFlash .frow button{flex:1;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;border:1px solid #3a3435;background:#2a2725;color:#eee}' +
+    '#keroFlash .frow button{flex:1;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;border:1px solid var(--border);background:var(--panel);color:#eee}' +
     '#keroFlash .frow .ok{background:#12351f;border-color:#245c33;color:#3fb950}' +
     '#keroFlash .frow .later{background:#2a1b1c;border-color:#5a2a2d;color:#ff8b8f}';
 
@@ -8443,7 +8443,7 @@ ADDE(S, T13, [
     var o = overlay();
     if (!queue.length) {
       o.innerHTML = '<div class="hd"><b>🃏 كروت الحفظ</b><button class="cl" type="button" id="keroFlashX">إغلاق</button></div>' +
-        '<div class="fcard" style="text-align:center;color:#9a8f90">مفيش كروت دلوقتي. اعمل امتحان وتغلط في أسئلة، وهتلاقيها هنا.</div>';
+        '<div class="fcard" style="text-align:center;color:var(--muted)">مفيش كروت دلوقتي. اعمل امتحان وتغلط في أسئلة، وهتلاقيها هنا.</div>';
       o.querySelector('#keroFlashX').onclick = function () { o.style.display = 'none'; };
       return;
     }
@@ -8487,7 +8487,7 @@ ADDE(S, T13, [
     if (!host || document.getElementById('keroFlashBtn')) return;
     var b = document.createElement('button');
     b.id = 'keroFlashBtn'; b.type = 'button'; b.textContent = '🃏 كروت حفظ من غلطاتك';
-    b.style.cssText = 'width:100%;margin:0 0 12px;background:#2a2725;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.style.cssText = 'width:100%;margin:0 0 12px;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
     b.onclick = function (ev) { ev.preventDefault(); start(); };
     host.insertBefore(b, host.firstChild);
   }
@@ -8582,7 +8582,7 @@ ADDE(S, T13, [
     var pct = total ? Math.round(score * 100 / total) : 0;
     var b = document.createElement('button');
     b.id = 'keroShareBtn'; b.type = 'button'; b.textContent = '📤 شارك نتيجتك صورة';
-    b.style.cssText = 'width:100%;margin-top:10px;background:#2a2725;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.style.cssText = 'width:100%;margin-top:10px;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
     b.onclick = function (ev) {
       ev.preventDefault(); ev.stopPropagation();
       try { shareOrSave(draw(title, score, total, pct, verdict), 'kero-result.png'); } catch (e) {}
@@ -8740,35 +8740,35 @@ ADDE(S, T13, [
     var d = r.avg && r.prevAvg ? (r.avg - r.prevAvg) : 0;
     var arrow = d > 0 ? '▲ +' + d : (d < 0 ? '▼ ' + d : '');
     c.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
-        '<div style="font-size:13px;color:#f0b429;font-weight:bold">تقرير آخر ٧ أيام</div>' +
-        '<button type="button" id="keroRepOpen" style="background:none;border:1px solid rgba(240,180,41,.5);color:#f0b429;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">التفاصيل</button></div>' +
+        '<div style="font-size:13px;color:var(--accent);font-weight:bold">تقرير آخر ٧ أيام</div>' +
+        '<button type="button" id="keroRepOpen" style="background:none;border:1px solid rgba(240,180,41,.5);color:var(--accent);border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">التفاصيل</button></div>' +
       '<div style="display:flex;gap:8px;margin-bottom:8px">' +
         cell(r.exams, 'امتحانات') + cell(r.avg ? r.avg + '%' : '—', 'المتوسط' + (arrow ? ' ' + arrow : '')) + cell(r.tasks, 'مهام') + '</div>' +
-      '<div style="font-size:12.5px;color:var(--muted,#9a8f90);line-height:1.9">أيام مذاكرة: ' + r.studyDays + ' من ٧ • امتحانات تأكيد: ' + r.verify + (r.best ? ' • أقوى مادة: ' + esc(r.best.subj) : '') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--muted,var(--muted));line-height:1.9">أيام مذاكرة: ' + r.studyDays + ' من ٧ • امتحانات تأكيد: ' + r.verify + (r.best ? ' • أقوى مادة: ' + esc(r.best.subj) : '') + '</div>' +
       '<div style="font-size:13px;line-height:1.9;margin-top:6px">' + esc(line(r)) + '</div>';
     var b = c.querySelector('#keroRepOpen');
     if (b) b.onclick = function () { open(); };
   }
   function cell(v, t) {
     return '<div style="flex:1;min-width:0;background:rgba(0,0,0,.25);border-radius:10px;padding:8px;text-align:center">' +
-      '<div style="font-size:16px;font-weight:bold;color:#f0b429">' + esc(v) + '</div>' +
-      '<div style="font-size:11.5px;color:var(--muted,#9a8f90);margin-top:2px">' + esc(t) + '</div></div>';
+      '<div style="font-size:16px;font-weight:bold;color:var(--accent)">' + esc(v) + '</div>' +
+      '<div style="font-size:11.5px;color:var(--muted,var(--muted));margin-top:2px">' + esc(t) + '</div></div>';
   }
 
   var CSS = '#keroReportFull{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
     '#keroReportFull .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
-    '#keroReportFull .hd b{font-size:17px;color:#f0b429}' +
-    '#keroReportFull .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
-    '#keroReportFull .rp{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
-    '#keroReportFull .rp b{color:#f0b429}' +
+    '#keroReportFull .hd b{font-size:17px;color:var(--accent)}' +
+    '#keroReportFull .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroReportFull .rp{background:#1b1a19;border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
+    '#keroReportFull .rp b{color:var(--accent)}' +
     '#keroReportFull .bars{display:flex;align-items:flex-end;gap:6px;height:78px;margin:6px 0 4px}' +
-    '#keroReportFull .bar{flex:1;background:#2a2725;border-radius:6px 6px 0 0;position:relative;height:100%}' +
-    '#keroReportFull .bar i{position:absolute;left:0;right:0;bottom:0;background:#f0b429;border-radius:6px 6px 0 0;display:block}' +
-    '#keroReportFull .bl{display:flex;gap:6px;font-size:10.5px;color:#9a8f90}' +
+    '#keroReportFull .bar{flex:1;background:var(--panel);border-radius:6px 6px 0 0;position:relative;height:100%}' +
+    '#keroReportFull .bar i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:6px 6px 0 0;display:block}' +
+    '#keroReportFull .bl{display:flex;gap:6px;font-size:10.5px;color:var(--muted)}' +
     '#keroReportFull .bl span{flex:1;text-align:center}' +
     '#keroReportFull table{width:100%;border-collapse:collapse;font-size:12.5px}' +
-    '#keroReportFull td{padding:7px 4px;border-bottom:1px solid #2a2725;text-align:right}' +
-    '#keroReportFull td.n{color:#f0b429;font-weight:bold;direction:ltr;unicode-bidi:isolate}';
+    '#keroReportFull td{padding:7px 4px;border-bottom:1px solid var(--panel);text-align:right}' +
+    '#keroReportFull td.n{color:var(--accent);font-weight:bold;direction:ltr;unicode-bidi:isolate}';
 
   function open() {
     var o = document.getElementById(FULL);
@@ -8784,7 +8784,7 @@ ADDE(S, T13, [
     var labels = r.days.map(function (x) { return '<span>' + esc(x.label) + '</span>'; }).join('');
     var rows = r.rows.length ? '<table><tr><td><b>المادة</b></td><td class="n"><b>امتحانات</b></td><td class="n"><b>المتوسط</b></td><td class="n"><b>مهام</b></td></tr>' +
       r.rows.map(function (x) { return '<tr><td>' + esc(x.subj) + '</td><td class="n">' + x.c + '</td><td class="n">' + pct(x.s, x.n) + '%</td><td class="n">' + x.tasks + '</td></tr>'; }).join('') + '</table>'
-      : '<div style="color:#9a8f90">مفيش امتحانات مسجلة الأسبوع ده.</div>';
+      : '<div style="color:var(--muted)">مفيش امتحانات مسجلة الأسبوع ده.</div>';
     o.innerHTML = '<div class="hd"><b>تقرير آخر ٧ أيام</b><button class="cl" type="button" id="keroRepX">إغلاق</button></div>' +
       '<div class="rp"><b>الملخص:</b><br>' + esc(line(r)) + '</div>' +
       '<div class="rp"><b>أرقام الأسبوع</b><br>' +
@@ -8902,22 +8902,22 @@ ADDE(S, T13, [
       (fresh.length ? '<div style="font-size:13px;line-height:1.9;color:#9ae6b4;margin-bottom:4px">مبروك! ' + (fresh.length > 1 ? 'خدت ' + fresh.length + ' شهادات جديدة، آخرها: ' : 'خدت شهادة جديدة: ') + esc(fresh[fresh.length - 1].sub) + '</div>' : '') +
       (list.length
         ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + list.slice(-4).map(function (x) { return '<span style="font-size:11.5px;background:rgba(0,0,0,.25);border-radius:8px;padding:5px 8px;color:#cfc7c2">' + esc(x.sub) + '</span>'; }).join('') + '</div>'
-        : '<div style="font-size:13px;line-height:1.9;color:var(--muted,#9a8f90)">لسه مفيش شهادة. أول شهادة عندك بعد ٧ أيام مذاكرة متواصلة.</div>');
+        : '<div style="font-size:13px;line-height:1.9;color:var(--muted,var(--muted))">لسه مفيش شهادة. أول شهادة عندك بعد ٧ أيام مذاكرة متواصلة.</div>');
     var b = c.querySelector('#keroCertOpen');
     if (b) b.onclick = function () { open(); };
   }
 
   var CSS = '#keroCertPage{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
     '#keroCertPage .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}' +
-    '#keroCertPage .hd b{font-size:17px;color:#f0b429}' +
-    '#keroCertPage .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
-    '#keroCertPage .cRow{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
+    '#keroCertPage .hd b{font-size:17px;color:var(--accent)}' +
+    '#keroCertPage .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroCertPage .cRow{background:#1b1a19;border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;font-size:13.5px;line-height:1.9}' +
     '#keroCertPage .cRow.lock{opacity:.6}' +
-    '#keroCertPage .cRow .ct{font-weight:bold;color:#f0b429;font-size:14.5px}' +
-    '#keroCertPage .cRow .cm{font-size:12.5px;color:#9a8f90}' +
+    '#keroCertPage .cRow .ct{font-weight:bold;color:var(--accent);font-size:14.5px}' +
+    '#keroCertPage .cRow .cm{font-size:12.5px;color:var(--muted)}' +
     '#keroCertPage .cBtn{width:100%;margin-top:8px;background:#3fb950;color:#08130b;border:0;border-radius:12px;padding:11px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer}' +
-    '#keroCertPage .gh{font-size:12.5px;color:#9a8f90;margin:14px 0 8px}' +
-    '#keroCertPage img.ctImg{width:100%;border-radius:12px;margin-top:8px;border:1px solid #3a3435;display:block}';
+    '#keroCertPage .gh{font-size:12.5px;color:var(--muted);margin:14px 0 8px}' +
+    '#keroCertPage img.ctImg{width:100%;border-radius:12px;margin-top:8px;border:1px solid var(--border);display:block}';
 
   // the image itself: ivory paper, gold foil frame, embossed seal with ribbon, signature, stamp
   var ACCENT = { streak: '#8f6a12', verify: '#1c6349', subj: '#4f3886', comp: '#8f2a3e' };
@@ -9224,11 +9224,11 @@ ADDE(S, T13, [
   var CSS = '' +
     '#app nav{display:none!important}' +
     '#openChat{display:none!important}' +
-    '#keroBack{display:block;width:100%;margin:6px 0 12px;background:#2a2725;border:1px solid #3a3435;color:#f7f0f0;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;text-align:right}' +
+    '#keroBack{display:block;width:100%;margin:6px 0 12px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;text-align:right}' +
     '#keroBack:hover{border-color:var(--accent2)}' +
     '#keroPageBtns{display:flex;gap:8px;margin:16px 0 6px}' +
     '#keroPageBtns button{flex:1 1 0;min-width:0;background:var(--accent);border:1px solid var(--accent);color:#fff;border-radius:12px;padding:13px 8px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;text-align:center;white-space:nowrap}' +
-    '#keroPageBtns #keroSuggBtn{background:#2a2725;border-color:#3a3435;color:#f0b429}' +
+    '#keroPageBtns #keroSuggBtn{background:var(--panel);border-color:var(--border);color:var(--accent)}' +
     '#keroPageBtns button:hover{filter:brightness(1.1)}' +
     '#keroPageBtns #keroChatBtn{display:block;width:auto;margin:0;font-size:14px;padding:13px 8px}' +
     '#keroChatBtn:hover{filter:brightness(1.1)}' +
@@ -9423,13 +9423,13 @@ ADDE(S, T13, [
     '#' + PANEL + '{position:fixed;inset:0;z-index:9998;background:#12100f;color:#eee;padding:16px 14px 40px;overflow:auto;direction:rtl;display:none}' +
     '#' + PANEL + ' .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}' +
     '#' + PANEL + ' .hd b{font-size:20px;color:#ff6b6b}' +
-    '#' + PANEL + ' .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-size:15px;font-family:inherit}' +
-    '#' + PANEL + ' .sub{color:#9a8f90;font-size:13px;line-height:1.8;margin-bottom:12px}' +
+    '#' + PANEL + ' .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-size:15px;font-family:inherit}' +
+    '#' + PANEL + ' .sub{color:var(--muted);font-size:13px;line-height:1.8;margin-bottom:12px}' +
     '#' + PANEL + ' .card{background:#1c1a18;border:1px solid #2f2a29;border-radius:14px;padding:12px;margin-bottom:12px}' +
     '#' + PANEL + ' .card h4{margin:0 0 8px;font-size:16px;color:#f5b400}' +
     '#' + PANEL + ' .cmp{display:flex;gap:8px;align-items:stretch;margin:8px 0}' +
     '#' + PANEL + ' .box{flex:1;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;text-align:center}' +
-    '#' + PANEL + ' .box .lbl{font-size:12px;color:#9a8f90}' +
+    '#' + PANEL + ' .box .lbl{font-size:12px;color:var(--muted)}' +
     '#' + PANEL + ' .box .val{font-size:24px;font-weight:bold;margin-top:4px}' +
     '#' + PANEL + ' .box.was .val{color:#b9b1b2}' +
     '#' + PANEL + ' .box.now .val{color:#3fb950}' +
@@ -9437,12 +9437,12 @@ ADDE(S, T13, [
     '#' + PANEL + ' .box.now.same .val{color:#f5b400}' +
     '#' + PANEL + ' .delta{text-align:center;font-size:14px;font-weight:bold;margin:6px 0 2px}' +
     '#' + PANEL + ' .delta.up{color:#3fb950}' + '#' + PANEL + ' .delta.down{color:#e5484d}' + '#' + PANEL + ' .delta.same{color:#f5b400}' +
-    '#' + PANEL + ' .bar{height:8px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:8px}' +
+    '#' + PANEL + ' .bar{height:8px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:8px}' +
     '#' + PANEL + ' .bar i{display:block;height:100%;background:#3fb950}' +
     '#' + PANEL + ' .bar i.was{background:#6b6263}' +
     '#' + PANEL + ' .les{font-size:14px;line-height:1.9;border-top:1px dashed #2f2a29;padding-top:8px;margin-top:8px;color:#ddd}' +
-    '#' + PANEL + ' .les .nm{color:#f0b429}' +
-    '#' + PANEL + ' .em{color:#c9bfc0;line-height:1.9;background:#1c1a18;border:1px dashed #3a3435;border-radius:12px;padding:12px;font-size:14px}';
+    '#' + PANEL + ' .les .nm{color:var(--accent)}' +
+    '#' + PANEL + ' .em{color:#c9bfc0;line-height:1.9;background:#1c1a18;border:1px dashed var(--border);border-radius:12px;padding:12px;font-size:14px}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function pct(r) { var n = r.n | 0; return n > 0 ? Math.round((r.s | 0) * 100 / n) : 0; }
@@ -9558,16 +9558,16 @@ ADDE(S, T13, [
   var SB = function () { return window.KERO_SUPABASE || {}; };
 
   var CSS = '' +
-    '.suggBox textarea{width:100%;box-sizing:border-box;min-height:120px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;line-height:1.8;resize:vertical}' +
+    '.suggBox textarea{width:100%;box-sizing:border-box;min-height:120px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:12px;padding:12px;font-family:inherit;font-size:15px;line-height:1.8;resize:vertical}' +
     '.suggBox .sSend{width:100%;margin-top:10px;background:var(--accent,#e5484d);color:#fff;border:1px solid var(--accent,#e5484d);border-radius:12px;padding:13px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}' +
     '.suggBox .sMsg{margin:10px 0 0;font-size:13.5px;line-height:1.8;color:#3fb950;min-height:20px}' +
     '.suggBox .sMsg.err{color:#e5484d}' +
     '.suggBox .sItem{background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.8;color:#ddd}' +
-    '.suggBox .sItem .d{color:#9a8f90;font-size:12px;margin-top:4px}' +
+    '.suggBox .sItem .d{color:var(--muted);font-size:12px;margin-top:4px}' +
     '#keroSuggOv{position:fixed;inset:0;z-index:9997;background:#12100f;color:#eee;padding:16px 14px 40px;overflow:auto;direction:rtl;display:none}' +
     '#keroSuggOv .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
     '#keroSuggOv .hd b{font-size:19px;color:#ff6b6b}' +
-    '#keroSuggOv .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-size:15px;font-family:inherit}';
+    '#keroSuggOv .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-size:15px;font-family:inherit}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function key() { try { return window.keroKey ? keroKey(LOCAL) : LOCAL; } catch (e) { return LOCAL; } }
@@ -9589,7 +9589,7 @@ ADDE(S, T13, [
     var box = document.getElementById(prefix + 'List');
     if (!box) return;
     var a = rd().slice().reverse();
-    box.innerHTML = a.length ? '<h4 style="margin:14px 0 8px;font-size:15px;color:#f0b429">اللي بعته قبل كده</h4>' +
+    box.innerHTML = a.length ? '<h4 style="margin:14px 0 8px;font-size:15px;color:var(--accent)">اللي بعته قبل كده</h4>' +
       a.map(function (s) { return '<div class="sItem">' + esc(s.body) + '<div class="d">' + fmt(s.ts) + (s.synced ? '' : ' • محفوظ على الجهاز') + '</div></div>'; }).join('') : '';
     try { if (window.__KERO_REPLY) window.__KERO_REPLY.fill(prefix); } catch (e) {}
   }
@@ -9679,7 +9679,7 @@ ADDE(S, T13, [
     o = document.createElement('div');
     o.id = 'keroSuggOv';
     o.innerHTML = '<style>' + CSS + '</style><div class="hd"><b>📝 مقترحات</b><button class="cl" type="button" id="keroSuggClose">إغلاق</button></div>' +
-      '<p style="font-size:13px;color:#9a8f90;line-height:1.8;margin:0 0 10px">اكتب أي حاجة عايزها تتضاف أو تتغير في الموقع. مش محتاج تسجل دخول.</p>' + form('suggOv');
+      '<p style="font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 10px">اكتب أي حاجة عايزها تتضاف أو تتغير في الموقع. مش محتاج تسجل دخول.</p>' + form('suggOv');
     document.body.appendChild(o);
     o.querySelector('#keroSuggClose').onclick = function () { o.style.display = 'none'; };
     bind('suggOv');
@@ -9707,7 +9707,7 @@ ADDE(S, T13, [
     if (!lg || document.getElementById('keroSuggLoginBtn')) return;
     var b = document.createElement('button');
     b.id = 'keroSuggLoginBtn'; b.type = 'button'; b.textContent = '📝 عندك اقتراح أو حاجة عايز تتغير؟ اكتبها هنا';
-    b.style.cssText = 'width:100%;margin-top:12px;background:#2a2725;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.style.cssText = 'width:100%;margin-top:12px;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:12px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
     b.onclick = function (ev) { ev.preventDefault(); open(); };
     lg.appendChild(b);
   }
@@ -9763,9 +9763,9 @@ ADDE(S, T13, [
       if (r.ok) rows = await r.json();
     } catch (e) { return; }
     if (!Array.isArray(rows) || !rows.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<h4 style="margin:14px 0 8px;font-size:15px;color:#f0b429">ردود الإدارة</h4>' + rows.map(function (s) {
+    box.innerHTML = '<h4 style="margin:14px 0 8px;font-size:15px;color:var(--accent)">ردود الإدارة</h4>' + rows.map(function (s) {
       return '<div class="sItem" style="border-color:#245c33">' +
-        '<div style="color:#9a8f90;font-size:12.5px">مقترحك: ' + esc(s.body) + '</div>' +
+        '<div style="color:var(--muted);font-size:12.5px">مقترحك: ' + esc(s.body) + '</div>' +
         '<div style="margin-top:6px;padding:8px;border-radius:10px;background:#10251a;border:1px solid #245c33;color:#9ae6b4;white-space:pre-wrap;font-size:13.5px;line-height:1.8">↩ ' + esc(s.reply) + '</div>' +
         '<div class="d">' + fmt(s.replied_at) + '</div></div>';
     }).join('');
@@ -9782,20 +9782,20 @@ ADDE(S, T13, [
   var CSS = '' +
     '#' + CARD + ' .dRow{background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;margin-bottom:8px}' +
     '#' + CARD + ' .dRow .b{font-size:14px;line-height:1.8;color:#eee;white-space:pre-wrap}' +
-    '#' + CARD + ' .dRow .m{color:#9a8f90;font-size:12px;margin-top:4px}' +
+    '#' + CARD + ' .dRow .m{color:var(--muted);font-size:12px;margin-top:4px}' +
     '#' + CARD + ' .dRow .acts{display:flex;gap:8px;margin-top:8px}' +
-    '#' + CARD + ' .dRow .acts button{flex:1;border-radius:10px;padding:8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:#2a2725;border:1px solid #3a3435;color:#eee}' +
+    '#' + CARD + ' .dRow .acts button{flex:1;border-radius:10px;padding:8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:var(--panel);border:1px solid var(--border);color:#eee}' +
     '#' + CARD + ' .dRow .acts .ok{color:#3fb950;border-color:#245c33}' +
     '#' + CARD + ' .dRow .acts .del{color:#ff8b8f;border-color:#5a2a2d}' +
-    '#' + CARD + ' .dRow.done .b{color:#8b8586;text-decoration:line-through}' +
+    '#' + CARD + ' .dRow.done .b{color:var(--muted);text-decoration:line-through}' +
     '#' + CARD + ' .dRep{background:#10251a;border:1px solid #245c33;color:#9ae6b4;border-radius:10px;padding:8px;margin-top:7px;font-size:13px;line-height:1.7;white-space:pre-wrap}' +
     '#' + CARD + ' .dRep .rm{color:#6f9e80;font-size:11.5px;margin-top:3px}' +
     '#' + CARD + ' .repBox{margin-top:8px}' +
-    '#' + CARD + ' .repBox textarea{width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7}' +
+    '#' + CARD + ' .repBox textarea{width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7}' +
     '#' + CARD + ' .dStats{display:flex;gap:8px;margin-bottom:12px}' +
     '#' + CARD + ' .dStat{flex:1;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;text-align:center}' +
-    '#' + CARD + ' .dStat .v{font-size:22px;font-weight:bold;color:#f0b429}' +
-    '#' + CARD + ' .dStat .k{font-size:12px;color:#9a8f90;margin-top:2px}';
+    '#' + CARD + ' .dStat .v{font-size:22px;font-weight:bold;color:var(--accent)}' +
+    '#' + CARD + ' .dStat .k{font-size:12px;color:var(--muted);margin-top:2px}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
@@ -9848,7 +9848,7 @@ ADDE(S, T13, [
       '<div class="dStat"><div class="v">' + num(stats && stats.exams) + '</div><div class="k">امتحانات</div></div>' +
       '<div class="dStat"><div class="v">' + num(stats && stats.suggestions, sugg.length) + '</div><div class="k">مقترحات</div></div></div>';
     if (!statsOk) h += '<p class="note" style="margin:-4px 0 10px">الأرقام مش متاحة دلوقتي. اتأكد إن كود الـSQL اتنفذ في Supabase، وبعدين اعمل تحديث للصفحة.</p>';
-    h += '<h4 style="margin:6px 0 8px;font-size:15px;color:#f0b429">المقترحات</h4>';
+    h += '<h4 style="margin:6px 0 8px;font-size:15px;color:var(--accent)">المقترحات</h4>';
     if (!sugg.length) h += '<p class="note">مفيش مقترحات لسه.</p>';
     sugg.forEach(function (s) {
       h += '<div class="dRow' + (s.done ? ' done' : '') + '" data-id="' + esc(s.id) + '"><div class="b">' + esc(s.body) + '</div>' +
@@ -9997,7 +9997,7 @@ ADDE(S, T13, [
     var subs = (window.SUBJECTS || []).slice();
     var max = u.length ? Math.max.apply(null, u.map(function (x) { return x.exams | 0; })) : 1;
     var h = '';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المستخدمين النشطين</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">المستخدمين النشطين</h4>';
     if (!act) h += '<p class="note">القسم ده محتاج خطوة 12 من كود الـSQL.</p>';
     else {
       h += '<div class="dStats"><div class="dStat"><div class="v">' + (act.today | 0) + '</div><div class="k">النهاردة</div></div>' +
@@ -10011,54 +10011,54 @@ ADDE(S, T13, [
             var full = ''; try { full = new Date(x.day).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch (e) { full = x.day; }
             var num = String(x.day || '').slice(8).replace(/^0/, '');
             return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px" title="' + full + ' — ' + n + '">' +
-              '<div style="font-size:10px;color:#9a8f90">' + n + '</div>' +
-              '<i style="display:block;width:100%;height:' + ph + 'px;background:#f0b429;border-radius:4px 4px 0 0"></i>' +
+              '<div style="font-size:10px;color:var(--muted)">' + n + '</div>' +
+              '<i style="display:block;width:100%;height:' + ph + 'px;background:var(--accent);border-radius:4px 4px 0 0"></i>' +
               '<div style="font-size:9px;color:#7a7172">' + num + '</div></div>';
           }).join('') + '</div></div>';
       } else if (dl) {
         h += '<p class="note">مفيش زيارات متسجلة في آخر أسبوعين.</p>';
       }
     }
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">فتح الموقع</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">فتح الموقع</h4>';
     h += '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<div><div class="b">الموقع ' + (s.open ? 'مفتوح' : 'مغلق مؤقتًا') + '</div><div class="m">لو قفلته، المستخدمين يشوفوا صفحة "الموقع مغلق مؤقتًا" وأنت تقدر تدخل عادي.</div></div>' +
       '<button id="dashSiteSwitch" type="button" style="white-space:nowrap;border-radius:12px;padding:10px 14px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.open ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.open ? '#5a2a2d' : '#245c33') + ';color:' + (s.open ? '#ff8b8f' : '#3fb950') + '">' + (s.open ? 'اقفل الموقع' : 'افتح الموقع') + '</button></div>';
     var THEMES = [['red', 'أحمر', '#f0b429'], ['night', 'ليلي', '#48c6ef'], ['paper', 'ورقي', '#f0ead8'], ['warm', 'دافئ', '#d9a05b']];
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">ألوان الموقع</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">ألوان الموقع</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 8px">اللون اللي تختاره هنا هو اللي كل الطلبة يشوفوه لما يفتحوا الموقع.</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' + THEMES.map(function (t) {
         var on = (s.theme || 'red') === t[0];
-        return '<button type="button" class="dashTheme" data-th="' + t[0] + '" style="flex:1 1 45%;min-width:45%;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:' + (on ? '#2a2725' : '#141212') + ';border:1px solid ' + (on ? '#f0b429' : '#3a3435') + ';color:' + (on ? '#f0b429' : '#ddd') + '"><i style="width:12px;height:12px;border-radius:50%;background:' + t[2] + ';display:inline-block;border:1px solid #3a3435"></i>' + t[1] + '</button>';
+        return '<button type="button" class="dashTheme" data-th="' + t[0] + '" style="flex:1 1 45%;min-width:45%;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:' + (on ? 'var(--panel)' : '#141212') + ';border:1px solid ' + (on ? 'var(--accent)' : 'var(--border)') + ';color:' + (on ? 'var(--accent)' : '#ddd') + '"><i style="width:12px;height:12px;border-radius:50%;background:' + t[2] + ';display:inline-block;border:1px solid var(--border)"></i>' + t[1] + '</button>';
       }).join('') + '</div></div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">إعلان للطلبة</h4>' +
-      '<div class="dRow"><textarea id="dashAnn" placeholder="اكتب إعلان يظهر فوق كل الصفحات (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:80px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.announcement || '') + '</textarea>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">إعلان للطلبة</h4>' +
+      '<div class="dRow"><textarea id="dashAnn" placeholder="اكتب إعلان يظهر فوق كل الصفحات (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:80px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.announcement || '') + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="annSave">حفظ الإعلان</button><button class="del" data-act="annClear">مسح</button></div>' +
       '<p id="dashAnnMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">نص الترحيب</h4>' +
-      '<div class="dRow"><textarea id="dashWel" placeholder="سطر ترحيب يظهر أول ما يفتح الطالب الموقع (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.welcome || '') + '</textarea>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">نص الترحيب</h4>' +
+      '<div class="dRow"><textarea id="dashWel" placeholder="سطر ترحيب يظهر أول ما يفتح الطالب الموقع (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.welcome || '') + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="welSave">حفظ الترحيب</button><button class="del" data-act="welClear">مسح</button></div>' +
       '<p id="dashWelMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المدرس الذكي (الذكاء الاصطناعي)</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">المدرس الذكي (الذكاء الاصطناعي)</h4>' +
       '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="b">' + (s.ai !== false ? 'شغّال' : 'متوقف') + '</div><div class="m">لو وقفته، الطلبة يشوفوا رسالة إن المدرس متوقف مؤقتًا بدل ما يبعتوا سؤال.</div></div>' +
       '<button id="dashAiSwitch" type="button" data-act="aiToggle" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.ai !== false ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.ai !== false ? '#5a2a2d' : '#245c33') + ';color:' + (s.ai !== false ? '#ff8b8f' : '#3fb950') + '">' + (s.ai !== false ? 'وقّفه' : 'شغّله') + '</button></div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">أكتر المواد استخدامًا</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">أكتر المواد استخدامًا</h4>';
     if (!u.length) h += '<p class="note">مفيش بيانات كفاية لسه.</p>';
     else h += '<div class="dRow">' + u.map(function (x) {
       var p = Math.round((x.exams | 0) * 100 / (max || 1));
-      return '<div style="margin-bottom:8px"><div style="font-size:13px;color:#ddd">' + esc(x.subject || '—') + ' — ' + (x.exams | 0) + ' امتحان</div><div style="height:6px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:' + p + '%;background:#f0b429"></i></div></div>';
+      return '<div style="margin-bottom:8px"><div style="font-size:13px;color:#ddd">' + esc(x.subject || '—') + ' — ' + (x.exams | 0) + ' امتحان</div><div style="height:6px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:' + p + '%;background:var(--accent)"></i></div></div>';
     }).join('') + '</div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المواد الظاهرة للمستخدمين</h4><div class="dRow">' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">المواد الظاهرة للمستخدمين</h4><div class="dRow">' +
       subs.map(function (x) {
         var off = s.disabledSubjects.indexOf(x) >= 0;
-        return '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px;color:' + (off ? '#8b8586' : '#eee') + '"><span>' + esc(x) + '</span>' +
+        return '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px;color:' + (off ? 'var(--muted)' : '#eee') + '"><span>' + esc(x) + '</span>' +
           '<input type="checkbox" class="dashSub" data-s="' + esc(x) + '"' + (off ? '' : ' checked') + ' style="width:22px;height:22px"></label>';
       }).join('') + '</div>';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">المستخدمين</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">المستخدمين</h4>';
     if (!us.length) h += '<p class="note">مفيش مستخدمين أو مش قادر أقراهم.</p>';
     else h += us.map(function (x) {
       var when = ''; try { when = new Date(x.created_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) {}
       return '<div class="dRow' + (x.blocked ? ' done' : '') + '" data-uid="' + esc(x.id) + '">' +
-        '<div class="b">' + esc(x.name || 'من غير اسم') + (x.is_admin ? ' <span style="color:#f0b429;font-size:12px">(مسؤول)</span>' : '') + '</div>' +
+        '<div class="b">' + esc(x.name || 'من غير اسم') + (x.is_admin ? ' <span style="color:var(--accent);font-size:12px">(مسؤول)</span>' : '') + '</div>' +
         '<div class="m">' + esc(x.track || '—') + ' • اتسجل ' + when + ' • ' + (x.blocked ? 'موقوف' : 'نشط') + '</div>' +
         (x.is_admin ? '' : '<div class="acts"><button class="' + (x.blocked ? 'ok' : 'del') + '" data-act="block">' + (x.blocked ? 'فعّل الحساب' : 'احظر الحساب') + '</button></div>') +
         '</div>';
@@ -10163,13 +10163,13 @@ ADDE(S, T13, [
   async function adminHtml(t) {
     var rows = await list('');
     var subs = SUBJ();
-    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الكتب</h4>';
+    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">الكتب</h4>';
     h += '<div class="dRow"><div style="display:flex;flex-direction:column;gap:8px">' +
-      '<input id="bkTitle" placeholder="اسم الكتاب" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
-      '<select id="bkSubj" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<input id="bkTitle" placeholder="اسم الكتاب" style="background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<select id="bkSubj" style="background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
       subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
-      '<input id="bkUrl" placeholder="لينك الكتاب (PDF أو صفحة)" dir="ltr" style="background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
-      '<button id="bkAdd" type="button" style="background:#f0b429;color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف الكتاب</button>' +
+      '<input id="bkUrl" placeholder="لينك الكتاب (PDF أو صفحة)" dir="ltr" style="background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<button id="bkAdd" type="button" style="background:var(--accent);color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف الكتاب</button>' +
       '<p id="bkMsg" style="margin:0;font-size:13px;color:#3fb950;min-height:18px"></p></div></div>';
     if (!rows.length) h += '<p class="note">مفيش كتب مضافة من اللوحة لسه.</p>';
     else h += rows.map(function (b) {
@@ -10217,8 +10217,8 @@ ADDE(S, T13, [
     if (!rows.length) return;
     var box = document.createElement('div');
     box.id = 'keroAdminBooks';
-    box.style.cssText = 'margin-top:12px;border-top:1px dashed #3a3435;padding-top:10px';
-    box.innerHTML = '<div style="font-size:14px;color:#f0b429;font-weight:bold;margin-bottom:8px">كتب مضافة</div>' +
+    box.style.cssText = 'margin-top:12px;border-top:1px dashed var(--border);padding-top:10px';
+    box.innerHTML = '<div style="font-size:14px;color:var(--accent);font-weight:bold;margin-bottom:8px">كتب مضافة</div>' +
       rows.map(function (b) {
         return '<a href="' + esc(b.url) + '" target="_blank" rel="noopener" style="display:block;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:11px;margin-bottom:8px;color:#eee;text-decoration:none;font-size:14px">📚 ' + esc(b.title) + '</a>';
       }).join('');
@@ -10268,9 +10268,9 @@ ADDE(S, T13, [
 
   var CSS = '#' + OV + '{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 20px;direction:rtl}' +
     '#' + OV + ' .ic{font-size:50px;margin-bottom:12px}' +
-    '#' + OV + ' h2{font-size:21px;color:#f0b429;margin:0 0 10px}' +
+    '#' + OV + ' h2{font-size:21px;color:var(--accent);margin:0 0 10px}' +
     '#' + OV + ' p{color:#c9bfc0;font-size:15px;line-height:1.9;margin:0 0 18px;max-width:320px}' +
-    '#' + OV + ' button{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}';
+    '#' + OV + ' button{background:var(--accent);color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}';
 
   // { st: 'approved' | 'pending' | 'rejected' | '', known: true when the server really answered }
   async function readStatus(attempt) {
@@ -10316,7 +10316,7 @@ ADDE(S, T13, [
     if (o) return o;
     o = document.createElement('div');
     o.id = OV;
-    o.innerHTML = '<div class="ic">⏳</div><h2>حسابك في انتظار الموافقة</h2><p>حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.</p><button id="keroPendingSugg" type="button">📝 ابعت مقترح أو استفسار</button><button id="keroPendingAgain" type="button" style="margin-top:8px;background:none;border:1px solid #3a3435;color:#c9bfc0">🔄 أعد التحقق</button>';
+    o.innerHTML = '<div class="ic">⏳</div><h2>حسابك في انتظار الموافقة</h2><p>حسابك اتعمل، وباقي موافقة صاحب الموقع. أول ما يوافق هتقدر تدخل عادي.</p><button id="keroPendingSugg" type="button">📝 ابعت مقترح أو استفسار</button><button id="keroPendingAgain" type="button" style="margin-top:8px;background:none;border:1px solid var(--border);color:#c9bfc0">🔄 أعد التحقق</button>';
     document.body.appendChild(o);
     o.querySelector('#keroPendingSugg').onclick = function () { try { window.__KERO_SUGG.show(); } catch (e) {} };
     o.querySelector('#keroPendingAgain').onclick = function () { try { check(); } catch (e) {} };
@@ -10357,7 +10357,7 @@ ADDE(S, T13, [
 
   async function adminHtml(t) {
     var rows = await pending(t);
-    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">حسابات في انتظار الموافقة</h4>';
+    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">حسابات في انتظار الموافقة</h4>';
     if (!rows.length) h += '<p class="note">مفيش حسابات مستنية.</p>';
     else h += rows.map(function (x) {
       var when = ''; try { when = new Date(x.created_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }); } catch (e) {}
@@ -10413,8 +10413,8 @@ ADDE(S, T13, [
     '#' + OV + ' .ic{font-size:52px;margin-bottom:14px}' +
     '#' + OV + ' h2{font-size:22px;color:#ff6b6b;margin:0 0 10px}' +
     '#' + OV + ' p{color:#c9bfc0;font-size:15px;line-height:1.9;margin:0 0 20px;max-width:320px}' +
-    '#' + OV + ' button{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}' +
-    '#' + OV + ' #keroClosedAdmin{margin-top:14px;background:none;border:1px solid #3a3435;color:#9a8f90;font-size:13px;padding:10px 16px}';
+    '#' + OV + ' button{background:var(--accent);color:#1a1616;border:0;border-radius:12px;padding:13px 22px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}' +
+    '#' + OV + ' #keroClosedAdmin{margin-top:14px;background:none;border:1px solid var(--border);color:var(--muted);font-size:13px;padding:10px 16px}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
@@ -10577,7 +10577,7 @@ ADDE(S, T13, [
     try { return new Date(v).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }).replace(/\s+/g, '\u00a0'); } catch (e) { return ''; }
   }
   function bar(p) {
-    return '<div style="height:6px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.max(3, Math.min(100, p)) + '%;background:#e5484d"></i></div>';
+    return '<div style="height:6px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.max(3, Math.min(100, p)) + '%;background:#e5484d"></i></div>';
   }
 
   async function html(t) {
@@ -10585,7 +10585,7 @@ ADDE(S, T13, [
     var w = await rpc(t, 'kero_admin_weak_lessons');
     var h = '';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">أكتر الأسئلة اللي بيسألوها</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">أكتر الأسئلة اللي بيسألوها</h4>';
     if (!q.ok) h += '<p class="note">القسم ده محتاج خطوة 10 من كود الـSQL. شغّلها في Supabase وبعدين اعمل تحديث.</p>';
     else if (!q.rows.length) h += '<p class="note">لسه محدش سأل حاجة.</p>';
     else {
@@ -10594,13 +10594,13 @@ ADDE(S, T13, [
         var asks = x.asks | 0, st = x.students | 0;
         return '<div style="margin-bottom:10px">' +
           '<div style="font-size:13.5px;line-height:1.7;color:#eee">' + esc(short(x.question, 90)) + '</div>' +
-          '<div class="m" style="color:#9a8f90;font-size:12px;margin-top:3px">' + asks + ' مرة • ' + st + ' طالب • ' + esc(x.subject || '—') + (x.last_asked ? ' • آخر مرة ' + when(x.last_asked) : '') + '</div>' +
-          '<div style="height:6px;background:#2a2725;border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.round(asks * 100 / qmax) + '%;background:#f0b429"></i></div>' +
+          '<div class="m" style="color:var(--muted);font-size:12px;margin-top:3px">' + asks + ' مرة • ' + st + ' طالب • ' + esc(x.subject || '—') + (x.last_asked ? ' • آخر مرة ' + when(x.last_asked) : '') + '</div>' +
+          '<div style="height:6px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:5px"><i style="display:block;height:100%;width:' + Math.round(asks * 100 / qmax) + '%;background:var(--accent)"></i></div>' +
           '</div>';
       }).join('') + '</div>';
     }
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الدروس اللي بيغلطوا فيها</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">الدروس اللي بيغلطوا فيها</h4>';
     if (!w.ok) h += '<p class="note">القسم ده محتاج خطوة 10 من كود الـSQL. شغّلها في Supabase وبعدين اعمل تحديث.</p>';
     else if (!w.rows.length) h += '<p class="note">لسه مفيش امتحانات متسجلة.</p>';
     else {
@@ -10609,7 +10609,7 @@ ADDE(S, T13, [
         var wr = x.wrongs | 0, st2 = x.students | 0;
         return '<div style="margin-bottom:10px">' +
           '<div style="font-size:13.5px;line-height:1.7;color:#eee">' + esc(short(x.lesson, 70)) + '</div>' +
-          '<div class="m" style="color:#9a8f90;font-size:12px;margin-top:3px">' + esc(x.subject || '—') + ' • ' + wr + ' غلطة • ' + st2 + ' طالب' + (x.last_at ? ' • آخر مرة ' + when(x.last_at) : '') + '</div>' +
+          '<div class="m" style="color:var(--muted);font-size:12px;margin-top:3px">' + esc(x.subject || '—') + ' • ' + wr + ' غلطة • ' + st2 + ' طالب' + (x.last_at ? ' • آخر مرة ' + when(x.last_at) : '') + '</div>' +
           bar(Math.round(wr * 100 / wmax)) +
           '</div>';
       }).join('') + '</div>';
@@ -10698,18 +10698,18 @@ ADDE(S, T13, [
     var us = await rpc(t, 'kero_admin_users');
     var h = '';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">تصدير البيانات</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">تصدير البيانات</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 8px">ملف يفتح في Excel، فيه كل المستخدمين أو كل الامتحانات.</div>' +
       '<div class="acts"><button data-act="expUsers">تنزيل المستخدمين</button><button data-act="expExams">تنزيل الامتحانات</button></div>' +
       '<p id="expMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">كلمات ممنوعة في المقترحات</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">كلمات ممنوعة في المقترحات</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">كلمة في كل سطر. لو الطالب كتب واحدة منها، المقترح مايتبعتش.</div>' +
-      '<textarea id="dashBanned" placeholder="اكتب الكلمات الممنوعة هنا" style="width:100%;box-sizing:border-box;min-height:100px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(words.join('\n')) + '</textarea>' +
+      '<textarea id="dashBanned" placeholder="اكتب الكلمات الممنوعة هنا" style="width:100%;box-sizing:border-box;min-height:100px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(words.join('\n')) + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="bannedSave">حفظ الكلمات</button></div>' +
       '<p id="bannedMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">ملاحظاتي على الطلبة</h4>';
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">ملاحظاتي على الطلبة</h4>';
     if (!nt.ok) h += '<p class="note">القسم ده محتاج خطوة 13 من كود الـSQL.</p>';
     else if (!us.rows.length) h += '<p class="note">مفيش مستخدمين.</p>';
     else {
@@ -10720,7 +10720,7 @@ ADDE(S, T13, [
         return '<div class="dRow" data-note-uid="' + esc(u.id) + '">' +
           '<div class="b">' + esc(u.name || 'من غير اسم') + '</div>' +
           '<div class="m">' + esc(u.track || '—') + (n && n.updated_at ? ' • آخر تعديل ' + fmt(n.updated_at) : '') + '</div>' +
-          '<textarea data-note placeholder="ملاحظة خاصة بيك، الطالب مش هيشوفها" style="width:100%;box-sizing:border-box;min-height:56px;margin-top:6px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7">' + esc(n ? n.note : '') + '</textarea>' +
+          '<textarea data-note placeholder="ملاحظة خاصة بيك، الطالب مش هيشوفها" style="width:100%;box-sizing:border-box;min-height:56px;margin-top:6px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7">' + esc(n ? n.note : '') + '</textarea>' +
           '<div class="acts"><button class="ok" data-act="noteSave">حفظ الملاحظة</button></div>' +
           '<p class="noteMsg" style="margin:6px 0 0;font-size:12.5px;color:#3fb950;min-height:16px"></p></div>';
       }).join('');
@@ -10908,19 +10908,19 @@ ADDE(S, T13, [
     var lim = await limits(t);
     var us = await rpc(t, 'kero_admin_users');
     var h = '';
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">تنبيه لطالب</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">تنبيه لطالب</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">رسالة تظهر للطالب فوق الصفحة لحد ما يقفلها.</div>' +
       (us.rows.length
-        ? '<select id="noticeWho" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:8px">' +
+        ? '<select id="noticeWho" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:8px">' +
           us.rows.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name || 'من غير اسم') + (u.track ? ' — ' + esc(u.track) : '') + '</option>'; }).join('') + '</select>'
         : '<p class="note">مفيش مستخدمين.</p>') +
-      '<textarea id="noticeBody" placeholder="اكتب التنبيه" style="width:100%;box-sizing:border-box;min-height:64px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7"></textarea>' +
+      '<textarea id="noticeBody" placeholder="اكتب التنبيه" style="width:100%;box-sizing:border-box;min-height:64px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7"></textarea>' +
       '<div class="acts"><button class="ok" data-act="noticeSend">ابعت التنبيه</button></div>' +
       '<p id="noticeMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">حد الأسئلة اليومي</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">حد الأسئلة اليومي</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">أقصى عدد أسئلة للطالب في اليوم. صفر يعني بلا حد.</div>' +
-      '<input id="dashLimit" type="number" min="0" max="200" value="' + (lim.questions | 0) + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:15px">' +
+      '<input id="dashLimit" type="number" min="0" max="200" value="' + (lim.questions | 0) + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:15px">' +
       '<div class="acts"><button class="ok" data-act="limitSave">حفظ الحد</button></div>' +
       '<p id="limitMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
     return h;
@@ -11026,13 +11026,13 @@ ADDE(S, T13, [
     }
     var h = '';
     if (CUR.pin) {
-      h += '<div style="font-size:13px;color:#f0b429;font-weight:bold;margin-bottom:4px">⭐ الأهم الأسبوع ده</div>' +
+      h += '<div style="font-size:13px;color:var(--accent);font-weight:bold;margin-bottom:4px">⭐ الأهم الأسبوع ده</div>' +
         '<div style="font-size:14.5px;line-height:1.8;color:var(--text,#eee)">' + esc(CUR.pin.subject) + (CUR.pin.lesson ? ' — ' + esc(CUR.pin.lesson) : '') + '</div>' +
-        (CUR.pin.note ? '<div style="font-size:13px;color:var(--muted,#9a8f90);margin-top:2px;line-height:1.8">' + esc(CUR.pin.note) + '</div>' : '');
+        (CUR.pin.note ? '<div style="font-size:13px;color:var(--muted,var(--muted));margin-top:2px;line-height:1.8">' + esc(CUR.pin.note) + '</div>' : '');
     }
     if (CUR.schedule.length) {
       if (h) h += '<div style="height:1px;background:rgba(240,180,41,.3);margin:10px 0"></div>';
-      h += '<div style="font-size:13px;color:#f0b429;font-weight:bold;margin-bottom:4px">🗓️ مواعيد الامتحانات</div>' +
+      h += '<div style="font-size:13px;color:var(--accent);font-weight:bold;margin-bottom:4px">🗓️ مواعيد الامتحانات</div>' +
         CUR.schedule.map(function (x) {
           return '<div style="font-size:13.5px;line-height:1.9;color:var(--text,#eee)">• ' + esc(x.subject) + (x.date ? ' — ' + esc(x.date) : '') + '</div>';
         }).join('');
@@ -11086,24 +11086,24 @@ ADDE(S, T13, [
     var subs = (window.SUBJECTS || []).slice();
     var h = '';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الأهم الأسبوع ده</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">الأهم الأسبوع ده</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">يظهر في أول صفحة المكتبة لكل الطلبة.</div>' +
-      '<select id="pinSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<select id="pinSubj" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
       '<option value="">— من غير تثبيت —</option>' +
       subs.map(function (x) { return '<option value="' + esc(x) + '"' + (v.pin && v.pin.subject === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
-      '<input id="pinLesson" placeholder="الدرس (اختياري)" value="' + esc(v.pin ? v.pin.lesson : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
-      '<input id="pinNote" placeholder="سطر توضيحي (اختياري)" value="' + esc(v.pin ? v.pin.note : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
+      '<input id="pinLesson" placeholder="الدرس (اختياري)" value="' + esc(v.pin ? v.pin.lesson : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;margin-bottom:6px">' +
+      '<input id="pinNote" placeholder="سطر توضيحي (اختياري)" value="' + esc(v.pin ? v.pin.note : '') + '" style="width:100%;box-sizing:border-box;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px">' +
       '<div class="acts"><button class="ok" data-act="pinSave">حفظ التثبيت</button></div>' +
       '<p id="pinMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">جدول الامتحانات الرسمية</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">جدول الامتحانات الرسمية</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">سطر لكل امتحان بالشكل: المادة | التاريخ</div>' +
-      '<textarea id="schBox" placeholder="الكيمياء | 2026-12-15" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' +
+      '<textarea id="schBox" placeholder="الكيمياء | 2026-12-15" style="width:100%;box-sizing:border-box;min-height:90px;background:#141212;color:#eee;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' +
       esc(v.schedule.map(function (x) { return x.subject + (x.date ? ' | ' + x.date : ''); }).join('\n')) + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="schSave">حفظ الجدول</button></div>' +
       '<p id="schMsg" style="margin:6px 0 0;font-size:13px;color:#3fb950;min-height:18px"></p></div>';
 
-    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">وضع الصيانة لمادة</h4>' +
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">وضع الصيانة لمادة</h4>' +
       '<div class="dRow"><div class="m" style="margin:0 0 6px">المادة اللي تعلّم عليها تظهر للطالب "تحت صيانة" ومش هيفتح دروسها.</div>' +
       subs.map(function (x) {
         var on = v.maint.indexOf(x) >= 0;
@@ -11166,21 +11166,21 @@ ADDE(S, T13, [
 (function () {
   var VALID = ['night', 'paper', 'warm', 'red'];
   var NAMES = { night: 'ليلي', paper: 'ورقي', warm: 'دافئ', red: 'أحمر' };
-  var DOTS = { night: '#48c6ef', paper: '#f0ead8', warm: '#d9a05b', red: '#e05252' };
+  var DOTS = { night: 'var(--accent2)', paper: '#f0ead8', warm: '#d9a05b', red: '#e05252' };
   var CKEY = 'keroColorCustom';
 
   var CSS = '' +
-    '#keroColorBtn{position:absolute;top:10px;right:10px;z-index:65;display:flex;align-items:center;gap:5px;white-space:nowrap;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:12px;padding:8px 11px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer}' +
+    '#keroColorBtn{position:absolute;top:10px;right:10px;z-index:65;display:flex;align-items:center;gap:5px;white-space:nowrap;background:var(--card,#1b1b1b);border:1px solid var(--border,var(--border));color:var(--text,#eee);border-radius:12px;padding:8px 11px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer}' +
     '#keroColorBtn:active{opacity:.85}' +
-    '#keroColorMenu{position:absolute;top:52px;right:10px;z-index:66;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);border-radius:12px;padding:8px;min-width:170px;box-shadow:0 10px 26px rgba(0,0,0,.45);display:none}' +
+    '#keroColorMenu{position:absolute;top:52px;right:10px;z-index:66;background:var(--card,#1b1b1b);border:1px solid var(--border,var(--border));border-radius:12px;padding:8px;min-width:170px;box-shadow:0 10px 26px rgba(0,0,0,.45);display:none}' +
     '#keroColorMenu.open{display:block}' +
-    '#keroColorMenu p{margin:2px 6px 8px;font-size:12px;color:var(--muted,#9a8f90)}' +
+    '#keroColorMenu p{margin:2px 6px 8px;font-size:12px;color:var(--muted,var(--muted))}' +
     '#keroColorMenu .tbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:none;border:none;color:var(--text,#eee);padding:9px 10px;font-size:13.5px;font-family:inherit;border-radius:8px;cursor:pointer}' +
     '#keroColorMenu .tbtn.on{background:var(--panel,#242424);font-weight:bold}' +
-    '#keroColorMenu .tbtn i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid var(--border,#3a3435);flex:none}' +
-    '#keroColorMenu .cmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-top:1px solid var(--border,#3a3435);margin-top:6px;font-size:13px;color:var(--text,#eee)}' +
-    '#keroColorMenu input[type=color]{width:44px;height:32px;padding:0;border:1px solid var(--border,#3a3435);border-radius:8px;background:none;cursor:pointer}' +
-    '#keroColorMenu .cmReset{width:100%;margin-top:6px;background:none;border:1px solid var(--border,#3a3435);color:var(--muted,#9a8f90);border-radius:8px;padding:8px;font-family:inherit;font-size:12.5px;cursor:pointer}' +
+    '#keroColorMenu .tbtn i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid var(--border,var(--border));flex:none}' +
+    '#keroColorMenu .cmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-top:1px solid var(--border,var(--border));margin-top:6px;font-size:13px;color:var(--text,#eee)}' +
+    '#keroColorMenu input[type=color]{width:44px;height:32px;padding:0;border:1px solid var(--border,var(--border));border-radius:8px;background:none;cursor:pointer}' +
+    '#keroColorMenu .cmReset{width:100%;margin-top:6px;background:none;border:1px solid var(--border,var(--border));color:var(--muted,var(--muted));border-radius:8px;padding:8px;font-family:inherit;font-size:12.5px;cursor:pointer}' +
     '#themeBtn,#themeMenu{display:none!important}';
 
   function style() {
@@ -11225,7 +11225,7 @@ ADDE(S, T13, [
     m.innerHTML = '<p>تغيير اللون</p>' + VALID.map(function (t) {
       return '<button class="tbtn" type="button" data-t="' + t + '"><i style="background:' + DOTS[t] + '"></i>' + NAMES[t] + '</button>';
     }).join('') +
-      '<div class="cmRow"><span>لون على مزاجك</span><input type="color" id="keroColorPick" value="#f0b429" aria-label="اختار لون"></div>' +
+      '<div class="cmRow"><span>لون على مزاجك</span><input type="color" id="keroColorPick" value="var(--accent)" aria-label="اختار لون"></div>' +
       '<button class="cmReset" type="button" id="keroColorReset">رجّع لون الموقع</button>';
     var hd = document.querySelector('header') || document.body;
     hd.appendChild(m);
@@ -11440,17 +11440,17 @@ ADDE(S, T13, [
     var streak = countStreak(), done = todayCount();
     var h = '';
     if (nx) {
-      h += '<div style="font-size:13px;color:#48c6ef;font-weight:bold;margin-bottom:4px">⏳ باقي ' +
+      h += '<div style="font-size:13px;color:var(--accent2);font-weight:bold;margin-bottom:4px">⏳ باقي ' +
         (nx.days === 0 ? 'النهاردة' : (nx.days === 1 ? 'يوم واحد' : nx.days + ' يوم')) + ' على امتحان ' + esc(nx.subject) + '</div>' +
-        '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.8">' + esc(nx.date) + '</div>';
+        '<div style="font-size:13px;color:var(--muted,var(--muted));line-height:1.8">' + esc(nx.date) + '</div>';
     }
     if (h) h += '<div style="height:1px;background:rgba(22,166,217,.3);margin:10px 0"></div>';
-    h += '<div style="font-size:13px;color:#48c6ef;font-weight:bold;margin-bottom:4px">🔥 سلسلة المذاكرة: ' + streak + ' يوم</div>' +
-      '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.8">هدف النهاردة: امتحان أو درس (' + done + '/' + GOAL + ')</div>' +
+    h += '<div style="font-size:13px;color:var(--accent2);font-weight:bold;margin-bottom:4px">🔥 سلسلة المذاكرة: ' + streak + ' يوم</div>' +
+      '<div style="font-size:13px;color:var(--muted,var(--muted));line-height:1.8">هدف النهاردة: امتحان أو درس (' + done + '/' + GOAL + ')</div>' +
       '<div style="display:flex;gap:4px;margin-top:6px">' +
       [1, 2, 3].map(function (i) {
         var on = done >= i;
-        return '<i style="flex:1;height:7px;border-radius:6px;background:' + (on ? '#48c6ef' : 'rgba(255,255,255,.12)') + '"></i>';
+        return '<i style="flex:1;height:7px;border-radius:6px;background:' + (on ? 'var(--accent2)' : 'rgba(255,255,255,.12)') + '"></i>';
       }).join('') + '</div>';
     box.innerHTML = h;
   }
@@ -11661,20 +11661,20 @@ ADDE(S, T13, [
 
   var VCSS = '#keroVerify{position:fixed;inset:0;z-index:9995;background:#12100f;color:#eee;padding:16px 14px 30px;overflow:auto;direction:rtl;display:none}' +
     '#keroVerify .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
-    '#keroVerify .hd b{font-size:17px;color:#f0b429}' +
-    '#keroVerify .cl{background:#2a2725;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
-    '#keroVerify .vq{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:14px;font-size:15px;line-height:1.9;margin-bottom:10px}' +
-    '#keroVerify .vc{display:block;width:100%;text-align:right;background:#242220;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:12px;margin-bottom:8px;font-family:inherit;font-size:14px;line-height:1.8;cursor:pointer}' +
+    '#keroVerify .hd b{font-size:17px;color:var(--accent)}' +
+    '#keroVerify .cl{background:var(--panel);color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 14px;font-family:inherit;font-size:14px;cursor:pointer}' +
+    '#keroVerify .vq{background:#1b1a19;border:1px solid var(--border);border-radius:14px;padding:14px;font-size:15px;line-height:1.9;margin-bottom:10px}' +
+    '#keroVerify .vc{display:block;width:100%;text-align:right;background:#242220;border:1px solid var(--border);color:#eee;border-radius:12px;padding:12px;margin-bottom:8px;font-family:inherit;font-size:14px;line-height:1.8;cursor:pointer}' +
     '#keroVerify .vc.ok{border-color:#245c33;background:#12351f;color:#9ae6b4}' +
     '#keroVerify .vc.no{border-color:#5a2a2d;background:#2a1b1c;color:#ffb3b5}' +
-    '#keroVerify .vmeta{color:#9a8f90;font-size:12.5px;margin-bottom:8px}' +
-    '#keroVerify .vres{background:#1b1a19;border:1px solid #3a3435;border-radius:14px;padding:14px;font-size:14.5px;line-height:1.9}' +
-    '#keroVerify .ve{width:100%;box-sizing:border-box;min-height:120px;background:#1b1a19;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:12px;font-family:inherit;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
-    '#keroVerify .vbtn{width:100%;background:#f0b429;color:#1a1508;border:0;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;margin-bottom:10px}' +
+    '#keroVerify .vmeta{color:var(--muted);font-size:12.5px;margin-bottom:8px}' +
+    '#keroVerify .vres{background:#1b1a19;border:1px solid var(--border);border-radius:14px;padding:14px;font-size:14.5px;line-height:1.9}' +
+    '#keroVerify .ve{width:100%;box-sizing:border-box;min-height:120px;background:#1b1a19;border:1px solid var(--border);color:#eee;border-radius:12px;padding:12px;font-family:inherit;font-size:14.5px;line-height:1.9;margin-bottom:10px}' +
+    '#keroVerify .vbtn{width:100%;background:var(--accent);color:#1a1508;border:0;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;margin-bottom:10px}' +
     '#keroVerify .vpt{font-size:13px;line-height:1.9;margin-bottom:6px}' +
     '#keroVerify .vpt.ok{color:#9ae6b4}' +
     '#keroVerify .vpt.no{color:#ffb3b5}' +
-    '#keroVerify .vmodel{font-size:13.5px;line-height:1.9;color:#cfc7c2;border-top:1px solid #3a3435;padding-top:8px;margin-top:8px}';
+    '#keroVerify .vmodel{font-size:13.5px;line-height:1.9;color:#cfc7c2;border-top:1px solid var(--border);padding-top:8px;margin-top:8px}';
 
   function verifyOverlay() {
     var o = document.getElementById('keroVerify');
@@ -11803,19 +11803,19 @@ ADDE(S, T13, [
       '<div style="font-size:13px;color:#3fb950;font-weight:bold">📋 خطة النهاردة' + (V.tasks.length ? ' (' + done + '/' + V.tasks.length + ')' : '') + '</div>' +
       '<button type="button" id="keroPlanAi" style="background:none;border:1px solid rgba(63,185,80,.5);color:#3fb950;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">✨ خطّة بالذكاء الاصطناعي</button></div>';
     if (!V.tasks.length) {
-      h += '<div style="font-size:13px;color:var(--muted,#9a8f90);line-height:1.9">مفيش مهام لسه. اكتب مهمة تحت، أو خلّي الذكاء الاصطناعي يبنيها من مواعيد امتحاناتك والدروس اللي بتغلط فيها.</div>';
+      h += '<div style="font-size:13px;color:var(--muted,var(--muted));line-height:1.9">مفيش مهام لسه. اكتب مهمة تحت، أو خلّي الذكاء الاصطناعي يبنيها من مواعيد امتحاناتك والدروس اللي بتغلط فيها.</div>';
     } else {
       h += V.tasks.map(function (t, i) {
-        return '<label style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;font-size:13.5px;line-height:1.8;color:' + (t.done ? '#8b8586' : 'var(--text,#eee)') + '">' +
+        return '<label style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;font-size:13.5px;line-height:1.8;color:' + (t.done ? 'var(--muted)' : 'var(--text,#eee)') + '">' +
           '<input type="checkbox" class="keroPlanBox" data-i="' + i + '"' + (t.done ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:3px;flex:none">' +
           '<span style="' + (t.done ? 'text-decoration:line-through' : '') + '">' + esc(t.text) +
-          (t.lt ? '<div style="font-size:11.5px;color:#7a9c86">يتأكد بامتحان قصير على الدرس (اختيار + مقالي)</div>' : '') + '</span></label>';
+          (t.lt ? '<div style="font-size:11.5px;color:var(--muted)">يتأكد بامتحان قصير على الدرس (اختيار + مقالي)</div>' : '') + '</span></label>';
       }).join('');
     }
     h += '<div style="display:flex;gap:6px;margin-top:8px">' +
       '<input id="keroPlanInput" placeholder="مهمة النهاردة (مثال: راجع 2-5 وحل ١٠ أسئلة)" style="flex:1;min-width:0;background:rgba(0,0,0,.25);color:var(--text,#eee);border:1px solid rgba(63,185,80,.4);border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px">' +
       '<button type="button" id="keroPlanAdd" style="background:#3fb950;color:#08130b;border:0;border-radius:10px;padding:9px 14px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer">ضيف</button></div>' +
-      '<p id="keroPlanMsg" style="margin:6px 0 0;font-size:12.5px;color:#9a8f90;min-height:16px"></p>';
+      '<p id="keroPlanMsg" style="margin:6px 0 0;font-size:12.5px;color:var(--muted);min-height:16px"></p>';
     c.innerHTML = h;
 
     var ai = c.querySelector('#keroPlanAi');
@@ -11960,10 +11960,10 @@ ADDE(S, T13, [
   var CSS = '' +
     '#dashGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '#dashGrid .dashTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:82px;background:#141212;border:1px solid #2f2a29;border-radius:14px;padding:10px 6px;font-family:inherit;font-size:12.5px;font-weight:bold;line-height:1.35;color:#eee;cursor:pointer;text-align:center;width:100%;box-sizing:border-box}' +
-    '#dashGrid .dashTile:active{background:#221f1d;border-color:#f0b429}' +
-    '#dashGrid .dashTile i{display:block;line-height:0;color:#f0b429}' +
+    '#dashGrid .dashTile:active{background:#221f1d;border-color:var(--accent)}' +
+    '#dashGrid .dashTile i{display:block;line-height:0;color:var(--accent)}' +
     '#dashGrid .dashTile svg{display:block}' +
-    '.dashPage .dashBack{display:block;width:100%;box-sizing:border-box;text-align:center;background:#1b1918;border:1px solid #3a3435;color:#f0b429;border-radius:12px;padding:9px 12px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;margin:0 0 10px}' +
+    '.dashPage .dashBack{display:block;width:100%;box-sizing:border-box;text-align:center;background:#1b1918;border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:9px 12px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;margin:0 0 10px}' +
     '.dashPage .dashBack:active{background:#262322}' +
     '.dashPage h4:first-of-type{margin-top:0 !important}';
 
@@ -15314,11 +15314,11 @@ var L = REVQ[S].lessons[i];
       '<div style="background:#1b1817;border:1px solid #2e2a2b;border-radius:16px;padding:16px;margin:10px 0">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
       '<div><div style="font-size:15px;font-weight:bold;color:#eee">قبول الطلبات تلقائيًا</div>' +
-      '<div id="aaState" style="font-size:13px;color:#9a8f90;margin-top:6px">بيتحمّل…</div></div>' +
+      '<div id="aaState" style="font-size:13px;color:var(--muted);margin-top:6px">بيتحمّل…</div></div>' +
       '<button type="button" id="aaSwitch" style="min-width:88px;border:0;border-radius:12px;padding:11px 14px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;background:#2e2a2b;color:#eee">—</button>' +
       '</div>' +
       '<p style="font-size:13px;line-height:1.9;color:#c9bfc0;margin:12px 0 0">لما يكون مفعّل، أي حساب جديد يتقبل أوتوماتيك من غير ما توافق على كل طلب لوحده. لما يكون مقفول، كل طلب بيستنى موافقتك زي ما هو.</p>' +
-      '<div id="aaCount" style="font-size:13px;color:#9a8f90;margin-top:8px"></div>' +
+      '<div id="aaCount" style="font-size:13px;color:var(--muted);margin-top:8px"></div>' +
       '</div>';
     var btn = wrap.querySelector('#aaSwitch');
     btn.onclick = async function () {
@@ -15350,9 +15350,9 @@ var L = REVQ[S].lessons[i];
       b.style.color = '#10231a';
     } else {
       st.textContent = 'مقفول — كل طلب بيستنى موافقتك';
-      st.style.color = '#9a8f90';
+      st.style.color = 'var(--muted)';
       b.textContent = 'تشغيل';
-      b.style.background = '#f0b429';
+      b.style.background = 'var(--accent)';
       b.style.color = '#1a1616';
     }
   }
@@ -15518,21 +15518,21 @@ var L = REVQ[S].lessons[i];
     if (document.getElementById('keroNotifCss')) return;
     var s = document.createElement('style'); s.id = 'keroNotifCss';
     s.textContent =
-      '#' + BTN + '{position:absolute;top:10px;left:10px;z-index:70;background:#1f1b1b;border:1px solid #3a3435;color:#eee;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:16px;cursor:pointer;line-height:1}' +
+      '#' + BTN + '{position:absolute;top:10px;left:10px;z-index:70;background:#1f1b1b;border:1px solid var(--border);color:#eee;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:16px;cursor:pointer;line-height:1}' +
       '#' + BTN + ' .dot{position:absolute;top:-4px;left:-4px;min-width:17px;height:17px;border-radius:9px;background:#e05252;color:#fff;font-size:11px;line-height:17px;text-align:center;padding:0 4px;font-weight:bold;display:none}' +
       '#' + PANEL + '{position:fixed;inset:0;z-index:9990;background:rgba(10,8,8,.72);display:none;direction:rtl}' +
       '#' + PANEL + ' .sheet{position:absolute;top:0;left:0;right:0;max-height:78vh;overflow:auto;background:#161313;border-bottom:1px solid #2e2a2b;border-radius:0 0 18px 18px;padding:14px 14px 18px;box-shadow:0 12px 30px rgba(0,0,0,.5)}' +
       '#' + PANEL + ' .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
       '#' + PANEL + ' .hd b{font-size:16px;color:#eee}' +
-      '#' + PANEL + ' .hd button{background:none;border:1px solid #3a3435;color:#c9bfc0;border-radius:10px;padding:7px 12px;font-family:inherit;font-size:13px;cursor:pointer}' +
+      '#' + PANEL + ' .hd button{background:none;border:1px solid var(--border);color:#c9bfc0;border-radius:10px;padding:7px 12px;font-family:inherit;font-size:13px;cursor:pointer}' +
       '#' + PANEL + ' .it{display:flex;gap:10px;padding:11px 10px;border-radius:12px;background:#1b1817;border:1px solid #262122;margin-bottom:8px}' +
-      '#' + PANEL + ' .it.unread{border-color:#f0b42966;background:#221d17}' +
+      '#' + PANEL + ' .it.unread{border-color:var(--accent)66;background:#221d17}' +
       '#' + PANEL + ' .it .ic{font-size:18px;line-height:1.3}' +
       '#' + PANEL + ' .it .tx{flex:1;min-width:0}' +
       '#' + PANEL + ' .it .t{font-size:14px;font-weight:bold;color:#eee;margin-bottom:3px}' +
       '#' + PANEL + ' .it .b{font-size:13px;color:#c9bfc0;line-height:1.8;word-break:break-word}' +
       '#' + PANEL + ' .it .d{font-size:11px;color:#8b8182;margin-top:4px}' +
-      '#' + PANEL + ' .empty{text-align:center;color:#9a8f90;font-size:14px;padding:26px 10px}';
+      '#' + PANEL + ' .empty{text-align:center;color:var(--muted);font-size:14px;padding:26px 10px}';
     document.head.appendChild(s);
   }
 
@@ -15716,16 +15716,16 @@ var L = REVQ[S].lessons[i];
     '#keroDaily{margin:0 0 14px}' +
     '#keroDaily .ddTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
     '#keroDaily .ddT{font-size:16px;font-weight:bold;color:var(--text,#eee)}' +
-    '#keroDaily .ddS{font-size:13px;color:var(--muted,#9a8f90);margin-top:5px;line-height:1.8}' +
-    '#keroDaily .ddBtn{background:#f0b429;color:#1a1616;border:0;border-radius:12px;padding:11px 16px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer}' +
+    '#keroDaily .ddS{font-size:13px;color:var(--muted,var(--muted));margin-top:5px;line-height:1.8}' +
+    '#keroDaily .ddBtn{background:var(--accent);color:#1a1616;border:0;border-radius:12px;padding:11px 16px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer}' +
     '#keroDaily .ddStreak{font-size:13px;color:#3ddc84;font-weight:bold}' +
     '#keroDailyOv{position:fixed;inset:0;z-index:9994;background:#0f0d0c;color:#eee;display:none;flex-direction:column;padding:18px 16px;direction:rtl;overflow:auto}' +
     '#keroDailyOv .dq{font-size:16px;line-height:1.9;margin:10px 0 14px;font-weight:bold}' +
     '#keroDailyOv button.dc{display:block;width:100%;text-align:right;background:#1b1817;border:1px solid #2e2a2b;color:#eee;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:14.5px;line-height:1.7;margin-bottom:9px;cursor:pointer}' +
     '#keroDailyOv button.dc.ok{border-color:#3ddc84;background:#12241a}' +
     '#keroDailyOv button.dc.no{border-color:#e05252;background:#241314}' +
-    '#keroDailyOv .dn{font-size:13px;color:#9a8f90;margin-bottom:6px}' +
-    '#keroDailyOv .dclose{background:none;border:1px solid #3a3435;color:#c9bfc0;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:13px;cursor:pointer}';
+    '#keroDailyOv .dn{font-size:13px;color:var(--muted);margin-bottom:6px}' +
+    '#keroDailyOv .dclose{background:none;border:1px solid var(--border);color:#c9bfc0;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:13px;cursor:pointer}';
 
   function style() {
     if (document.getElementById('keroP65Css')) return;
@@ -15761,14 +15761,14 @@ var L = REVQ[S].lessons[i];
     if (!box) {
       box = document.createElement('div');
       box.id = 'keroLookBox';
-      box.style.cssText = 'border-top:1px solid var(--border,#3a3435);margin-top:8px;padding-top:8px';
-      box.innerHTML = '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,#9a8f90)">راحة العين</p>' +
-        '<button type="button" id="keroNightBtn" style="width:100%;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer;margin-bottom:8px">🌙 وضع مريح للعين</button>' +
-        '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,#9a8f90)">حجم الخط</p>' +
+      box.style.cssText = 'border-top:1px solid var(--border,var(--border));margin-top:8px;padding-top:8px';
+      box.innerHTML = '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,var(--muted))">راحة العين</p>' +
+        '<button type="button" id="keroNightBtn" style="width:100%;background:var(--card,#1b1b1b);border:1px solid var(--border,var(--border));color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer;margin-bottom:8px">🌙 وضع مريح للعين</button>' +
+        '<p style="margin:0 0 6px;font-size:13px;color:var(--muted,var(--muted))">حجم الخط</p>' +
         '<div style="display:flex;gap:8px">' +
-        '<button type="button" id="keroFsDown" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ −</button>' +
-        '<button type="button" id="keroFsUp" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ +</button>' +
-        '</div><div id="keroFsLbl" style="font-size:12px;color:var(--muted,#9a8f90);margin-top:6px"></div>';
+        '<button type="button" id="keroFsDown" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,var(--border));color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ −</button>' +
+        '<button type="button" id="keroFsUp" style="flex:1;background:var(--card,#1b1b1b);border:1px solid var(--border,var(--border));color:var(--text,#eee);border-radius:10px;padding:9px;font-family:inherit;font-size:13px;cursor:pointer">أ +</button>' +
+        '</div><div id="keroFsLbl" style="font-size:12px;color:var(--muted,var(--muted));margin-top:6px"></div>';
       m.appendChild(box);
       box.querySelector('#keroNightBtn').onclick = function (e) { e.stopPropagation(); var l = get('keroLook', { night: false, fs: 0 }); saveLook({ night: !l.night }); };
       box.querySelector('#keroFsDown').onclick = function (e) { e.stopPropagation(); var l = get('keroLook', { night: false, fs: 0 }); saveLook({ fs: Math.max(0, (l.fs | 0) - 1) }); };
@@ -16046,15 +16046,15 @@ var L = REVQ[S].lessons[i];
     '#keroTimerCard{margin:0 0 14px}' +
     '#keroTimerCard .tmTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
     '#keroTimerCard .tmT{font-size:16px;font-weight:bold}' +
-    '#keroTimerCard .tmMode{font-size:12.5px;color:#9a8f90}' +
+    '#keroTimerCard .tmMode{font-size:12.5px;color:var(--muted)}' +
     '#keroTimerCard .tmClock{font-size:34px;font-weight:bold;letter-spacing:2px;margin:8px 0 4px;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}' +
     '#keroTimerCard .tmBtns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}' +
     '#keroTimerCard .tmBtns button{flex:1 1 30%;min-width:0;background:#1b1817;border:1px solid #2e2a2b;color:#eee;border-radius:12px;padding:11px 8px;font-family:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}' +
-    '#keroTimerCard .tmBtns button.pri{background:#f0b429;border:0;color:#1a1616;font-weight:bold}' +
-    '#keroTimerCard .tmStats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#9a8f90;margin-top:8px}' +
+    '#keroTimerCard .tmBtns button.pri{background:var(--accent);border:0;color:#1a1616;font-weight:bold}' +
+    '#keroTimerCard .tmStats{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}' +
     '#keroTimerCard .tmStats b{color:#3ddc84}' +
     'html.keroNight #keroTimerCard .tmBtns button{background:#131110;border-color:#282322;color:#d8cfc2}' +
-    'html.keroNight #keroTimerCard .tmBtns button.pri{background:#f0b429;color:#1a1616}';
+    'html.keroNight #keroTimerCard .tmBtns button.pri{background:var(--accent);color:#1a1616}';
 
   function style() {
     if (document.getElementById('keroTmCss')) return;
@@ -16363,20 +16363,20 @@ var L = REVQ[S].lessons[i];
 // sat in a menu that is never shown. They now live at the top of the colour menu he actually opens.
 (function () {
   var CSS = '' +
-    '#keroLookBox2{border-bottom:1px solid var(--border,#3a3435);padding:2px 4px 10px;margin-bottom:8px}' +
-    '#keroLookBox2 .lbT{font-size:12px;color:var(--muted,#9a8f90);margin:0 2px 7px}' +
+    '#keroLookBox2{border-bottom:1px solid var(--border,var(--border));padding:2px 4px 10px;margin-bottom:8px}' +
+    '#keroLookBox2 .lbT{font-size:12px;color:var(--muted,var(--muted));margin:0 2px 7px}' +
     '#keroLookBox2 .lbNight{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;' +
-      'background:var(--panel,#242424);border:1px solid var(--border,#3a3435);color:var(--text,#eee);' +
+      'background:var(--panel,#242424);border:1px solid var(--border,var(--border));color:var(--text,#eee);' +
       'border-radius:10px;padding:10px 11px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;margin-bottom:10px}' +
     '#keroLookBox2 .lbNight .sw{flex:none;width:38px;height:21px;border-radius:11px;background:#4a4442;position:relative;transition:background .15s}' +
     '#keroLookBox2 .lbNight .sw i{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:right .15s}' +
     '#keroLookBox2 .lbNight.on .sw{background:#3ddc84}' +
     '#keroLookBox2 .lbNight.on .sw i{right:20px}' +
     '#keroLookBox2 .lbRow{display:flex;align-items:center;gap:8px}' +
-    '#keroLookBox2 .lbRow button{flex:1;background:var(--panel,#242424);border:1px solid var(--border,#3a3435);' +
+    '#keroLookBox2 .lbRow button{flex:1;background:var(--panel,#242424);border:1px solid var(--border,var(--border));' +
       'color:var(--text,#eee);border-radius:10px;padding:10px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}' +
     '#keroLookBox2 .lbRow button:disabled{opacity:.45}' +
-    '#keroLookBox2 .lbRow .lbl{flex:1.1;text-align:center;font-size:12.5px;color:var(--muted,#9a8f90)}';
+    '#keroLookBox2 .lbRow .lbl{flex:1.1;text-align:center;font-size:12.5px;color:var(--muted,var(--muted))}';
 
   function style() {
     if (document.getElementById('keroFix66f')) return;
@@ -20384,7 +20384,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
   function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
   async function tok() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
   function hdr(t) { return { apikey: window.KERO_SUPABASE.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
-  var IN = 'background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+  var IN = 'background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
   async function inTable(tbl) {
     var u = uid(), t = await tok();
     if (!u || !t) return false;
@@ -20408,7 +20408,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
     if (!url || document.getElementById(urlId + 'Pick')) return;
     var w = document.createElement('div');
     w.id = urlId + 'Pick'; w.style.cssText = 'display:flex;flex-direction:column;gap:6px';
-    w.innerHTML = '<button type="button" class="pk" style="background:#2a2423;color:#f0b429;border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer">📎 اختار ملف PDF من التليفون</button>' +
+    w.innerHTML = '<button type="button" class="pk" style="background:#2a2423;color:var(--accent);border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer">📎 اختار ملف PDF من التليفون</button>' +
       '<input type="file" accept="application/pdf,.pdf" style="display:none"><p class="st" style="margin:0;font-size:13px;min-height:16px"></p>';
     url.parentNode.insertBefore(w, url);
     var btn = w.querySelector('.pk'), fi = w.querySelector('input'), st = w.querySelector('.st');
@@ -20444,10 +20444,10 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
       var r = await fetch(base() + 'rpc/kero_book_admin_list', { method: 'POST', headers: hdr(t), body: '{}' });
       if (r.ok) { var a = await r.json(); if (Array.isArray(a)) rows = a; }
     } catch (e) {}
-    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">مسؤول كتب (يضيف كتب بس)</h4>';
+    var h = '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">مسؤول كتب (يضيف كتب بس)</h4>';
     h += '<div class="dRow"><div class="m" style="margin:0 0 8px">اكتب إيميل حساب الشخص اللي مسجل في الموقع. هيقدر يضيف كتب بس، ومش هيشوف اللوحة ولا الحسابات.</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px"><input id="bkaEmail" dir="ltr" type="email" placeholder="الإيميل" style="' + IN + '">' +
-      '<button id="bkaAdd" type="button" style="background:#f0b429;color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف مسؤول كتب</button>' +
+      '<button id="bkaAdd" type="button" style="background:var(--accent);color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف مسؤول كتب</button>' +
       '<p id="bkaMsg" style="margin:0;font-size:13px;min-height:18px"></p></div></div>';
     h += rows.map(function (x) {
       return '<div class="dRow" data-bka="' + esc(x.user_id) + '"><div class="b">' + esc(x.name || 'من غير اسم') + '</div><div class="m" dir="ltr" style="text-align:right">' + esc(x.email || '') + '</div>' +
@@ -20509,7 +20509,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
       '<input id="bkoTitle" placeholder="اسم الكتاب" style="' + IN + '">' +
       '<select id="bkoSubj" style="' + IN + '">' + subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
       '<input id="bkoUrl" placeholder="لينك الكتاب (PDF أو صفحة)" dir="ltr" style="' + IN + '">' +
-      '<button id="bkoAdd" type="button" style="background:#f0b429;color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف الكتاب</button>' +
+      '<button id="bkoAdd" type="button" style="background:var(--accent);color:#1a1616;border:0;border-radius:10px;padding:11px;font-family:inherit;font-weight:bold;font-size:14px;cursor:pointer">ضيف الكتاب</button>' +
       '<p id="bkoMsg" style="margin:0;font-size:13px;min-height:18px"></p></div>';
     var t = await tok();
     var mine = [];
@@ -20517,7 +20517,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
       var r = await fetch(base() + 'books?select=id,subject,title&created_by=eq.' + encodeURIComponent(uid()) + '&order=created_at.desc&limit=30', { headers: hdr(t) });
       if (r.ok) { var a = await r.json(); if (Array.isArray(a)) mine = a; }
     } catch (e) {}
-    if (mine.length) h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">الكتب اللي ضفتها</h4>' + mine.map(function (b) {
+    if (mine.length) h += '<h4 style="margin:16px 0 8px;font-size:15px;color:var(--accent)">الكتب اللي ضفتها</h4>' + mine.map(function (b) {
       return '<div class="dRow"><div class="b">' + esc(b.title) + '</div><div class="m">' + esc(b.subject || '') + '</div></div>';
     }).join('');
     box.innerHTML = h;
@@ -20638,7 +20638,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
   }
   function boot() {
     var st = document.createElement('style');
-    st.textContent = '.rev69{margin:-2px 2px 10px;padding:0 4px;direction:rtl;text-align:right;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.rev69x{font-size:11.5px;line-height:1.5;color:#a89fa1;flex:1 1 140px}.rev69b{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #6b5a2a;background:transparent;color:#f0b429;cursor:pointer}.rev69b:disabled{opacity:.7;cursor:default;border-color:#3a3435;color:#a89fa1}';
+    st.textContent = '.rev69{margin:-2px 2px 10px;padding:0 4px;direction:rtl;text-align:right;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.rev69x{font-size:11.5px;line-height:1.5;color:#a89fa1;flex:1 1 140px}.rev69b{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #6b5a2a;background:transparent;color:var(--accent);cursor:pointer}.rev69b:disabled{opacity:.7;cursor:default;border-color:var(--border);color:#a89fa1}';
     document.head.appendChild(st);
     new MutationObserver(function (ms) {
       ms.forEach(function (x) { Array.prototype.forEach.call(x.addedNodes, function (n) { if (n.nodeType === 1) scan(n); }); });
@@ -21682,8 +21682,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
 
   // ---------- admin card ----------
-  var IN = 'background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
-  var BTN = 'background:#2a2423;color:#f0b429;border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer;width:100%';
+  var IN = 'background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+  var BTN = 'background:#2a2423;color:var(--accent);border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer;width:100%';
   var CARD = 'keroAddCard';
   function card() {
     if (document.getElementById(CARD)) return;
@@ -21694,7 +21694,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       '<div style="max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
       '<h3 style="margin:0;font-size:16px;color:#eee">➕ إضافة ملخص أو سؤال</h3>' +
-      '<button type="button" id="addClose" style="background:#2a2423;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:8px 12px;font-family:inherit">إغلاق</button></div>' +
+      '<button type="button" id="addClose" style="background:#2a2423;color:#eee;border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-family:inherit">إغلاق</button></div>' +
       '<select id="addSubj" style="' + IN + '"></select>' +
       '<select id="addUnit" style="' + IN + '"></select>' +
       '<select id="addLesson" style="' + IN + '"></select>' +
@@ -21873,8 +21873,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
 // build 71: admin bulk import. Pick a file (txt / PDF / photo of a page), the AI extracts
 // multiple-choice questions, the admin previews and edits them, nothing is saved until "حفظ الكل".
 (function () {
-  var IN = 'background:#141212;border:1px solid #3a3435;color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
-  var BTN = 'background:#2a2423;color:#f0b429;border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer;width:100%';
+  var IN = 'background:#141212;border:1px solid var(--border);color:#eee;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;width:100%;box-sizing:border-box';
+  var BTN = 'background:#2a2423;color:var(--accent);border:1px dashed #6b5a2a;border-radius:10px;padding:11px;font-family:inherit;font-size:14px;cursor:pointer;width:100%';
   var SMALL = 'background:#3a1d1f;color:#e5484d;border:1px solid #5a2a2d;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:12px';
   var B = { items: [], found: 0, busy: false };
   window.__KERO_BULK = B;
@@ -21982,7 +21982,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   // ---------- ui ----------
   function msg(txt, ok) {
     var m = document.getElementById('bulkMsg'); if (!m) return;
-    m.style.color = ok === true ? '#3fb950' : (ok === 'warn' ? '#f0b429' : '#e5484d');
+    m.style.color = ok === true ? '#3fb950' : (ok === 'warn' ? 'var(--accent)' : '#e5484d');
     m.textContent = txt;
   }
   function drawPrev() {
@@ -21998,7 +21998,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       d.style.cssText = 'display:flex;flex-direction:column;gap:6px;border:1px solid ' + (it.bad ? '#5a2a2d' : '#2a2423') + ';border-radius:10px;padding:9px;background:#141212';
       var top = document.createElement('div');
       top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px';
-      var n = document.createElement('span'); n.style.cssText = 'font-size:12px;color:#f0b429'; n.textContent = 'سؤال ' + (idx + 1);
+      var n = document.createElement('span'); n.style.cssText = 'font-size:12px;color:var(--accent)'; n.textContent = 'سؤال ' + (idx + 1);
       top.appendChild(n);
       var del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف';
       del.style.cssText = SMALL;
@@ -22152,9 +22152,9 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var host = card.firstElementChild; if (!host) return;
     var box = document.createElement('div');
     box.id = 'bulkBox';
-    box.style.cssText = 'border:1px dashed #3a3435;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;margin:4px 0';
+    box.style.cssText = 'border:1px dashed var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;margin:4px 0';
     box.innerHTML =
-      '<div style="font-size:14px;color:#f0b429">📥 استيراد أسئلة من ملف</div>' +
+      '<div style="font-size:14px;color:var(--accent)">📥 استيراد أسئلة من ملف</div>' +
       '<div style="font-size:12px;opacity:.7;line-height:1.6">بيستورد للمادة والوحدة والدرس المختارين فوق. txt أو PDF أو صورة صفحة. مفيش حاجة بتتحفظ غير لما تدوس حفظ الكل.</div>' +
       '<div style="font-size:12px;opacity:.7;line-height:1.6">في المعاينة: ✅ جنب الاختيار الصح، دوس عليها تغيّرها.</div>' +
       '<button type="button" id="bulkPick" style="' + BTN + '">اختار ملف</button>' +
@@ -22185,7 +22185,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
 // All the words live in the arrays below so they are easy to edit later.
 (function () {
   var CARD = 'guide74Card';
-  var SMALL = 'background:#2a2423;color:#eee;border:1px solid #3a3435;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:12px;cursor:pointer';
+  var SMALL = 'background:#2a2423;color:#eee;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-family:inherit;font-size:12px;cursor:pointer';
 
   // the idea, two lines
   var IDEA = [
@@ -22236,7 +22236,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var d = document.createElement('div');
     d.style.cssText = 'display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid #241f20';
     var h = document.createElement('div');
-    h.style.cssText = 'font-size:14px;font-weight:700;color:#f0b429';
+    h.style.cssText = 'font-size:14px;font-weight:700;color:var(--accent)';
     h.textContent = label;
     d.appendChild(h);
     var p = document.createElement('div');
@@ -22525,6 +22525,335 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   // later chunks build their cards after this one loads: re-assert once the app is up
   setTimeout(style, 1200);
   setTimeout(style, 3000);
+})();
+
+// build 76: tidy pass. Grouping, spacing and palette consistency only — no new features,
+// no behaviour changes: every id, class, handler and label stays exactly as it was.
+(function () {
+  var CSS = '' +
+
+  // ---------- chat screen: it is a full screen, so the site header must not sit on its bar ----------
+  'body.keroChatOn header{display:none!important}' +
+  'body.keroChatOn #keroNotifBtn,body.keroChatOn #keroMenuBtn,body.keroChatOn #keroColorBtn,body.keroChatOn #topacct{display:none!important}' +
+  '#chatView{padding-top:0!important}' +
+  '#chatView .chatTop{display:flex!important;flex-wrap:wrap!important;align-items:center!important;' +
+    'gap:8px!important;padding:10px 12px!important;background:var(--panel)!important;' +
+    'border-bottom:1px solid var(--border-soft)!important;position:sticky;top:0;z-index:6}' +
+  '#chatView .chatTop .subj{order:-1;flex:1 1 100%!important;min-width:0!important;' +
+    'font-size:12.5px!important;font-weight:700!important;color:var(--muted)!important;' +
+    'padding:0 2px 2px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '#chatView .chatTop>button{flex:1 1 0!important;min-width:0!important;min-height:42px!important;' +
+    'background:var(--card)!important;border:1px solid var(--border)!important;color:var(--text)!important;' +
+    'border-radius:12px!important;padding:8px 6px!important;font-size:12.5px!important;font-weight:700!important;' +
+    'line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '#chatView .chatTop>button:active{background:var(--nav)!important}' +
+  '#chatView .send{padding:10px 12px 14px!important}' +
+  '#chatView .send button{min-height:46px!important;border-radius:14px!important}' +
+  '#chatView #go{font-weight:800!important}' +
+
+  // ---------- drawer: one group heading per cluster of entries ----------
+  '.keroDrSec{font-size:11.5px!important;font-weight:700!important;color:var(--muted)!important;' +
+    'letter-spacing:.2px!important;margin:14px 4px 4px!important;line-height:1.6}' +
+  '#keroDrawer h3{font-size:17px!important;font-weight:800!important;color:var(--accent2)!important;' +
+    'margin:2px 4px 10px!important}' +
+  '#keroDrawer .dr{margin:0 0 7px!important}' +
+  '#keroDrawer #keroDrawerOut{margin-top:14px!important;color:var(--muted)!important;' +
+    'background:transparent!important;border-color:var(--border)!important}' +
+
+  // ---------- checkboxes: one look everywhere ----------
+  'input[type=checkbox]{-webkit-appearance:none!important;appearance:none!important;' +
+    'width:22px!important;height:22px!important;min-height:22px!important;flex:none!important;' +
+    'border:1.5px solid var(--border)!important;border-radius:7px!important;' +
+    'background:var(--input-bg)!important;margin:0 0 0 8px!important;padding:0!important;' +
+    'position:relative;display:inline-block!important;vertical-align:middle}' +
+  'input[type=checkbox]:checked{background:var(--accent)!important;border-color:var(--accent)!important}' +
+  'input[type=checkbox]:checked::after{content:"";position:absolute;inset:0;' +
+    "background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1204' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'><path d='M5 13l4 4L19 7'/></svg>\");" +
+    'background-size:15px 15px;background-position:center;background-repeat:no-repeat}' +
+
+  // ---------- the way back, and the two buttons at the bottom of every page ----------
+  '#keroBack[style*="block"]{display:inline-flex!important}' +
+  '#keroBack{width:auto!important;align-self:flex-start!important;align-items:center;gap:6px;' +
+    'background:transparent!important;border:1px solid var(--border)!important;color:var(--muted)!important;' +
+    'border-radius:999px!important;padding:8px 15px!important;font-size:12.5px!important;' +
+    'font-weight:700!important;margin:2px 0 12px!important;min-height:38px}' +
+  '#keroBack:active{color:var(--text)!important;border-color:var(--accent)!important}' +
+  '#keroPageBtns{gap:10px!important;margin:16px 0 8px!important}' +
+  '#keroPageBtns button{flex:1 1 0!important;min-width:0!important;min-height:50px!important;' +
+    'border-radius:14px!important;padding:12px 8px!important;font-size:13.5px!important;' +
+    'font-weight:800!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '#keroPageBtns #keroChatBtn{background:linear-gradient(180deg,#f8c662,#eea726)!important;' +
+    'border:0!important;color:#1a1204!important}' +
+  '#keroPageBtns #keroSuggBtn{background:var(--card)!important;border:1px solid var(--border)!important;' +
+    'color:var(--accent)!important}' +
+
+  // ---------- sign-in screen: the site explains itself before anyone signs up ----------
+  '#keroLoginGuide{display:block!important;width:100%!important;margin:10px 0 2px!important;' +
+    'background:transparent!important;border:1px solid var(--border)!important;color:var(--accent)!important;' +
+    'border-radius:14px!important;padding:13px 14px!important;font-family:inherit!important;' +
+    'font-size:14px!important;font-weight:700!important;min-height:50px}' +
+  '#keroLoginGuide:active{background:var(--panel)!important}' +
+
+  // ---------- library quick actions ----------
+  '.keroLibBtns{display:flex!important;gap:10px!important;margin:14px 0 4px!important}' +
+  '.keroLibBtns .keroLibBtn{flex:1 1 0!important;min-width:0!important;min-height:52px!important;' +
+    'background:linear-gradient(180deg,#f8c662,#eea726)!important;color:#1a1204!important;' +
+    'border:0!important;border-radius:16px!important;padding:14px 8px!important;font-size:14px!important;' +
+    'font-weight:800!important;font-family:inherit!important;box-shadow:0 8px 22px rgba(245,184,61,.16)!important}' +
+  '.keroLibBtns .keroLibBtn:active{transform:translateY(1px)}' +
+
+  // ---------- home: the subject picker reads first, everything under it belongs to that subject ----------
+  '#app{display:flex!important;flex-direction:column}' +
+  '#app>#hello{order:0}' +
+  '#app>#acct{order:1}' +
+  '#app>div.card:has(> #subjBtn){order:2;margin-bottom:6px!important}' +
+  '#app>#subjBtn{order:2}' +
+  '#app>*{order:3}' +
+  '#app>footer{order:9}' +
+  '#subjBtn{display:flex!important;align-items:center!important;justify-content:space-between!important;' +
+    'gap:10px!important;width:100%!important;background:var(--card)!important;' +
+    'border:1px solid var(--border)!important;border-radius:16px!important;padding:13px 16px!important;' +
+    'font-size:14px!important;font-weight:700!important;color:var(--text)!important;min-height:50px}' +
+  '#subjBtn::after{content:"▾";color:var(--accent);font-size:13px;line-height:1}' +
+  '#subjBtn:active{border-color:var(--accent)!important}' +
+
+  // ---------- footer: Arabic, like the rest of the site ----------
+  'footer{text-align:center!important}' +
+  'footer a{font-weight:700!important}';
+
+  // ---------- chat mode flag: read the real computed state, not just the class ----------
+  function chatSync() {
+    var cv = document.getElementById('chatView');
+    if (!cv) return;
+    var on = getComputedStyle(cv).display !== 'none';
+    document.body.classList.toggle('keroChatOn', on);
+  }
+
+  // ---------- drawer order + group headings ----------
+  var GROUPS = [
+    { t: '',        re: [/إزاي تستخدم الموقع/] },
+    { t: 'المذاكرة', re: [/المكتبة/, /الملخصات/, /أسئلة/, /الامتحانات/, /المحادثة/, /📚 الكتب/] },
+    { t: 'أدواتي',   re: [/غلطاتي/, /دفتر ملاحظاتي/, /تقييمي/, /لوحة الشرف/, /شهاداتي/, /تقرير الأسبوع/, /مقترحات/] },
+    { t: 'الإدارة',  re: [/اللوحة/, /إضافة ملخص/, /إضافة كتب/] },
+    { t: 'الحساب',   re: [/حسابي/, /تسجيل الخروج/] }
+  ];
+
+  function organizeDrawer() {
+    var dr = document.getElementById('keroDrawer');
+    if (!dr || dr.getAttribute('data-tidy') === '1') return;
+    var all = [].slice.call(dr.querySelectorAll('button.dr'));
+    if (all.length < 10) return;                       // not built yet
+    var pool = all.slice(), used = [];
+    var plan = [];
+    GROUPS.forEach(function (g) {
+      var picks = [];
+      g.re.forEach(function (rx) {
+        for (var i = 0; i < pool.length; i++) {
+          if (rx.test(pool[i].textContent)) { picks.push(pool[i]); pool.splice(i, 1); break; }
+        }
+      });
+      if (picks.length) plan.push({ t: g.t, items: picks });
+    });
+    if (pool.length) plan.push({ t: '', items: pool });  // anything new stays reachable
+    var keep = [].slice.call(dr.children).filter(function (c) { return c.tagName !== 'BUTTON' && !/dr/.test(c.className); });
+    var frag = document.createDocumentFragment();
+    plan.forEach(function (g) {
+      if (g.t) {
+        var s = document.createElement('div');
+        s.className = 'keroDrSec';
+        s.textContent = g.t;
+        frag.appendChild(s);
+      }
+      g.items.forEach(function (b) { frag.appendChild(b); });
+    });
+    keep.forEach(function (k) { if (!/keroDrSec/.test(k.className)) frag.appendChild(k); });
+    [].slice.call(dr.querySelectorAll('.keroDrSec')).forEach(function (s) { s.parentNode.removeChild(s); });
+    dr.innerHTML = '';
+    dr.appendChild(frag);
+    dr.setAttribute('data-tidy', '1');
+  }
+
+  // ---------- library: one tap from the subject page to الكتب and to الأسئلة ----------
+  function goTo(match) {
+    var bs = [].slice.call(document.querySelectorAll('#keroDrawer button.dr'));
+    for (var i = 0; i < bs.length; i++) if (match.test(bs[i].textContent)) { bs[i].click(); return true; }
+    return false;
+  }
+  function libBtns() {
+    var lib = document.getElementById('lib');
+    if (!lib || lib.classList.contains('hidden') || document.getElementById('keroLibBtns')) return;
+    var row = document.createElement('div');
+    row.id = 'keroLibBtns'; row.className = 'keroLibBtns';
+    var mk = function (id, label, rx) {
+      var b = document.createElement('button');
+      b.id = id; b.type = 'button'; b.className = 'keroLibBtn';
+      b.textContent = label;
+      b.onclick = function (ev) { ev.preventDefault(); goTo(rx); };
+      return b;
+    };
+    row.appendChild(mk('keroQuizBtn', '❓ الأسئلة', /^❓ أسئلة$/));
+    row.appendChild(mk('keroBooksBtn', '📚 الكتب', /^📚 الكتب$/));
+    lib.appendChild(row);
+  }
+  function wrapLib() {
+    if (typeof window.drawLib !== 'function' || window.drawLib.__keroLibBtns) return;
+    var o = window.drawLib;
+    var f = function () { var r = o.apply(this, arguments); try { libBtns(); } catch (e) {} return r; };
+    f.__keroLibBtns = 1;
+    window.drawLib = f;
+  }
+
+  function loginGuide() {
+    var lg = document.getElementById('login');
+    if (!lg || lg.classList.contains('hidden')) return;
+    if (document.getElementById('keroLoginGuide')) return;
+    var b = document.createElement('button');
+    b.id = 'keroLoginGuide'; b.type = 'button';
+    b.textContent = '❓ إزاي تستخدم الموقع';
+    b.onclick = function (ev) {
+      ev.preventDefault();
+      var t = document.getElementById('keroDrawerGuide');
+      if (t) { t.click(); return; }
+      try { if (window.__KERO_GUIDE && window.__KERO_GUIDE.show) window.__KERO_GUIDE.show(); } catch (e) {}
+    };
+    lg.appendChild(b);
+  }
+
+  function boot() {
+    if (!document.getElementById('keroPolish76')) {
+      var st = document.createElement('style');
+      st.id = 'keroPolish76';
+      st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    chatSync();
+    organizeDrawer();
+    wrapLib();
+    libBtns();
+    loginGuide();
+    try {
+      new MutationObserver(chatSync).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+    } catch (e) {}
+    setInterval(function () { chatSync(); organizeDrawer(); wrapLib(); libBtns(); loginGuide(); }, 900);
+  }
+
+  window.__KERO_POLISH76 = { boot: boot };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1500);
+  setTimeout(boot, 3500);
+})();
+
+// build 76: one lesson, one page. Picking a lesson opens that lesson alone in a reading view
+// with phone-sized type — same reading shape as the public lesson page.
+(function () {
+  var CSS = '' +
+  '#keroRead{position:fixed;inset:0;z-index:9994;background:var(--bg);overflow-y:auto;' +
+    '-webkit-overflow-scrolling:touch;padding:0 0 40px;display:flex;flex-direction:column}' +
+  '.keroReadTop{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;' +
+    'padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--border-soft)}' +
+  '.keroReadTop button{flex:none;background:transparent;border:1px solid var(--border);color:var(--muted);' +
+    'border-radius:999px;padding:8px 14px;font-family:inherit;font-size:12.5px;font-weight:700;min-height:38px}' +
+  '.keroReadT{flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;color:var(--accent2);' +
+    'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}' +
+  '.keroReadArt{max-width:680px;width:100%;margin:0 auto;padding:16px 16px 8px;' +
+    'font-size:16.5px;line-height:2.05;color:var(--text)}' +
+  '.keroReadArt h1,.keroReadArt h2,.keroReadArt h3,.keroReadArt h4{color:var(--text);' +
+    'font-weight:800;line-height:1.55;margin:20px 0 8px}' +
+  '.keroReadArt h1{font-size:22px}.keroReadArt h2{font-size:19px}' +
+  '.keroReadArt h3,.keroReadArt h4{font-size:17px;color:var(--accent2)}' +
+  '.keroReadArt p{font-size:16.5px!important;line-height:2.05!important;margin:0 0 14px}' +
+  '.keroReadArt li,.keroReadArt span,.keroReadArt div{line-height:1.95}' +
+  '.keroReadArt li{font-size:16.5px;line-height:2;margin:0 0 10px}' +
+  '.keroReadArt b,.keroReadArt strong{color:var(--accent2)}' +
+  '.keroReadArt details{background:var(--panel);border:1px solid var(--border-soft);' +
+    'border-radius:18px;padding:16px;margin:0}' +
+  '.keroReadArt details>summary{font-size:17px;font-weight:800;color:var(--text);' +
+    'list-style:none;cursor:default;padding:0;margin:0 0 10px}' +
+  '.keroReadArt details>summary::-webkit-details-marker{display:none}' +
+  '.keroReadArt details>summary::after{display:none!important;content:""!important}' +
+  '.keroReadArt table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0 16px}' +
+  '.keroReadArt th,.keroReadArt td{border:1px solid var(--border);padding:10px;text-align:right;vertical-align:top}' +
+  '.keroReadArt .revNote,.keroReadArt .note{font-size:14.5px!important;line-height:1.95!important;color:var(--muted)!important}' +
+  '.keroReadActs{max-width:680px;width:100%;margin:0 auto;padding:6px 16px 20px;' +
+    'display:flex;flex-direction:column;gap:10px}' +
+  '.keroReadActs button{min-height:52px;border-radius:16px;font-family:inherit;font-size:15px;font-weight:800}' +
+  '#examOv .exQ{font-size:17px!important;line-height:2.05!important}' +
+  '#examOv .exC{font-size:15.5px!important;line-height:1.9!important;min-height:58px!important}' +
+  '#examOv .exFb{font-size:14.5px!important;line-height:2!important}' +
+  '#examOv .exT{font-size:16px!important}';
+
+  function closeRead() {
+    var o = document.getElementById('keroRead');
+    if (o) {
+      try { if (o.__restore) o.__restore(); } catch (e) {}
+      try {
+        if (o.__node && o.__box && document.body.contains(o.__box) && !document.body.contains(o.__node)) o.__box.appendChild(o.__node);
+      } catch (e) {}
+      o.parentNode.removeChild(o);
+    }
+    document.body.style.overflow = '';
+  }
+
+  function openRead(title, node, actions) {
+    closeRead();
+    var o = document.createElement('div'); o.id = 'keroRead';
+    var top = document.createElement('div'); top.className = 'keroReadTop';
+    var back = document.createElement('button'); back.type = 'button'; back.textContent = '→ رجوع';
+    back.onclick = closeRead;
+    var h = document.createElement('div'); h.className = 'keroReadT'; h.textContent = title;
+    top.appendChild(back); top.appendChild(h);
+    var art = document.createElement('article'); art.className = 'keroReadArt';
+    if (node) art.appendChild(node);
+    o.appendChild(top); o.appendChild(art);
+    if (actions && actions.length) {
+      var box = document.createElement('div'); box.className = 'keroReadActs';
+      actions.forEach(function (a) { box.appendChild(a); });
+      o.appendChild(box);
+    }
+    document.body.appendChild(o);
+    o.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    return o;
+  }
+
+  // ---- summaries: base7 renders the chosen lesson into #sums; lift that one lesson into the reading view ----
+  function liftSums() {
+    var box = document.getElementById('sums');
+    if (!box || box.classList.contains('hidden')) return;
+    if (document.getElementById('keroRead')) return;
+    var d = box.querySelector('details');
+    if (!d) return;
+    var h = d.querySelector('summary');
+    var title = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+    d.open = true;
+    var parent = d.parentNode, next = d.nextSibling;
+    var o = openRead(title ? '\ud83d\udcd6 ' + title : '\ud83d\udcd6 الدرس', d, []);
+    o.setAttribute('data-from', 'sums');
+    o.__node = d; o.__box = box;
+    o.__restore = function () {
+      try { if (next && next.parentNode === parent) parent.insertBefore(d, next); else parent.appendChild(d); } catch (e) {}
+    };
+  }
+  function watchSums() {
+    var box = document.getElementById('sums');
+    if (!box || box.__keroReadWatch) return;
+    box.__keroReadWatch = 1;
+    try { new MutationObserver(function () { setTimeout(liftSums, 60); }).observe(box, { childList: true, subtree: true }); } catch (e) {}
+    setTimeout(liftSums, 120);
+  }
+
+  function boot() {
+    if (!document.getElementById('keroRead76')) {
+      var st = document.createElement('style');
+      st.id = 'keroRead76'; st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    watchSums();
+  }
+  window.__KERO_READ76 = { open: openRead, close: closeRead };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1200);
+  setTimeout(boot, 3000);
 })();
 
 (function () {
