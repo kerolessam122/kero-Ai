@@ -15871,8 +15871,8 @@ var L = REVQ[S].lessons[i];
               var st = finishStreak(passed);
               o.innerHTML = '<div style="margin:auto;text-align:center"><div style="font-size:42px">' + (passed ? '🎉' : '💪') + '</div>' +
                 '<h3 style="margin:10px 0">' + score + ' من ' + qs.length + '</h3>' +
-                '<p style="color:#c9bfc0;font-size:14px">' + (passed ? 'تمام! كمل بكرة وعشان تكبّر السلسلة.' : 'محتاج 3 صح على الأقل عشان السلسلة تكمل. جرّب تاني بكرة.') + '</p>' +
-                '<p style="color:#3ddc84;font-size:14px;font-weight:bold">🔥 سلسلة: ' + st.n + ' يوم</p>' +
+                '<p style="color:#c9bfc0;font-size:14px">' + (passed ? 'تمام! كمل بكرة وعشان تكبّر سلسلة التحدي.' : 'محتاج 3 صح على الأقل عشان سلسلة التحدي تكمل. جرّب تاني بكرة.') + '</p>' +
+                '<p style="color:#3ddc84;font-size:14px;font-weight:bold">🔥 سلسلة التحدي: ' + st.n + ' يوم</p>' +
                 '<button class="dclose" type="button">إغلاق</button></div>';
               o.querySelector('.dclose').onclick = function () { o.style.display = 'none'; paintCard(); };
             }
@@ -15900,9 +15900,9 @@ var L = REVQ[S].lessons[i];
     var st = streak();
     var done = st.last === today();
     c.innerHTML = '<div class="ddTop"><div><div class="ddT">🎯 تحدي اليوم</div>' +
-      '<div class="ddS">5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان السلسلة تكمل.</div></div>' +
+      '<div class="ddS">5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.</div></div>' +
       '<button class="ddBtn" type="button">' + (done ? 'العب تاني' : 'ابدأ التحدي') + '</button></div>' +
-      '<div class="ddStreak" style="margin-top:8px">🔥 سلسلة: ' + (st.n | 0) + ' يوم' + ((st.best | 0) > 0 ? ' • أحسن سلسلة: ' + st.best + ' يوم' : '') + '</div>';
+      '<div class="ddStreak" style="margin-top:8px">🔥 سلسلة التحدي: ' + (st.n | 0) + ' يوم' + ((st.best | 0) > 0 ? ' • أطول سلسلة تحدٍّ: ' + st.best + ' يوم' : '') + '</div>';
     c.querySelector('.ddBtn').onclick = start;
   }
 
@@ -16140,6 +16140,300 @@ var L = REVQ[S].lessons[i];
     });
   }
   function boot() { style(); sync(); setInterval(sync, 1200); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// Build 66: answer-key and wording fixes found while verifying MCQs against the books.
+(function () {
+  function boot() {
+    var KB = window.__KB;
+    if (!KB || !KB.REVQ) return false;
+    var n = 0;
+    function each(subj, needle, fn) {
+      ((KB.REVQ[subj] || {}).lessons || []).forEach(function (L) {
+        (L.qs || []).forEach(function (x) { if (String(x.q || '').indexOf(needle) >= 0) { if (fn(x)) n++; } });
+      });
+    }
+    // Physics 1-5: weight of the piece hanging on a spring. kx = 200 x 0.15 = 30 N, the key pointed at 45 N.
+    each('الفيزياء', 'قطعة معدنية معلقة بنابض', function (x) {
+      if (x.a === 2 && String(x.c[1]).indexOf('30') === 0) { x.a = 1; return true; }
+      return false;
+    });
+    // Math 1-3: two options carried the same value (1.1 and 1.10).
+    each('الرياضيات', 'قيمة تقريبية لـ (1.01)^10', function (x) {
+      if (String(x.c[2]) === '1.10') { x.c[2] = '1.2'; return true; }
+      return false;
+    });
+    // Physics 1-1: the boat stem contradicted itself (current called perpendicular, then east).
+    each('الفيزياء', 'يتحرك قارب شرقًا بسرعة 5.0 m/s بالنسبة للماء', function (x) {
+      x.q = 'يوجّه قارب سرعته 5.0 m/s بالنسبة للماء ليعبر نهرًا عموديًا على الضفة، والتيار يجري بسرعة 3.0 m/s موازيًا للضفة. ما مقدار سرعة القارب بالنسبة للضفة؟';
+      x.c = ['4.0 m/s', '2.0 m/s', '5.0 m/s', '8.0 m/s'];
+      x.a = 0;
+      x.why = 'مركبة القارب الرأسية هي التي تعبر النهر: v = √(5.0² − 3.0²) = 4.0 m/s.';
+      return true;
+    });
+    window.__fix66a = n;
+    return true;
+  }
+  if (!boot()) { var k = 0; (function go() { if (boot() || k++ > 40) return; setTimeout(go, 150); })(); }
+})();
+
+// Build 66: chemistry fixes found while checking keys against the book.
+(function () {
+  function boot() {
+    var KB = window.__KB; if (!KB || !KB.REVQ) return false;
+    var n = 0;
+    function each(subj, needle, fn) {
+      ((KB.REVQ[subj] || {}).lessons || []).forEach(function (L) {
+        (L.qs || []).forEach(function (x) { if (String(x.q || '').indexOf(needle) >= 0) { if (fn(x)) n++; } });
+      });
+    }
+    // 1-6 mole fraction: 0.2 mol O2 in 1.0 mol total is 0.2, the key pointed at 0.25
+    each('الكيمياء', 'خليط به 0.2 mol من الأكسجين', function (x) {
+      if (x.a === 1 && String(x.c[0]) === '0.2') { x.a = 0; return true; } return false;
+    });
+    // 1-1 explanation named sodium iodide as a subliming substance; iodine is the classic example
+    each('الكيمياء', 'انتقال المادة من الحالة الصلبة إلى الحالة الغازية', function (x) {
+      if (String(x.why || '').indexOf('يوديد الصوديوم') >= 0) {
+        x.why = 'التسامي هو التحول المباشر من الصلب إلى الغاز، ومن أمثلته اليود والثلج الجاف.';
+        return true;
+      } return false;
+    });
+    // 1-4 typo in the stem
+    each('الكيمياء', 'ضغط غاز 1×10⁵ Pa عند 300 K', function (x) {
+      if (String(x.q).indexOf('فالصغط') >= 0) { x.q = String(x.q).replace('فالصغط', 'فالضغط'); return true; } return false;
+    });
+    // 1-9 typo: "الخواص الجامدة" should be "الخواص الجامعة"
+    each('الكيمياء', 'الخواص الجامدة للمحاليل', function (x) {
+      x.q = String(x.q).replace('الخواص الجامدة', 'الخواص الجامعة'); return true;
+    });
+    window.__fix66b = n;
+    return true;
+  }
+  if (!boot()) { var k = 0; (function go() { if (boot() || k++ > 40) return; setTimeout(go, 150); })(); }
+})();
+
+// Build 66: business typo fixes found while checking keys.
+(function () {
+  function boot() {
+    var KB = window.__KB; if (!KB || !KB.REVQ) return false;
+    var n = 0;
+    function each(subj, needle, fn) {
+      ((KB.REVQ[subj] || {}).lessons || []).forEach(function (L) {
+        (L.qs || []).forEach(function (x) { if (String(x.q || '').indexOf(needle) >= 0) { if (fn(x)) n++; } });
+      });
+    }
+    // 1-1 typo: "بقرر منظم" -> "بقرار منظم"
+    each('إدارة الأعمال', 'تبدأ منظمة الأعمال بقرر منظم', function (x) {
+      if (String(x.q).indexOf('بقرر') >= 0) { x.q = String(x.q).replace('بقرر منظم', 'بقرار منظم'); return true; } return false;
+    });
+    // 1-3 option wording: "عبئًا عملًا ممكنًا" -> "عبئًا عمليًا محتملًا"
+    each('إدارة الأعمال', 'ماذا يريد العاملون؟', function (x) {
+      var hit = false;
+      (x.c || []).forEach(function (o, i) {
+        if (String(o).indexOf('عبئًا عملًا') >= 0) { x.c[i] = String(o).replace('عبئًا عملًا ممكنًا', 'عبئًا عمليًا محتملًا'); hit = true; }
+      });
+      return hit;
+    });
+    // history medieval lesson: garbled Latin name in a distractor option
+    each('التاريخ', 'من مؤرخي مصر في العصر الوسيط', function (x) {
+      var hit = false;
+      (x.c || []).forEach(function (o, i) {
+        if (String(o).indexOf('تitus') >= 0) { x.c[i] = String(o).replace(/تitus ليفيوس/, 'تيتوس ليفيوس'); hit = true; }
+      });
+      return hit;
+    });
+    window.__fix66c = n;
+    return true;
+  }
+  if (!boot()) { var k = 0; (function go() { if (boot() || k++ > 40) return; setTimeout(go, 150); })(); }
+})();
+
+// Build 66: header on a real narrow phone. On his Android Chrome the emoji and Arabic labels
+// render wider than the test browser draws them, so the absolutely-positioned menu pill ran into
+// the title. At <=430px the header becomes a two-row flex layout instead: controls in one row,
+// title and subtitle on their own full-width rows. Overlap is then impossible at any label width.
+(function () {
+  var CSS = '@media (max-width:430px){' +
+    'header{position:relative!important;display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;' +
+      'padding:10px 12px 14px!important;text-align:center}' +
+    '#keroColorBtn{position:static!important;order:1;top:auto!important;right:auto!important;left:auto!important;' +
+      'margin:0!important;flex:0 0 auto}' +
+    '#keroNotifBtn{position:static!important;order:2;top:auto!important;right:auto!important;left:auto!important;' +
+      'margin:0!important;flex:0 0 auto}' +
+    '#keroMenuBtn{position:static!important;order:3;top:auto!important;right:auto!important;left:auto!important;' +
+      'margin:0!important;margin-inline-start:auto!important;flex:0 0 auto}' +
+    'header h1{order:4;flex:1 1 100%;width:100%;font-size:20px!important;padding:4px 0 0!important;margin:0!important}' +
+    'header p{order:5;flex:1 1 100%;width:100%;margin:4px 0 0!important}' +
+    '#keroColorMenu{top:calc(100% + 4px)!important;right:12px!important}' +
+  '}';
+
+  function style() {
+    if (document.getElementById('keroFix66d')) return;
+    var s = document.createElement('style'); s.id = 'keroFix66d'; s.textContent = CSS; document.head.appendChild(s);
+  }
+
+  function mq() { try { return window.matchMedia('(max-width:430px)').matches; } catch (e) { return false; } }
+
+  // Narrow: the pill lives in the header row. Wide: back to its floating fixed spot over #app.
+  function place() {
+    var mb = document.getElementById('keroMenuBtn'); if (!mb) return;
+    var head = document.querySelector('header'), app = document.getElementById('app');
+    if (mq()) { if (head && mb.parentNode !== head) head.appendChild(mb); }
+    else if (app && mb.parentNode !== app) app.appendChild(mb);
+  }
+
+  function sync() { style(); place(); }
+
+  function boot() {
+    sync();
+    var n = 0;
+    var iv = setInterval(function () { sync(); if (++n > 40) clearInterval(iv); }, 250);
+    setInterval(sync, 1500);
+    try { window.matchMedia('(max-width:430px)').addEventListener('change', sync); } catch (e) {}
+    window.addEventListener('resize', sync);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// Build 66: Arabic grammar fixes found while checking keys.
+// «مصر» is a proper noun that is feminine, so it is kept from full inflection by two causes
+// (العلمية + التأنيث); full inflection is also allowed because it is three-letter with a
+// silent middle letter. Three questions treated it as a single cause.
+(function () {
+  function boot() {
+    var KB = window.__KB; if (!KB || !KB.REVQ) return false;
+    var n = 0;
+    function each(subj, needle, fn) {
+      ((KB.REVQ[subj] || {}).lessons || []).forEach(function (L) {
+        (L.qs || []).forEach(function (x) { if (String(x.q || '').indexOf(needle) >= 0) { if (fn(x)) n++; } });
+      });
+    }
+    // 1) «مصرُ» تُمنع من الصرف لعلة: key said one cause
+    each('اللغة العربية', 'تُمنع من الصرف لعلة', function (x) {
+      if (x.a === 0 && String(x.c[0]) === 'واحدة') {
+        x.a = 1;
+        x.why = 'مصر علم مؤنث، فمُنعت للعلمية والتأنيث (علتان)، ويجوز صرفها لأنها ثلاثية ساكنة الوسط.';
+        return true;
+      } return false;
+    });
+    // 2) same lesson: «مصر» as a distractor for "two causes" made two options right
+    each('اللغة العربية', 'أي اسم مما يلي ممنوع من الصرف لعلتين', function (x) {
+      var hit = false;
+      (x.c || []).forEach(function (o, i) { if (String(o) === 'مصر') { x.c[i] = 'صحراء'; hit = true; } });
+      return hit;
+    });
+    // 3) تطبيق: علة منع «مصر» من الصرف
+    each('اللغة العربية', 'علة منع «مصر» من الصرف', function (x) {
+      if (String(x.c[x.a]) === 'العلمية') {
+        x.c[1] = 'العلمية والتأنيث';
+        x.a = 1;
+        x.why = 'مصر علم مؤنث: علتان (العلمية والتأنيث)، ويجوز صرفها لثلاثيها الساكن الوسط.';
+        return true;
+      } return false;
+    });
+    // French 6.1: explanation wrote « Je utilise »; the verb elides
+    each('اللغة الفرنسية', "J'..... Internet pour faire mes devoirs", function (x) {
+      if (String(x.why || '').indexOf('Je utilise') >= 0) {
+        x.why = String(x.why).replace('Je utilise', "J'utilise");
+        return true;
+      } return false;
+    });
+    window.__fix66e = n;
+    return true;
+  }
+  if (!boot()) { var k = 0; (function go() { if (boot() || k++ > 40) return; setTimeout(go, 150); })(); }
+})();
+
+// Build 66: the eye-comfort night toggle and the font-size control were invisible on his phone.
+// Build 65 put them inside #themeMenu, but the colour button from build 63 hides #themeMenu with
+// display:none!important and uses its own #keroColorMenu instead. So they existed and worked but
+// sat in a menu that is never shown. They now live at the top of the colour menu he actually opens.
+(function () {
+  var CSS = '' +
+    '#keroLookBox2{border-bottom:1px solid var(--border,#3a3435);padding:2px 4px 10px;margin-bottom:8px}' +
+    '#keroLookBox2 .lbT{font-size:12px;color:var(--muted,#9a8f90);margin:0 2px 7px}' +
+    '#keroLookBox2 .lbNight{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;' +
+      'background:var(--panel,#242424);border:1px solid var(--border,#3a3435);color:var(--text,#eee);' +
+      'border-radius:10px;padding:10px 11px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;margin-bottom:10px}' +
+    '#keroLookBox2 .lbNight .sw{flex:none;width:38px;height:21px;border-radius:11px;background:#4a4442;position:relative;transition:background .15s}' +
+    '#keroLookBox2 .lbNight .sw i{position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:right .15s}' +
+    '#keroLookBox2 .lbNight.on .sw{background:#3ddc84}' +
+    '#keroLookBox2 .lbNight.on .sw i{right:20px}' +
+    '#keroLookBox2 .lbRow{display:flex;align-items:center;gap:8px}' +
+    '#keroLookBox2 .lbRow button{flex:1;background:var(--panel,#242424);border:1px solid var(--border,#3a3435);' +
+      'color:var(--text,#eee);border-radius:10px;padding:10px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer}' +
+    '#keroLookBox2 .lbRow button:disabled{opacity:.45}' +
+    '#keroLookBox2 .lbRow .lbl{flex:1.1;text-align:center;font-size:12.5px;color:var(--muted,#9a8f90)}';
+
+  function style() {
+    if (document.getElementById('keroFix66f')) return;
+    var s = document.createElement('style'); s.id = 'keroFix66f'; s.textContent = CSS; document.head.appendChild(s);
+  }
+  function P65() { return window.__KERO_P65 || null; }
+  function look() {
+    var p = P65();
+    if (p && p.applyLook) { try { return p.applyLook(); } catch (e) {} }
+    return { night: false, fs: 0 };
+  }
+  function save(patch) {
+    var p = P65();
+    if (p && p.saveLook) { try { return p.saveLook(patch); } catch (e) {} }
+    return null;
+  }
+
+  function box() {
+    var m = document.getElementById('keroColorMenu');
+    if (!m) return null;
+    var b = document.getElementById('keroLookBox2');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'keroLookBox2';
+      b.innerHTML =
+        '<p class="lbT">راحة العين وحجم الخط</p>' +
+        '<button class="lbNight" type="button" id="keroNight2"><span>الوضع الليلي المريح</span><span class="sw"><i></i></span></button>' +
+        '<div class="lbRow"><button type="button" id="keroFsDown2" aria-label="تصغير الخط">أ −</button>' +
+        '<span class="lbl" id="keroFsLbl2">عادي</span>' +
+        '<button type="button" id="keroFsUp2" aria-label="تكبير الخط">أ +</button></div>';
+      m.insertBefore(b, m.firstChild);
+      b.querySelector('#keroNight2').onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var l = look(); save({ night: !l.night }); paint();
+      };
+      b.querySelector('#keroFsDown2').onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var l = look(); save({ fs: Math.max(0, (l.fs | 0) - 1) }); paint();
+      };
+      b.querySelector('#keroFsUp2').onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var l = look(); save({ fs: Math.min(2, (l.fs | 0) + 1) }); paint();
+      };
+    }
+    return b;
+  }
+
+  function paint() {
+    var b = box(); if (!b) return;
+    var l = look();
+    var nb = b.querySelector('#keroNight2');
+    if (nb) {
+      nb.classList.toggle('on', !!l.night);
+      nb.setAttribute('aria-pressed', l.night ? 'true' : 'false');
+      var t = nb.querySelector('span');
+      if (t) t.textContent = l.night ? 'الوضع الليلي مفعّل' : 'الوضع الليلي المريح';
+    }
+    var dn = b.querySelector('#keroFsDown2'), up = b.querySelector('#keroFsUp2');
+    if (dn) dn.disabled = (l.fs | 0) <= 0;
+    if (up) up.disabled = (l.fs | 0) >= 2;
+    var lbl = b.querySelector('#keroFsLbl2');
+    if (lbl) lbl.textContent = ['عادي', 'كبير', 'كبير جدًا'][l.fs | 0] || 'عادي';
+  }
+
+  function sync() { style(); paint(); }
+  function boot() {
+    sync();
+    var n = 0, iv = setInterval(function () { sync(); if (++n > 40) clearInterval(iv); }, 250);
+    setInterval(sync, 1500);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
