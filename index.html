@@ -7399,6 +7399,7 @@ ADDE(S, T, [
     var a = rd().slice().reverse();
     box.innerHTML = a.length ? '<h4 style="margin:14px 0 8px;font-size:15px;color:#f0b429">اللي بعته قبل كده</h4>' +
       a.map(function (s) { return '<div class="sItem">' + esc(s.body) + '<div class="d">' + fmt(s.ts) + (s.synced ? '' : ' • محفوظ على الجهاز') + '</div></div>'; }).join('') : '';
+    try { if (window.__KERO_REPLY) window.__KERO_REPLY.fill(prefix); } catch (e) {}
   }
 
   async function push(rec) {
@@ -7513,6 +7514,50 @@ ADDE(S, T, [
   window.__KERO_SUGG = { show: open, send: send, loginBtn: loginBtn };
 })();
 
+// Admin replies to a suggestion, seen by the student inside مقترحات.
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function uid() { try { return (window.keroAuth && keroAuth.uid && keroAuth.uid()) || localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  async function token() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  function fmt(v) { try { return new Date(v).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+
+  function slot(prefix) {
+    var list = document.getElementById(prefix + 'List');
+    if (!list) return null;
+    var box = document.getElementById(prefix + 'Replies');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = prefix + 'Replies';
+      list.parentNode.insertBefore(box, list);
+    }
+    return box;
+  }
+
+  async function fill(prefix) {
+    var box = slot(prefix);
+    if (!box) return;
+    var u = uid();
+    if (!u) { box.innerHTML = ''; return; }
+    var t = await token();
+    var url = SB().url + '/rest/v1/suggestions?select=id,body,reply,replied_at&user_id=eq.' + encodeURIComponent(u) + '&reply=not.is.null&order=replied_at.desc&limit=20';
+    var rows = [];
+    try {
+      var r = await fetch(url, { headers: { apikey: SB().key, Authorization: 'Bearer ' + (t || SB().key || '') } });
+      if (r.ok) rows = await r.json();
+    } catch (e) { return; }
+    if (!Array.isArray(rows) || !rows.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<h4 style="margin:14px 0 8px;font-size:15px;color:#f0b429">ردود الإدارة</h4>' + rows.map(function (s) {
+      return '<div class="sItem" style="border-color:#245c33">' +
+        '<div style="color:#9a8f90;font-size:12.5px">مقترحك: ' + esc(s.body) + '</div>' +
+        '<div style="margin-top:6px;padding:8px;border-radius:10px;background:#10251a;border:1px solid #245c33;color:#9ae6b4;white-space:pre-wrap;font-size:13.5px;line-height:1.8">↩ ' + esc(s.reply) + '</div>' +
+        '<div class="d">' + fmt(s.replied_at) + '</div></div>';
+    }).join('');
+  }
+
+  window.__KERO_REPLY = { fill: fill };
+})();
+
 // اللوحة: admin-only dashboard (suggestions + counts). Access is enforced by Supabase RLS; the page only shows for an admin.
 (function () {
   var CARD = 'dashCard';
@@ -7527,6 +7572,10 @@ ADDE(S, T, [
     '#' + CARD + ' .dRow .acts .ok{color:#3fb950;border-color:#245c33}' +
     '#' + CARD + ' .dRow .acts .del{color:#ff8b8f;border-color:#5a2a2d}' +
     '#' + CARD + ' .dRow.done .b{color:#8b8586;text-decoration:line-through}' +
+    '#' + CARD + ' .dRep{background:#10251a;border:1px solid #245c33;color:#9ae6b4;border-radius:10px;padding:8px;margin-top:7px;font-size:13px;line-height:1.7;white-space:pre-wrap}' +
+    '#' + CARD + ' .dRep .rm{color:#6f9e80;font-size:11.5px;margin-top:3px}' +
+    '#' + CARD + ' .repBox{margin-top:8px}' +
+    '#' + CARD + ' .repBox textarea{width:100%;box-sizing:border-box;min-height:70px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:9px;font-family:inherit;font-size:13.5px;line-height:1.7}' +
     '#' + CARD + ' .dStats{display:flex;gap:8px;margin-bottom:12px}' +
     '#' + CARD + ' .dStat{flex:1;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:10px;text-align:center}' +
     '#' + CARD + ' .dStat .v{font-size:22px;font-weight:bold;color:#f0b429}' +
@@ -7571,7 +7620,7 @@ ADDE(S, T, [
       if (r1.ok) { var a1 = await r1.json(); stats = Array.isArray(a1) ? a1[0] : a1; }
     } catch (e) {}
     try {
-      var r2 = await fetch(base() + 'suggestions?select=id,body,done,created_at&order=created_at.desc&limit=100', { headers: hdr(t) });
+      var r2 = await fetch(base() + 'suggestions?select=id,body,done,created_at,reply,replied_at&order=created_at.desc&limit=100', { headers: hdr(t) });
       if (r2.ok) sugg = await r2.json();
       if (!r2.ok) { box.innerHTML = '<p class="note">مش قادر أقرا المقترحات (كود ' + r2.status + ').</p>'; return; }
     } catch (e) { box.innerHTML = '<p class="note">مفيش نت دلوقتي.</p>'; return; }
@@ -7588,7 +7637,10 @@ ADDE(S, T, [
     sugg.forEach(function (s) {
       h += '<div class="dRow' + (s.done ? ' done' : '') + '" data-id="' + esc(s.id) + '"><div class="b">' + esc(s.body) + '</div>' +
         '<div class="m">' + (function () { try { return new Date(s.created_at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } })() + '</div>' +
-        '<div class="acts"><button class="ok" data-act="done">' + (s.done ? 'رجّعه' : 'تم') + '</button><button class="del" data-act="del">حذف</button></div></div>';
+        (s.reply ? '<div class="dRep">↩ ردك: ' + esc(s.reply) + (s.replied_at ? '<div class="rm">' + (function () { try { return new Date(s.replied_at).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } })() + '</div>' : '') + '</div>' : '') +
+        '<div class="acts"><button class="ok" data-act="done">' + (s.done ? 'رجّعه' : 'تم') + '</button><button data-act="reply">' + (s.reply ? 'تعديل الرد' : 'رد') + '</button><button class="del" data-act="del">حذف</button></div>' +
+        '<div class="repBox" style="display:none"><textarea data-rep placeholder="اكتب ردك للطالب...">' + esc(s.reply || '') + '</textarea>' +
+        '<div class="acts"><button class="ok" data-act="repSave">ابعت الرد</button><button data-act="repClear">مسح الرد</button></div></div></div>';
     });
     if (window.__KERO_ADMIN2) { try { h += await window.__KERO_ADMIN2.html(t); } catch (e) {} }
     if (window.__KERO_BATCHB) { try { h += await window.__KERO_BATCHB.html(t); } catch (e) {} }
@@ -7604,6 +7656,20 @@ ADDE(S, T, [
           render();
         } catch (e) {}
       };
+      var repBtn = row.querySelector('[data-act="reply"]');
+      var repBox = row.querySelector('.repBox');
+      if (repBtn && repBox) {
+        repBtn.onclick = function () { repBox.style.display = repBox.style.display === 'none' ? 'block' : 'none'; };
+        var ta = row.querySelector('[data-rep]');
+        var saveRep = async function (val) {
+          try {
+            await fetch(base() + 'suggestions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ reply: val, replied_at: val ? new Date().toISOString() : null }) });
+            render();
+          } catch (e) {}
+        };
+        row.querySelector('[data-act="repSave"]').onclick = function () { saveRep((ta && ta.value || '').trim()); };
+        row.querySelector('[data-act="repClear"]').onclick = function () { saveRep(''); };
+      }
       row.querySelector('[data-act="del"]').onclick = async function () {
         if (!window.confirm('تحذف المقترح ده؟')) return;
         try {
@@ -7655,8 +7721,8 @@ ADDE(S, T, [
       if (!r.ok) return { open: true, disabledSubjects: [] };
       var a = await r.json();
       var v = (a && a[0] && a[0].value) || {};
-      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [], announcement: typeof v.announcement === 'string' ? v.announcement : '', ai: v.ai !== false };
-    } catch (e) { return { open: true, disabledSubjects: [] }; }
+      return { open: v.open !== false, disabledSubjects: v.disabledSubjects || [], announcement: typeof v.announcement === 'string' ? v.announcement : '', ai: v.ai !== false, theme: (v.theme || 'red'), welcome: typeof v.welcome === 'string' ? v.welcome : '' };
+    } catch (e) { return { open: true, disabledSubjects: [], theme: 'red', welcome: '' }; }
   }
 
   async function save(t, v) {
@@ -7693,6 +7759,13 @@ ADDE(S, T, [
     h += '<div class="dRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<div><div class="b">الموقع ' + (s.open ? 'مفتوح' : 'مغلق مؤقتًا') + '</div><div class="m">لو قفلته، المستخدمين يشوفوا صفحة "الموقع مغلق مؤقتًا" وأنت تقدر تدخل عادي.</div></div>' +
       '<button id="dashSiteSwitch" type="button" style="border-radius:12px;padding:10px 16px;font-family:inherit;font-weight:bold;cursor:pointer;background:' + (s.open ? '#2a1b1c' : '#12351f') + ';border:1px solid ' + (s.open ? '#5a2a2d' : '#245c33') + ';color:' + (s.open ? '#ff8b8f' : '#3fb950') + '">' + (s.open ? 'اقفل الموقع' : 'افتح الموقع') + '</button></div>';
+    var THEMES = [['red', 'أحمر', '#f0b429'], ['night', 'ليلي', '#48c6ef'], ['paper', 'ورقي', '#f0ead8'], ['warm', 'دافئ', '#d9a05b']];
+    h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">ألوان الموقع</h4>' +
+      '<div class="dRow"><div class="m" style="margin:0 0 8px">اللون اللي تختاره هنا هو اللي كل الطلبة يشوفوه لما يفتحوا الموقع.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + THEMES.map(function (t) {
+        var on = (s.theme || 'red') === t[0];
+        return '<button type="button" class="dashTheme" data-th="' + t[0] + '" style="flex:1;min-width:70px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:10px 8px;font-family:inherit;font-size:13px;font-weight:bold;cursor:pointer;background:' + (on ? '#2a2725' : '#141212') + ';border:1px solid ' + (on ? '#f0b429' : '#3a3435') + ';color:' + (on ? '#f0b429' : '#ddd') + '"><i style="width:12px;height:12px;border-radius:50%;background:' + t[2] + ';display:inline-block;border:1px solid #3a3435"></i>' + t[1] + '</button>';
+      }).join('') + '</div></div>';
     h += '<h4 style="margin:16px 0 8px;font-size:15px;color:#f0b429">إعلان للطلبة</h4>' +
       '<div class="dRow"><textarea id="dashAnn" placeholder="اكتب إعلان يظهر فوق كل الصفحات (سيبه فاضي لو مفيش)" style="width:100%;box-sizing:border-box;min-height:80px;background:#141212;color:#eee;border:1px solid #3a3435;border-radius:10px;padding:10px;font-family:inherit;font-size:14px;line-height:1.7">' + esc(s.announcement || '') + '</textarea>' +
       '<div class="acts"><button class="ok" data-act="annSave">حفظ الإعلان</button><button class="del" data-act="annClear">مسح</button></div>' +
@@ -7739,10 +7812,19 @@ ADDE(S, T, [
         } catch (e) {}
       };
     });
+    Array.prototype.forEach.call(document.querySelectorAll('.dashTheme'), function (bt) {
+      bt.onclick = async function () {
+        var s = await settings(t);
+        var th = bt.getAttribute('data-th');
+        await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: s.announcement || '', ai: s.ai !== false, theme: th, welcome: s.welcome || '' });
+        try { if (window.__KERO_COLOR) window.__KERO_COLOR.apply(th); } catch (e) {}
+        rerender();
+      };
+    });
     var sw = document.getElementById('dashSiteSwitch');
     if (sw) sw.onclick = async function () {
       var s = await settings(t);
-      var v = { open: !s.open, disabledSubjects: s.disabledSubjects || [], announcement: s.announcement || '', ai: s.ai !== false };
+      var v = { open: !s.open, disabledSubjects: s.disabledSubjects || [], announcement: s.announcement || '', ai: s.ai !== false, theme: s.theme || 'red', welcome: s.welcome || '' };
       await save(t, v);
       rerender();
     };
@@ -7754,7 +7836,7 @@ ADDE(S, T, [
         var i = off.indexOf(name);
         if (cb.checked && i >= 0) off.splice(i, 1);
         if (!cb.checked && i < 0) off.push(name);
-        await save(t, { open: s.open !== false, disabledSubjects: off, announcement: s.announcement || '', ai: s.ai !== false });
+        await save(t, { open: s.open !== false, disabledSubjects: off, announcement: s.announcement || '', ai: s.ai !== false, theme: s.theme || 'red', welcome: s.welcome || '' });
         try { window.__KERO_GATE.refresh(); } catch (e) {}
       };
     });
@@ -7774,7 +7856,7 @@ ADDE(S, T, [
       var s = await settings(t);
       var txt = act === 'annClear' ? '' : ((document.getElementById('dashAnn') || {}).value || '').trim();
       var aiVal = act === 'aiToggle' ? !(s.ai !== false) : (s.ai !== false);
-      var ok = await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: txt, ai: aiVal });
+      var ok = await save(t, { open: s.open !== false, disabledSubjects: s.disabledSubjects || [], announcement: txt, ai: aiVal, theme: s.theme || 'red', welcome: s.welcome || '' });
       var msg = document.getElementById('dashAnnMsg');
       if (msg) msg.textContent = ok ? 'اتحفظ.' : 'مش اتحفظ، جرّب تاني.';
       try { window.__KERO_GATE.refresh(); } catch (e) {}
@@ -8236,6 +8318,165 @@ ADDE(S, T, [
   }
 
   window.__KERO_BATCHB = { html: html, rpc: rpc };
+})();
+
+// Colour button in the header, top-right, on every page (not in the menu).
+// Presets or any colour he picks himself; his pick is remembered for the next visit.
+// The admin can set the site colour for everyone from اللوحة.
+(function () {
+  var VALID = ['night', 'paper', 'warm', 'red'];
+  var NAMES = { night: 'ليلي', paper: 'ورقي', warm: 'دافئ', red: 'أحمر' };
+  var DOTS = { night: '#48c6ef', paper: '#f0ead8', warm: '#d9a05b', red: '#e05252' };
+  var CKEY = 'keroColorCustom';
+
+  var CSS = '' +
+    '#keroColorBtn{position:absolute;top:10px;right:10px;z-index:65;display:flex;align-items:center;gap:5px;white-space:nowrap;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);color:var(--text,#eee);border-radius:12px;padding:8px 11px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer}' +
+    '#keroColorBtn:active{opacity:.85}' +
+    '#keroColorMenu{position:absolute;top:52px;right:10px;z-index:66;background:var(--card,#1b1b1b);border:1px solid var(--border,#3a3435);border-radius:12px;padding:8px;min-width:170px;box-shadow:0 10px 26px rgba(0,0,0,.45);display:none}' +
+    '#keroColorMenu.open{display:block}' +
+    '#keroColorMenu p{margin:2px 6px 8px;font-size:12px;color:var(--muted,#9a8f90)}' +
+    '#keroColorMenu .tbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:none;border:none;color:var(--text,#eee);padding:9px 10px;font-size:13.5px;font-family:inherit;border-radius:8px;cursor:pointer}' +
+    '#keroColorMenu .tbtn.on{background:var(--panel,#242424);font-weight:bold}' +
+    '#keroColorMenu .tbtn i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid var(--border,#3a3435);flex:none}' +
+    '#keroColorMenu .cmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-top:1px solid var(--border,#3a3435);margin-top:6px;font-size:13px;color:var(--text,#eee)}' +
+    '#keroColorMenu input[type=color]{width:44px;height:32px;padding:0;border:1px solid var(--border,#3a3435);border-radius:8px;background:none;cursor:pointer}' +
+    '#keroColorMenu .cmReset{width:100%;margin-top:6px;background:none;border:1px solid var(--border,#3a3435);color:var(--muted,#9a8f90);border-radius:8px;padding:8px;font-family:inherit;font-size:12.5px;cursor:pointer}' +
+    '#themeBtn,#themeMenu{display:none!important}';
+
+  function style() {
+    if (document.getElementById('keroColorCss')) return;
+    var st = document.createElement('style'); st.id = 'keroColorCss'; st.textContent = CSS; document.head.appendChild(st);
+  }
+  function cur() { try { return document.body.getAttribute('data-theme') || 'red'; } catch (e) { return 'red'; } }
+  function custom() { try { return localStorage.getItem(CKEY) || ''; } catch (e) { return ''; } }
+  function clearCustom() {
+    try { localStorage.removeItem(CKEY); } catch (e) {}
+    try { document.body.style.removeProperty('--accent'); document.body.style.removeProperty('--accent2'); document.body.style.removeProperty('--on-accent'); } catch (e) {}
+  }
+  function onColor(hex) {
+    // black text on a light colour, white on a dark one
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.slice(0, 2), 16) || 0, g = parseInt(h.slice(2, 4), 16) || 0, b = parseInt(h.slice(4, 6), 16) || 0;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#1a1205' : '#ffffff';
+  }
+  function applyCustom(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(hex))) return;
+    try {
+      document.body.style.setProperty('--accent', hex);
+      document.body.style.setProperty('--accent2', hex);
+      document.body.style.setProperty('--on-accent', onColor(hex));
+      localStorage.setItem(CKEY, hex);
+    } catch (e) {}
+    mark();
+  }
+  function apply(t) {
+    if (VALID.indexOf(t) < 0) t = 'red';
+    if (typeof window.applyTheme === 'function') window.applyTheme(t);
+    else { try { document.body.setAttribute('data-theme', t); localStorage.setItem('keroTheme', t); } catch (e) {} }
+    mark();
+  }
+  function reset() { clearCustom(); apply(cur()); }
+
+  function menu() {
+    var m = document.getElementById('keroColorMenu');
+    if (m) return m;
+    m = document.createElement('div'); m.id = 'keroColorMenu';
+    m.innerHTML = '<p>تغيير اللون</p>' + VALID.map(function (t) {
+      return '<button class="tbtn" type="button" data-t="' + t + '"><i style="background:' + DOTS[t] + '"></i>' + NAMES[t] + '</button>';
+    }).join('') +
+      '<div class="cmRow"><span>لون على مزاجك</span><input type="color" id="keroColorPick" value="#f0b429" aria-label="اختار لون"></div>' +
+      '<button class="cmReset" type="button" id="keroColorReset">رجّع لون الموقع</button>';
+    var hd = document.querySelector('header') || document.body;
+    hd.appendChild(m);
+    Array.prototype.forEach.call(m.querySelectorAll('.tbtn'), function (b) {
+      b.onclick = function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        clearCustom();
+        apply(b.getAttribute('data-t'));
+        m.classList.remove('open');
+      };
+    });
+    var pick = m.querySelector('#keroColorPick');
+    if (pick) {
+      var sync = function () { var c = custom(); if (c) pick.value = c; };
+      sync();
+      pick.oninput = function () { applyCustom(pick.value); };
+      pick.onchange = function () { applyCustom(pick.value); };
+    }
+    var rs = m.querySelector('#keroColorReset');
+    if (rs) rs.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); reset(); m.classList.remove('open'); };
+    return m;
+  }
+
+  function mark() {
+    var m = document.getElementById('keroColorMenu'); if (!m) return;
+    var c = custom();
+    Array.prototype.forEach.call(m.querySelectorAll('.tbtn'), function (b) {
+      b.classList.toggle('on', !c && b.getAttribute('data-t') === cur());
+    });
+    var pick = m.querySelector('#keroColorPick');
+    if (pick && c) pick.value = c;
+  }
+
+  function build() {
+    style();
+    var hd = document.querySelector('header');
+    if (!hd) return;
+    if (getComputedStyle(hd).position === 'static') hd.style.position = 'relative';
+    var b = document.getElementById('keroColorBtn');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'keroColorBtn'; b.type = 'button'; b.title = 'تغيير اللون'; b.setAttribute('aria-label', 'تغيير اللون');
+      b.innerHTML = '🎨 <span>تغيير اللون</span>';
+      b.onclick = function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var m = menu(); mark();
+        m.classList.toggle('open');
+      };
+      hd.appendChild(b);
+      document.addEventListener('click', function (ev) {
+        var m = document.getElementById('keroColorMenu');
+        if (!m || !m.classList.contains('open')) return;
+        if (m.contains(ev.target) || (b && b.contains(ev.target))) return;
+        m.classList.remove('open');
+      }, true);
+    }
+    menu();
+    mark();
+    // the colour entry the old build added inside the menu is gone: the button lives in the header
+    var old = document.getElementById('keroDrawerTheme');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function adminTheme() {
+    try {
+      var SB = window.KERO_SUPABASE || {};
+      if (!SB.url || !SB.key) return;
+      fetch(SB.url + '/rest/v1/site_settings?select=value&key=eq.site', { headers: { apikey: SB.key, Authorization: 'Bearer ' + SB.key } })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (a) {
+          var v = (a && a[0] && a[0].value) || {};
+          if (v && VALID.indexOf(v.theme) >= 0) apply(v.theme);
+          var c = custom();
+          if (c) applyCustom(c);
+          mark();
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+  function init() {
+    build();
+    var c = custom();
+    if (c) applyCustom(c);
+    adminTheme();
+    setInterval(build, 3000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.__KERO_COLOR = { build: build, apply: apply, applyCustom: applyCustom, reset: reset, menu: menu, names: NAMES, valid: VALID, custom: custom };
 })();
 
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
