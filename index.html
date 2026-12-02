@@ -1955,7 +1955,8 @@ $('acPw').onclick = async function () {
 };
 (function boot() {
   var show = function () { $('login').classList.remove('hidden'); };
-  keroAuth.session().then(async function (sess) {
+  var tries = 0;
+  async function landed(sess) {
     if (sess && sess.user) {
       var stored = ''; try { stored = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
       if (stored !== sess.user.id) { try { localStorage.setItem('keroAuthUid', sess.user.id); } catch (e) {} location.reload(); return; }
@@ -1966,10 +1967,19 @@ $('acPw').onclick = async function () {
       await keroAuth.syncSubject(state.subject);
       enterApp(state.name);
       keroAuth.syncAll();
-    } else {
-      if (stored) { try { localStorage.removeItem('keroAuthUid'); } catch (e) {} location.reload(); return; }
-      show();
+      return;
     }
-  }).catch(show);
+    // an empty answer is not proof he signed out: the token may not have refreshed yet.
+    // his stored sign-in is only ever cleared by تسجيل الخروج.
+    if (tries < 3) { tries++; setTimeout(check, 700 * tries); return; }
+    show();
+  }
+  function check() {
+    keroAuth.session().then(landed).catch(function () {
+      if (tries < 3) { tries++; setTimeout(check, 700 * tries); return; }
+      show();
+    });
+  }
+  check();
 })();
 </script>
