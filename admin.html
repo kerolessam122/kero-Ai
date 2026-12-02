@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>اللوحة</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2316161c%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20font-family%3D%22Tahoma%2CArial%2Csans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22bold%22%20fill%3D%22%23f5b83d%22%20text-anchor%3D%22middle%22%3EK%3C%2Ftext%3E%3C%2Fsvg%3E">
+<style>
+  :root{--bg:#0d0b10;--panel:#16161c;--card:#141212;--border:#2f2a29;--text:#f2f2f6;--muted:#9b9bab;--accent:#f5b83d}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--bg);color:var(--text);font-family:"Cairo","Noto Kufi Arabic",Tahoma,Arial,sans-serif;
+       padding:18px 14px calc(28px + env(safe-area-inset-bottom,0px));direction:rtl}
+  h1{font-size:20px;margin:0 0 4px;color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .stats{display:flex;gap:8px;margin:0 0 16px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 8px;text-align:center}
+  .stat .v{font-size:22px;font-weight:800;color:var(--accent)}
+  .stat .k{font-size:12px;color:var(--muted);margin-top:2px}
+  h2{font-size:15px;margin:18px 0 8px;color:var(--accent)}
+  .row{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:8px}
+  .row .b{font-size:14px;line-height:1.8;white-space:pre-wrap}
+  .row .m{color:var(--muted);font-size:12px;margin-top:4px}
+  .row.done .b{color:var(--muted);text-decoration:line-through}
+  .rep{background:#10251a;border:1px solid #245c33;color:#9ae6b4;border-radius:10px;padding:8px;margin-top:7px;font-size:13px;line-height:1.7;white-space:pre-wrap}
+  .acts{display:flex;gap:8px;margin-top:8px}
+  .acts button{flex:1;border-radius:10px;padding:9px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;
+               background:var(--panel);border:1px solid var(--border);color:var(--text)}
+  .acts .ok{color:#3fb950;border-color:#245c33}
+  .acts .del{color:#ff8b8f;border-color:#5a2a2d}
+  .note{color:var(--muted);font-size:13px;line-height:1.8}
+  .empty{color:var(--muted);font-size:13px}
+  a{color:var(--accent)}
+  #boot{color:var(--muted);font-size:13px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div id="root"><p id="boot">...</p></div>
+<script>
+(function () {
+  var SUPA = 'https://avurkgprptfpyxmyvrif.supabase.co';
+  var KEY = 'sb_publishable_rK4v7yQAXdXFF70i0oarUw_BpdJHVR-';
+  var TOKKEY = 'sb-avurkgprptfpyxmyvrif-auth-token';
+  var root = document.getElementById('root');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function blank() { root.innerHTML = ''; document.title = ''; }
+  function session() {
+    try {
+      var raw = localStorage.getItem(TOKKEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !s.access_token) return null;
+      if (s.expires_at && s.expires_at * 1000 < Date.now() - 60000) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function hdr(t) { return { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+  function api(path, opts) { return fetch(SUPA + '/rest/v1/' + path, opts); }
+
+  async function isAdmin(s) {
+    if (!s || !s.user || !s.user.id) return false;
+    try {
+      var r = await api('admins?select=user_id&user_id=eq.' + encodeURIComponent(s.user.id) + '&limit=1', { headers: hdr(s.access_token) });
+      if (!r.ok) return false;
+      var a = await r.json();
+      return Array.isArray(a) && a.length > 0;
+    } catch (e) { return false; }
+  }
+
+  async function stats(s) {
+    try {
+      var r = await api('rpc/kero_admin_stats', { method: 'POST', headers: hdr(s.access_token), body: '{}' });
+      if (!r.ok) return null;
+      var a = await r.json();
+      return Array.isArray(a) ? a[0] : a;
+    } catch (e) { return null; }
+  }
+  async function suggestions(s) {
+    try {
+      var r = await api('suggestions?select=id,body,done,created_at,reply,replied_at&order=created_at.desc&limit=100', { headers: hdr(s.access_token) });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
+  }
+
+  function when(x) {
+    try { return new Date(x).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function num(v) { return (v === 0 || v) ? String(v) : '—'; }
+
+  async function render() {
+    var s = session();
+    if (!s) { blank(); return; }
+    if (!(await isAdmin(s))) { blank(); return; }   // not an admin: this page is empty
+
+    document.title = 'اللوحة';
+    var st = await stats(s);
+    var sg = await suggestions(s);
+    var h = '<h1>🛠️ اللوحة</h1><p class="sub">لوحة إدارة Kero AI</p>';
+    h += '<div class="stats">' +
+      '<div class="stat"><div class="v">' + num(st && st.users) + '</div><div class="k">حسابات</div></div>' +
+      '<div class="stat"><div class="v">' + num(st && st.exams) + '</div><div class="k">امتحانات</div></div>' +
+      '<div class="stat"><div class="v">' + num(st && st.suggestions) + '</div><div class="k">مقترحات</div></div>' +
+      '</div>';
+    if (!st) h += '<p class="note">الأرقام مش متاحة دلوقتي (كود الـSQL أو صلاحية القراءة).</p>';
+
+    h += '<h2>المقترحات</h2>';
+    if (sg === null) h += '<p class="note">مش قادر أقرا المقترحات.</p>';
+    else if (!sg.length) h += '<p class="empty">مفيش مقترحات لسه.</p>';
+    else {
+      sg.forEach(function (x) {
+        h += '<div class="row' + (x.done ? ' done' : '') + '"><div class="b">' + esc(x.body) + '</div>' +
+             '<div class="m">' + esc(when(x.created_at)) + '</div>' +
+             (x.reply ? '<div class="rep">↩ ردك: ' + esc(x.reply) + '</div>' : '') +
+             '<div class="acts"><button class="ok" data-done="' + esc(x.id) + '">' + (x.done ? 'خلاص تم' : 'علّمه كتم') + '</button>' +
+             '<button class="del" data-del="' + esc(x.id) + '">حذف</button></div></div>';
+      });
+    }
+    h += '<p class="note" style="margin-top:18px"><a href="/">→ رجوع للموقع</a></p>';
+    root.innerHTML = h;
+
+    root.querySelectorAll('[data-done]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-done');
+        try {
+          await api('suggestions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: hdr(s.access_token), body: JSON.stringify({ done: true }) });
+          render();
+        } catch (e) {}
+      };
+    });
+    root.querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-del');
+        if (!confirm('تحذف المقترح ده؟')) return;
+        try {
+          await api('suggestions?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: hdr(s.access_token) });
+          render();
+        } catch (e) {}
+      };
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
