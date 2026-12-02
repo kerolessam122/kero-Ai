@@ -719,7 +719,8 @@
       '<label class="f">الوحدة</label><select id="smUnit">' + unitOpts(first, '') + '</select>' +
       '<label class="f">الدرس (الملخص هيحل محل كارت الدرس ده في الموقع)</label><select id="smLesson">' + lessonOpts(first, (KB.units[first] || [])[0] || '', '') + '</select>' +
       '<label class="f">عنوان الملخص</label><input id="smTitle" placeholder="مثال: ملخص درس العلم نور">' +
-      '<label class="f">ارفع الملخص PDF من الموبايل (لازم)</label>' +
+      '<label class="f">نص الملخص (اختياري لو هترفع PDF، اكتب سطر لكل نقطة)</label><textarea id="smBody" rows="6" placeholder="اكتب الملخص هنا (10 حروف على الأقل)"></textarea>' +
+      '<label class="f">أو ارفع الملخص PDF من الموبايل (اختياري لو كتبت النص)</label>' +
       '<input id="smFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
       '<label class="btn ghost" for="smFile" id="smFileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار ملف PDF</label>' +
       '<button class="btn ghost" id="smUp">ارفع الملف وحطّ اللينك</button>' +
@@ -731,7 +732,7 @@
     else h += rows.map(function (r) {
       return '<div class="row"><div class="b">' + esc(r.title || 'ملخص') + '</div>' +
         '<div class="m">' + esc(r.subject || '—') + ' • ' + esc(r.unit || '—') + (r.lesson ? ' • ' + esc(r.lesson) : '') + '</div>' +
-        (/^https?:\/\//i.test(String(r.url || '')) ? '' : '<div class="m" style="color:#e5484d">⚠ من غير ملف PDF، مش بيظهر للطلبة. احذفه وضيفه تاني بملف.</div>') +
+        (/^https?:\/\//i.test(String(r.url || '')) ? '' : (String(r.body || '').trim().length >= 10 ? '<div class="m">📝 من غير PDF: بيظهر للطلبة كملخص نصي.</div>' : '<div class="m" style="color:#e5484d">⚠ من غير ملف PDF ومن غير نص، مش بيظهر للطلبة. احذفه وضيفه تاني.</div>')) +
         '<div class="acts"><button class="del" data-delsm="' + esc(r.id) + '">حذف</button></div></div>';
     }).join('');
     shell(h);
@@ -769,15 +770,16 @@
       var url = (document.getElementById('smUrl').value || '').trim();
       if (title.length < 2) { flash(m, 'اكتب عنوان الملخص.', true); return; }
       if (!subj || !unit) { flash(m, 'اختار المادة والوحدة.', true); return; }
-      if (!url) { flash(m, 'مفيش ملف. اختار PDF وادوس "ارفع الملف وحطّ اللينك" الأول، وبعدين ضيف الملخص.', true); return; }
-      if (!/^https?:\/\/[^\s]+$/i.test(url)) { flash(m, 'اللينك مش صحيح. لازم يبدأ بـ https://', true); return; }
+      var body = ((document.getElementById('smBody') || {}).value || '').trim();
+      if (!url && body.length < 10) { flash(m, 'اكتب نص الملخص (10 حروف على الأقل) أو اختار PDF وادوس "ارفع الملف وحطّ اللينك" الأول، وبعدين ضيف الملخص.', true); return; }
+      if (url && !/^https?:\/\/[^\s]+$/i.test(url)) { flash(m, 'اللينك مش صحيح. لازم يبدأ بـ https://', true); return; }
       var sv = document.getElementById('smSave'); sv.disabled = true;
-      flash(m, 'بتأكد إن الملف بيفتح…', false);
-      var okLink = false;
-      try { var hr = await fetch(url, { method: 'HEAD' }); okLink = hr.ok; }
+      flash(m, url ? 'بتأكد إن الملف بيفتح…' : 'بيحفظ…', false);
+      var okLink = !url;
+      if (url) try { var hr = await fetch(url, { method: 'HEAD' }); okLink = hr.ok; }
       catch (e) { try { await fetch(url, { method: 'HEAD', mode: 'no-cors' }); okLink = true; } catch (e2) { okLink = false; } } // other sites may hide the status: reachable counts
       if (!okLink) { flash(m, 'اللينك مش بيفتح. ارفع الملف تاني أو اتأكد من اللينك. الملخص مش اتحفظ.', true); sv.disabled = false; return; }
-      var row = { subject: subj, unit: unit, title: title, body: '', url: url, created_by: uid() || null };
+      var row = { subject: subj, unit: unit, title: title, body: body, url: url, created_by: uid() || null };
       if (lesson) row.lesson = lesson;
       try {
         var r = await api('summaries', { method: 'POST', headers: hdr(t), body: JSON.stringify([row]) });
