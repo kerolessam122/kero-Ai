@@ -20907,7 +20907,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       box.appendChild(el('p', 'revNote', 'ملخصات مضافة:'));
       list.forEach(function (row) {
         var b = el('button', 'revExamBtn'); b.type = 'button';
-        b.appendChild(document.createTextNode('📝 ' + (row.title || 'ملخص') + ' — مضاف'));
+        b.appendChild(document.createTextNode('📝 ' + (row.title || 'ملخص') + (row.url ? ' — PDF' : ' — مضاف')));
         b.onclick = function () { openAdded(subj, u, row); };
         box.appendChild(b);
       });
@@ -20922,6 +20922,14 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     back.onclick = function () { renderUnitSums(subj, u); };
     box.appendChild(back);
     box.appendChild(el('h4', 'revH', '📝 ' + (row.title || 'ملخص') + ' — مضاف'));
+    // build 90: a summary may be a PDF file instead of typed text
+    if (row.url) {
+      var a = document.createElement('a');
+      a.href = String(row.url); a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'revExamBtn'; a.style.cssText = 'display:block;text-align:center;text-decoration:none;margin:10px 0';
+      a.textContent = '📄 افتح الملخص';
+      box.appendChild(a);
+    }
     var lines = String(row.body || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     var ul = document.createElement('div');
     lines.forEach(function (t) { var p = el('p', '', t); p.style.cssText = 'font-size:14px;line-height:1.8;margin:8px 0'; ul.appendChild(p); });
@@ -24187,6 +24195,60 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
   window.__KERO_LIBPICK88 = { tick: tick };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+/* build 91 — PDF question banks: shown on the الأسئلة page, never in the exam pool */
+(function () {
+  var QB = [];
+  window.__KERO_QB = QB;
+  function base() { return (window.KERO_SUPABASE || {}).url + '/rest/v1/'; }
+  function hdr(t) { return { apikey: (window.KERO_SUPABASE || {}).key, Authorization: 'Bearer ' + t }; }
+  async function tok() { try { var s = await window.keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  async function load() {
+    var t = await tok(); if (!t) return;
+    try {
+      var r = await fetch(base() + 'question_files?select=id,subject,unit,lesson,title,url&order=created_at.desc&limit=200', { headers: hdr(t) });
+      if (!r.ok) return;
+      var a = await r.json();
+      if (Array.isArray(a)) { QB.length = 0; a.forEach(function (x) { QB.push(x); }); draw(); }
+    } catch (e) {}
+  }
+  var sig = '';
+  function draw() {
+    var box = document.getElementById('quiz');
+    if (!box || box.classList.contains('hidden')) return;
+    var subj = ''; try { subj = (window.state && window.state.subject) || ''; } catch (e) {}
+    var list = QB.filter(function (x) { return !subj || x.subject === subj; });
+    var s2 = subj + '|' + list.map(function (x) { return x.id; }).join(',');
+    if (s2 === sig && document.getElementById('keroQBank')) return;
+    var old = document.getElementById('keroQBank');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    sig = s2;
+    if (!list.length) return;
+    var wrap = document.createElement('div'); wrap.id = 'keroQBank';
+    wrap.style.cssText = 'margin:16px 0 0';
+    var h = document.createElement('div');
+    h.textContent = '📄 بنوك أسئلة PDF';
+    h.style.cssText = 'font-size:14px;color:var(--accent);margin:0 0 8px;font-weight:bold';
+    wrap.appendChild(h);
+    list.forEach(function (x) {
+      var a = document.createElement('a');
+      a.href = String(x.url); a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'revExamBtn'; a.style.cssText = 'display:block;text-decoration:none;text-align:center;margin:8px 0';
+      a.textContent = '📄 ' + (x.title || 'بنك أسئلة') + (x.unit ? ' — ' + x.unit : '');
+      wrap.appendChild(a);
+    });
+    var note = document.createElement('p'); note.className = 'note';
+    note.textContent = 'دي ملفات بنوك أسئلة للتحميل — مش جزء من امتحان الـ25 سؤال.';
+    wrap.appendChild(note);
+    box.appendChild(wrap);
+  }
+  function watch() {
+    var box = document.getElementById('quiz'); if (!box) return;
+    try { new MutationObserver(function () { setTimeout(draw, 80); }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+  }
+  setTimeout(function () { load(); watch(); }, 3200);
+  setTimeout(draw, 6500);
 })();
 
 (function () {
