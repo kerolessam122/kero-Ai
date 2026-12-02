@@ -124,6 +124,7 @@
     return null;
   }
   function hdr(t) { return { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+  function hdrUp(t) { var h = hdr(t); h.Prefer = 'resolution=merge-duplicates,return=representation'; return h; }
   function api(path, opts) { return fetch(SUPA + '/rest/v1/' + path, opts); }
   function rpc(name, t) { return api('rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' }); }
   function when(x) {
@@ -178,7 +179,7 @@
   }
   async function saveKey(t, key, value) {
     try {
-      return await api('site_settings?on_conflict=key', { method: 'POST', headers: hdr(t),
+      return await api('site_settings?on_conflict=key', { method: 'POST', headers: hdrUp(t),
         body: JSON.stringify([{ key: key, value: value, updated_at: new Date().toISOString() }]) });
     } catch (e) { return null; }
   }
@@ -402,7 +403,7 @@
       var m = document.getElementById('usersMsg');
       var r = null;
       try {
-        r = await api('user_status?on_conflict=user_id', { method: 'POST', headers: hdr(t),
+        r = await api('user_status?on_conflict=user_id', { method: 'POST', headers: hdrUp(t),
           body: JSON.stringify([{ user_id: id, status: st, decided_at: new Date().toISOString() }]) });
       } catch (e) { r = null; }
       if (r && r.ok) {
