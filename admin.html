@@ -4,20 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>اللوحة</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2316161c%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20font-family%3D%22Tahoma%2CArial%2Csans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22bold%22%20fill%3D%22%23f5b83d%22%20text-anchor%3D%22middle%22%3EK%3C%2Ftext%3E%3C%2Fsvg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23f5b83d%22%2F%3E%3C%2Fsvg%3E">
 <style>
-  :root{--bg:#0d0b10;--panel:#16161c;--card:#141212;--border:#2f2a29;--text:#f2f2f6;--muted:#9b9bab;--accent:#f5b83d}
+  :root{--bg:#0d0b10;--panel:#16161c;--card:#141212;--border:#2f2a29;--text:#f2f2f6;--muted:#9b9bab;--accent:#f5b83d;--ok:#3fb950;--bad:#ff8b8f}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
   body{background:var(--bg);color:var(--text);font-family:"Cairo","Noto Kufi Arabic",Tahoma,Arial,sans-serif;
-       padding:18px 14px calc(28px + env(safe-area-inset-bottom,0px));direction:rtl}
-  h1{font-size:20px;margin:0 0 4px;color:var(--accent)}
-  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
-  .stats{display:flex;gap:8px;margin:0 0 16px}
+       padding:0 0 calc(30px + env(safe-area-inset-bottom,0px));direction:rtl}
+  header{padding:14px 14px 0}
+  h1{font-size:19px;margin:0 0 2px;color:var(--accent)}
+  .sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+  nav{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--border)}
+  nav button{flex:0 0 auto;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:11px;
+             padding:8px 12px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  nav button.on{background:var(--accent);border-color:var(--accent);color:#1a1616}
+  main{padding:14px}
+  .stats{display:flex;gap:8px;margin:0 0 14px}
   .stat{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 8px;text-align:center}
-  .stat .v{font-size:22px;font-weight:800;color:var(--accent)}
-  .stat .k{font-size:12px;color:var(--muted);margin-top:2px}
-  h2{font-size:15px;margin:18px 0 8px;color:var(--accent)}
+  .stat .v{font-size:21px;font-weight:800;color:var(--accent)}
+  .stat .k{font-size:11.5px;color:var(--muted);margin-top:2px}
+  h2{font-size:14.5px;margin:16px 0 8px;color:var(--accent)}
   .row{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:8px}
   .row .b{font-size:14px;line-height:1.8;white-space:pre-wrap}
   .row .m{color:var(--muted);font-size:12px;margin-top:4px}
@@ -26,27 +32,45 @@
   .acts{display:flex;gap:8px;margin-top:8px}
   .acts button{flex:1;border-radius:10px;padding:9px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;
                background:var(--panel);border:1px solid var(--border);color:var(--text)}
-  .acts .ok{color:#3fb950;border-color:#245c33}
-  .acts .del{color:#ff8b8f;border-color:#5a2a2d}
+  .acts .ok{color:var(--ok);border-color:#245c33}
+  .acts .del{color:var(--bad);border-color:#5a2a2d}
   .note{color:var(--muted);font-size:13px;line-height:1.8}
   .empty{color:var(--muted);font-size:13px}
-  a{color:var(--accent)}
-  #boot{color:var(--muted);font-size:13px}
+  input,select,textarea{width:100%;max-width:100%;background:#0f0e12;border:1px solid var(--border);color:var(--text);
+       border-radius:10px;padding:10px;font-family:inherit;font-size:14px}
+  textarea{min-height:76px;line-height:1.8}
+  label.f{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 5px}
+  .btn{display:block;width:100%;background:var(--accent);border:0;color:#1a1616;border-radius:11px;padding:12px;
+       font-family:inherit;font-size:14px;font-weight:800;margin-top:10px;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);
+          border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px}
+  .switch .t{font-size:14px}
+  .switch .d{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.7}
+  .sw{flex:0 0 auto;width:52px;height:30px;border-radius:99px;border:1px solid var(--border);background:#221f22;position:relative;cursor:pointer}
+  .sw i{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#6b6670;transition:.18s}
+  .sw.on{background:rgba(63,185,80,.22);border-color:#245c33}
+  .sw.on i{right:auto;left:3px;background:var(--ok)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chips button{flex:1 1 45%;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .chips button.on{border-color:var(--accent);color:var(--accent)}
+  .msg{font-size:13px;min-height:18px;margin-top:8px;color:var(--ok)}
+  .msg.bad{color:var(--bad)}
   .hidden{display:none}
+  a{color:var(--accent)}
 </style>
 </head>
 <body>
-<div id="root"><p id="boot">...</p></div>
+<div id="root"><p class="note" id="boot">...</p></div>
 <script>
 (function () {
   var SUPA = 'https://avurkgprptfpyxmyvrif.supabase.co';
   var KEY = 'sb_publishable_rK4v7yQAXdXFF70i0oarUw_BpdJHVR-';
   var TOKKEY = 'sb-avurkgprptfpyxmyvrif-auth-token';
   var root = document.getElementById('root');
+  var TAB = 'over';
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function blank() { root.innerHTML = ''; document.title = ''; }
   function session() {
     try {
@@ -60,6 +84,12 @@
   }
   function hdr(t) { return { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
   function api(path, opts) { return fetch(SUPA + '/rest/v1/' + path, opts); }
+  function rpc(name, t) { return api('rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' }); }
+  function when(x) {
+    try { return new Date(x).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function num(v) { return (v === 0 || v) ? String(v) : '—'; }
 
   async function isAdmin(s) {
     if (!s || !s.user || !s.user.id) return false;
@@ -71,80 +101,406 @@
     } catch (e) { return false; }
   }
 
-  async function stats(s) {
+  // ---------- site_settings ----------
+  async function settings(t) {
+    var out = {};
     try {
-      var r = await api('rpc/kero_admin_stats', { method: 'POST', headers: hdr(s.access_token), body: '{}' });
+      var r = await api('site_settings?select=key,value', { headers: hdr(t) });
+      if (r.ok) {
+        var a = await r.json();
+        (a || []).forEach(function (x) { if (x && x.key) out[x.key] = x.value; });
+      }
+    } catch (e) {}
+    return out;
+  }
+  function siteOf(all) {
+    var v = all.site || {};
+    return { open: v.open !== false, ai: v.ai !== false, theme: v.theme || 'red',
+      announcement: typeof v.announcement === 'string' ? v.announcement : '',
+      welcome: typeof v.welcome === 'string' ? v.welcome : '',
+      disabledSubjects: Array.isArray(v.disabledSubjects) ? v.disabledSubjects : [] };
+  }
+  async function saveKey(t, key, value) {
+    var r = await api('site_settings?on_conflict=key', { method: 'POST', headers: hdr(t),
+      body: JSON.stringify([{ key: key, value: value, updated_at: new Date().toISOString() }]) });
+    return r.ok;
+  }
+
+  // ---------- data ----------
+  async function loadOver(t) {
+    var st = null, act = null, dl = null;
+    try { var r = await rpc('kero_admin_stats', t); if (r.ok) { var a = await r.json(); st = Array.isArray(a) ? a[0] : a; } } catch (e) {}
+    try { var r2 = await rpc('kero_admin_active_users', t); if (r2.ok) { var b = await r2.json(); act = Array.isArray(b) ? b[0] : b; } } catch (e) {}
+    try { var r3 = await rpc('kero_admin_daily_users', t); if (r3.ok) { var c = await r3.json(); dl = Array.isArray(c) ? c : null; } } catch (e) {}
+    return { st: st, act: act, dl: dl };
+  }
+  async function loadUsers(t) {
+    var out = { list: [], pend: [] };
+    try { var r = await rpc('kero_admin_users', t); if (r.ok) { var a = await r.json(); out.list = Array.isArray(a) ? a : []; } } catch (e) {}
+    try { var r2 = await rpc('kero_admin_pending', t); if (r2.ok) { var b = await r2.json(); out.pend = Array.isArray(b) ? b : []; } } catch (e) {}
+    return out;
+  }
+  async function loadBooks() {
+    try {
+      var r = await api('books?select=id,subject,title,url&order=created_at.desc&limit=200', { headers: { apikey: KEY } });
       if (!r.ok) return null;
       var a = await r.json();
-      return Array.isArray(a) ? a[0] : a;
+      return Array.isArray(a) ? a : [];
     } catch (e) { return null; }
   }
-  async function suggestions(s) {
+  async function loadSugg(t) {
     try {
-      var r = await api('suggestions?select=id,body,done,created_at,reply,replied_at&order=created_at.desc&limit=100', { headers: hdr(s.access_token) });
+      var r = await api('suggestions?select=id,body,done,created_at,reply&order=created_at.desc&limit=100', { headers: hdr(t) });
       if (!r.ok) return null;
       return await r.json();
     } catch (e) { return null; }
   }
 
-  function when(x) {
-    try { return new Date(x).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
-    catch (e) { return ''; }
+  // ---------- shell ----------
+  function shell(body) {
+    var tabs = [['over', 'نظرة'], ['site', 'الموقع'], ['users', 'المستخدمون'], ['books', 'الكتب'], ['sugg', 'المقترحات'], ['more', 'إضافات']];
+    var h = '<header><h1>🛠️ اللوحة</h1><p class="sub">لوحة إدارة Kero AI</p></header><nav>' +
+      tabs.map(function (x) { return '<button data-tab="' + x[0] + '"' + (TAB === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') +
+      '</nav><main>' + body + '</main>';
+    root.innerHTML = h;
+    root.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.onclick = function () { TAB = b.getAttribute('data-tab'); render(); };
+    });
   }
-  function num(v) { return (v === 0 || v) ? String(v) : '—'; }
+  function go(t) { TAB = t; render(); }
+  function flash(el, text, bad) {
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'msg' + (bad ? ' bad' : '');
+    setTimeout(function () { if (el.textContent === text) el.textContent = ''; }, 3500);
+  }
+
+  // ---------- tabs ----------
+  async function tabOver(t) {
+    var d = await loadOver(t);
+    var h = '';
+    h += '<div class="stats">' +
+      '<div class="stat"><div class="v">' + num(d.st && d.st.users) + '</div><div class="k">حسابات</div></div>' +
+      '<div class="stat"><div class="v">' + num(d.st && d.st.exams) + '</div><div class="k">امتحانات</div></div>' +
+      '<div class="stat"><div class="v">' + num(d.st && d.st.suggestions) + '</div><div class="k">مقترحات</div></div></div>';
+    if (!d.st) h += '<p class="note">الأرقام مش متاحة دلوقتي (دالة kero_admin_stats أو صلاحية القراءة).</p>';
+    if (d.act) {
+      h += '<h2>المستخدمين النشطين</h2><div class="stats">' +
+        '<div class="stat"><div class="v">' + num(d.act.today) + '</div><div class="k">النهاردة</div></div>' +
+        '<div class="stat"><div class="v">' + num(d.act.week) + '</div><div class="k">آخر ٧ أيام</div></div>' +
+        '<div class="stat"><div class="v">' + num(d.act.month) + '</div><div class="k">آخر ٣٠ يوم</div></div></div>';
+      if (d.dl && d.dl.length) {
+        var mx = Math.max.apply(null, d.dl.map(function (x) { return x.users | 0; })) || 1;
+        h += '<div class="row"><div class="m" style="margin:0 0 8px">كل يوم في آخر أسبوعين</div><div style="display:flex;align-items:flex-end;gap:3px;height:88px">' +
+          d.dl.map(function (x) {
+            var n = x.users | 0, ph = Math.max(4, Math.round(n * 66 / mx));
+            var day = String(x.day || '').slice(8).replace(/^0/, '');
+            return '<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px">' +
+              '<div style="font-size:10px;color:var(--muted)">' + n + '</div>' +
+              '<i style="display:block;width:100%;height:' + ph + 'px;background:var(--accent);border-radius:4px 4px 0 0"></i>' +
+              '<div style="font-size:9px;color:#7a7172">' + esc(day) + '</div></div>';
+          }).join('') + '</div></div>';
+      }
+    } else {
+      h += '<h2>المستخدمين النشطين</h2><p class="note">القسم ده محتاج دالة kero_admin_active_users.</p>';
+    }
+    h += '<p class="note" style="margin-top:16px"><a href="/">→ رجوع للموقع</a></p>';
+    shell(h);
+  }
+
+  async function tabSite(t) {
+    var all = await settings(t);
+    var s = siteOf(all);
+    var aa = (all.autoapprove || {}).on === true;
+    var lim = parseInt((all.limits || {}).questions, 10) || 0;
+    var THEMES = [['red', 'أحمر'], ['night', 'ليلي'], ['paper', 'ورقي'], ['warm', 'دافئ']];
+    var h = '';
+    h += '<h2>فتح الموقع</h2>' +
+      '<div class="switch"><div><div class="t">الموقع ' + (s.open ? 'مفتوح' : 'مغلق مؤقتًا') + '</div>' +
+      '<div class="d">لو قفلته، الطلبة يشوفوا صفحة "الموقع مقفول مؤقتًا" بدل المحتوى.</div></div>' +
+      '<div class="sw' + (s.open ? ' on' : '') + '" id="swOpen"><i></i></div></div>';
+    h += '<div class="switch"><div><div class="t">القبول التلقائي</div><div class="d">أي حساب جديد يتقبل على طول من غير ما تنتظر موافقتك.</div></div>' +
+      '<div class="sw' + (aa ? ' on' : '') + '" id="swAuto"><i></i></div></div>';
+    h += '<div class="switch"><div><div class="t">الذكاء الاصطناعي</div><div class="d">لو قفلته، أزرار الذكاء الاصطناعي تختفي من الموقع.</div></div>' +
+      '<div class="sw' + (s.ai ? ' on' : '') + '" id="swAi"><i></i></div></div>';
+    h += '<h2>حد الأسئلة اليومي</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">أقصى عدد أسئلة للطالب في اليوم. صفر يعني مفيش حد.</div>' +
+      '<input id="limQ" type="number" min="0" value="' + lim + '"><button class="btn" id="limSave">حفظ الحد</button><p class="msg" id="limMsg"></p></div>';
+    h += '<h2>لون الموقع</h2><div class="chips" id="thChips">' +
+      THEMES.map(function (x) { return '<button data-th="' + x[0] + '"' + (s.theme === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<h2>إعلان للطلبة</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">يظهر فوق كل الصفحات. سيبه فاضي لو مفيش.</div>' +
+      '<textarea id="annTxt">' + esc(s.announcement) + '</textarea><button class="btn" id="annSave">حفظ الإعلان</button><p class="msg" id="annMsg"></p></div>';
+    h += '<h2>سطر ترحيب</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">يظهر أول ما الطالب يفتح الموقع.</div>' +
+      '<textarea id="welTxt" style="min-height:60px">' + esc(s.welcome) + '</textarea><button class="btn" id="welSave">حفظ الترحيب</button><p class="msg" id="welMsg"></p></div>';
+    shell(h);
+
+    var writeSite = async function (patch, msgEl, okText) {
+      var cur = siteOf(await settings(t));
+      var v = { open: cur.open, ai: cur.ai, theme: cur.theme, announcement: cur.announcement, welcome: cur.welcome, disabledSubjects: cur.disabledSubjects };
+      Object.keys(patch).forEach(function (k) { v[k] = patch[k]; });
+      var ok = await saveKey(t, 'site', v);
+      if (msgEl) flash(msgEl, ok ? okText : 'مش قادر أحفظ دلوقتي.', !ok);
+      return ok;
+    };
+    document.getElementById('swOpen').onclick = async function () {
+      var cur = siteOf(await settings(t));
+      if (await writeSite({ open: !cur.open })) go('site');
+    };
+    document.getElementById('swAi').onclick = async function () {
+      var cur = siteOf(await settings(t));
+      if (await writeSite({ ai: !cur.ai })) go('site');
+    };
+    document.getElementById('swAuto').onclick = async function () {
+      var cur = (await settings(t)).autoapprove || {};
+      if (await saveKey(t, 'autoapprove', { on: cur.on !== true })) go('site');
+    };
+    document.getElementById('limSave').onclick = async function () {
+      var n = parseInt(document.getElementById('limQ').value, 10) || 0;
+      var ok = await saveKey(t, 'limits', { questions: n });
+      flash(document.getElementById('limMsg'), ok ? 'اتحفظ.' : 'مش قادر أحفظ.', !ok);
+    };
+    root.querySelectorAll('#thChips [data-th]').forEach(function (b) {
+      b.onclick = async function () { if (await writeSite({ theme: b.getAttribute('data-th') })) go('site'); };
+    });
+    document.getElementById('annSave').onclick = async function () {
+      var ok = await writeSite({ announcement: (document.getElementById('annTxt').value || '').trim() }, document.getElementById('annMsg'), 'اتحفظ.');
+      if (ok) {}
+    };
+    document.getElementById('welSave').onclick = async function () {
+      await writeSite({ welcome: (document.getElementById('welTxt').value || '').trim() }, document.getElementById('welMsg'), 'اتحفظ.');
+    };
+  }
+
+  async function tabUsers(t) {
+    var d = await loadUsers(t);
+    var h = '';
+    h += '<h2>حسابات في انتظار الموافقة</h2>';
+    if (!d.pend.length) h += '<p class="empty">مفيش حسابات مستنية.</p>';
+    else h += d.pend.map(function (x) {
+      return '<div class="row" data-pu="' + esc(x.id) + '"><div class="b">' + esc(x.name || 'من غير اسم') + '</div>' +
+        '<div class="m">' + esc(x.track || '—') + ' • ' + esc(when(x.created_at)) + '</div>' +
+        '<div class="acts"><button class="ok" data-approve="' + esc(x.id) + '">قبول</button>' +
+        '<button class="del" data-reject="' + esc(x.id) + '">رفض</button></div></div>';
+    }).join('');
+    h += '<h2>المستخدمون (' + d.list.length + ')</h2>';
+    h += '<button class="btn ghost" id="csvBtn">تنزيل ملف CSV بكل المستخدمين</button><p class="msg" id="csvMsg"></p>';
+    if (!d.list.length) h += '<p class="empty">مش قادر أقرا المستخدمين دلوقتي.</p>';
+    else h += d.list.map(function (x) {
+      return '<div class="row' + (x.blocked ? ' done' : '') + '"><div class="b">' + esc(x.name || 'من غير اسم') +
+        (x.is_admin ? ' <span style="color:var(--accent);font-size:11.5px">(مسؤول)</span>' : '') + '</div>' +
+        '<div class="m">' + esc(x.track || '—') + ' • اتسجل ' + esc(when(x.created_at)) + ' • ' + (x.blocked ? 'موقوف' : 'نشط') + '</div>' +
+        (x.is_admin ? '' : '<div class="acts"><button class="' + (x.blocked ? 'ok' : 'del') + '" data-block="' + esc(x.id) + '" data-on="' + (x.blocked ? '1' : '') + '">' +
+          (x.blocked ? 'فعّل الحساب' : 'احظر الحساب') + '</button>' +
+          '<button data-note="' + esc(x.id) + '">تنبيه</button></div>') +
+        '</div>';
+    }).join('');
+    h += '<div class="row hidden" id="noteBox"><div class="b">تنبيه لطالب</div>' +
+      '<label class="f">الرسالة</label><textarea id="noteTxt" placeholder="رسالة تظهر للطالب فوق الصفحة لحد ما يقفلها"></textarea>' +
+      '<button class="btn" id="noteSend">ابعت التنبيه</button><p class="msg" id="noteMsg"></p></div>';
+    shell(h);
+
+    var setStatus = async function (id, st) {
+      await api('user_status?on_conflict=user_id', { method: 'POST', headers: hdr(t),
+        body: JSON.stringify([{ user_id: id, status: st, decided_at: new Date().toISOString() }]) });
+      go('users');
+    };
+    root.querySelectorAll('[data-approve]').forEach(function (b) { b.onclick = function () { setStatus(b.getAttribute('data-approve'), 'approved'); }; });
+    root.querySelectorAll('[data-reject]').forEach(function (b) { b.onclick = function () { setStatus(b.getAttribute('data-reject'), 'rejected'); }; });
+    root.querySelectorAll('[data-block]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-block'), on = b.getAttribute('data-on') === '1';
+        if (on) await api('blocks?user_id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: hdr(t) });
+        else await api('blocks', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: id }]) });
+        go('users');
+      };
+    });
+    var noteFor = '';
+    root.querySelectorAll('[data-note]').forEach(function (b) {
+      b.onclick = function () {
+        noteFor = b.getAttribute('data-note');
+        var box = document.getElementById('noteBox');
+        box.classList.remove('hidden');
+        box.scrollIntoView({ block: 'center' });
+        document.getElementById('noteTxt').focus();
+      };
+    });
+    document.getElementById('noteSend').onclick = async function () {
+      if (!noteFor) { flash(document.getElementById('noteMsg'), 'اختار طالب من القائمة الأول.'); return; }
+      var txt = (document.getElementById('noteTxt').value || '').trim();
+      var m = document.getElementById('noteMsg');
+      if (!txt) { flash(m, 'اكتب الرسالة الأول.', true); return; }
+      try {
+        var r = await api('notices', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ user_id: noteFor, body: txt, seen: false }]) });
+        flash(m, r.ok ? 'اتبعت.' : 'مش قادر أبعت التنبيه.', !r.ok);
+      } catch (e) { flash(m, 'مش قادر أبعت التنبيه.', true); }
+    };
+    document.getElementById('csvBtn').onclick = function () {
+      var cols = ['id', 'name', 'track', 'created_at', 'blocked', 'is_admin'];
+      var lines = [cols.join(',')];
+      d.list.forEach(function (x) {
+        lines.push(cols.map(function (c) {
+          var v = x[c]; if (v == null) v = '';
+          return '"' + String(v).replace(/"/g, '""') + '"';
+        }).join(','));
+      });
+      try {
+        var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'kero-users.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        flash(document.getElementById('csvMsg'), 'اتنزل ملف فيه ' + d.list.length + ' مستخدم.');
+      } catch (e) { flash(document.getElementById('csvMsg'), 'مش قادر أنزّل الملف.', true); }
+    };
+  }
+
+  async function tabBooks(t) {
+    var rows = await loadBooks();
+    var SUBS = ['اللغة العربية', 'اللغة الإنجليزية', 'الفيزياء', 'الكيمياء', 'الأحياء', 'الرياضيات', 'التاريخ', 'الجغرافيا', 'الفلسفة', 'علم النفس'];
+    var h = '<h2>إضافة كتاب</h2><div class="row">' +
+      '<label class="f">اسم الكتاب</label><input id="bkTitle" placeholder="اسم الكتاب">' +
+      '<label class="f">المادة</label><select id="bkSubj">' + SUBS.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
+      '<label class="f">اللينك</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
+      '<button class="btn" id="bkAdd">ضيف الكتاب</button><p class="msg" id="bkMsg"></p></div>';
+    h += '<h2>الكتب (' + (rows ? rows.length : 0) + ')</h2>';
+    if (rows === null) h += '<p class="empty">مش قادر أقرا الكتب.</p>';
+    else if (!rows.length) h += '<p class="empty">مفيش كتب مضافة.</p>';
+    else h += rows.map(function (b) {
+      return '<div class="row"><div class="b">' + esc(b.title) + '</div>' +
+        '<div class="m">' + esc(b.subject || '—') + ' • ' + esc((b.url || '').slice(0, 48)) + '</div>' +
+        '<div class="acts"><button class="del" data-delbk="' + esc(b.id) + '">حذف</button></div></div>';
+    }).join('');
+    shell(h);
+
+    document.getElementById('bkAdd').onclick = async function () {
+      var title = (document.getElementById('bkTitle').value || '').trim();
+      var subj = document.getElementById('bkSubj').value || '';
+      var url = (document.getElementById('bkUrl').value || '').trim();
+      var m = document.getElementById('bkMsg');
+      if (title.length < 2 || url.length < 6) { flash(m, 'اكتب اسم الكتاب واللينك.', true); return; }
+      try {
+        var r = await api('books', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ subject: subj, title: title, url: url }]) });
+        if (r.ok || r.status === 201) go('books');
+        else flash(m, 'مش اتحفظ (كود ' + r.status + ').', true);
+      } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+    };
+    root.querySelectorAll('[data-delbk]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('تحذف الكتاب ده من المكتبة؟')) return;
+        await api('books?id=eq.' + encodeURIComponent(b.getAttribute('data-delbk')), { method: 'DELETE', headers: hdr(t) });
+        go('books');
+      };
+    });
+  }
+
+  async function tabSugg(t) {
+    var sg = await loadSugg(t);
+    var h = '<h2>المقترحات</h2>';
+    if (sg === null) h += '<p class="note">مش قادر أقرا المقترحات.</p>';
+    else if (!sg.length) h += '<p class="empty">مفيش مقترحات لسه.</p>';
+    else sg.forEach(function (x) {
+      h += '<div class="row' + (x.done ? ' done' : '') + '"><div class="b">' + esc(x.body) + '</div>' +
+        '<div class="m">' + esc(when(x.created_at)) + '</div>' +
+        (x.reply ? '<div class="rep">↩ ردك: ' + esc(x.reply) + '</div>' : '') +
+        '<div class="acts"><button class="ok" data-done="' + esc(x.id) + '">' + (x.done ? 'خلاص تم' : 'علّمه كتم') + '</button>' +
+        '<button class="del" data-del="' + esc(x.id) + '">حذف</button></div></div>';
+    });
+    shell(h);
+    root.querySelectorAll('[data-done]').forEach(function (b) {
+      b.onclick = async function () {
+        await api('suggestions?id=eq.' + encodeURIComponent(b.getAttribute('data-done')), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ done: true }) });
+        go('sugg');
+      };
+    });
+    root.querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('تحذف المقترح ده؟')) return;
+        await api('suggestions?id=eq.' + encodeURIComponent(b.getAttribute('data-del')), { method: 'DELETE', headers: hdr(t) });
+        go('sugg');
+      };
+    });
+  }
+
+  async function tabMore(t) {
+    var all = await settings(t);
+    var ex = all.extras || {};
+    var pin = ex.pin || {};
+    var sched = Array.isArray(ex.schedule) ? ex.schedule : [];
+    var maint = Array.isArray(ex.maint) ? ex.maint : [];
+    var banned = (all.banned && Array.isArray(all.banned.words)) ? all.banned.words : [];
+    var h = '';
+    h += '<h2>الأهم الأسبوع ده</h2><div class="row">' +
+      '<label class="f">المادة</label><input id="pinSubj" value="' + esc(pin.subject || '') + '">' +
+      '<label class="f">الدرس (اختياري)</label><input id="pinLesson" value="' + esc(pin.lesson || '') + '">' +
+      '<label class="f">سطر توضيحي (اختياري)</label><input id="pinNote" value="' + esc(pin.note || '') + '">' +
+      '<button class="btn" id="pinSave">حفظ</button><p class="msg" id="pinMsg"></p></div>';
+    h += '<h2>جدول الامتحانات الرسمية</h2><div class="row">' +
+      '<div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">سطر لكل امتحان بالشكل: المادة | التاريخ</div>' +
+      '<textarea id="schBox">' + esc(sched.map(function (x) { return x.subject + ' | ' + x.date; }).join('\n')) + '</textarea>' +
+      '<button class="btn" id="schSave">حفظ الجدول</button><p class="msg" id="schMsg"></p></div>';
+    h += '<h2>وضع الصيانة لمادة</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">المادة اللي تكتبها هنا تظهر للطالب "تحت الصيانة". سطر لكل مادة.</div>' +
+      '<textarea id="maintBox" style="min-height:64px">' + esc(maint.join('\n')) + '</textarea>' +
+      '<button class="btn" id="maintSave">حفظ</button><p class="msg" id="maintMsg"></p></div>';
+    h += '<h2>كلمات ممنوعة في المقترحات</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">كلمة في كل سطر. لو الطالب كتب واحدة، المقترح يترفض.</div>' +
+      '<textarea id="banBox" style="min-height:64px">' + esc(banned.join('\n')) + '</textarea>' +
+      '<button class="btn" id="banSave">حفظ</button><p class="msg" id="banMsg"></p></div>';
+    shell(h);
+
+    var saveExtras = async function (patch, msgEl) {
+      var cur = (await settings(t)).extras || {};
+      var v = {
+        pin: cur.pin || null,
+        schedule: Array.isArray(cur.schedule) ? cur.schedule : [],
+        maint: Array.isArray(cur.maint) ? cur.maint : []
+      };
+      Object.keys(patch).forEach(function (k) { v[k] = patch[k]; });
+      var ok = await saveKey(t, 'extras', v);
+      flash(msgEl, ok ? 'اتحفظ.' : 'مش قادر أحفظ.', !ok);
+      return ok;
+    };
+    document.getElementById('pinSave').onclick = function () {
+      var subj = (document.getElementById('pinSubj').value || '').trim();
+      var lesson = (document.getElementById('pinLesson').value || '').trim();
+      var note = (document.getElementById('pinNote').value || '').trim();
+      saveExtras({ pin: subj ? { subject: subj, lesson: lesson, note: note } : null }, document.getElementById('pinMsg'));
+    };
+    document.getElementById('schSave').onclick = function () {
+      var rows = (document.getElementById('schBox').value || '').split('\n').map(function (l) {
+        var p = l.split('|');
+        if (!p[0] || !p[0].trim()) return null;
+        return { subject: p[0].trim(), date: (p[1] || '').trim() };
+      }).filter(Boolean);
+      saveExtras({ schedule: rows }, document.getElementById('schMsg'));
+    };
+    document.getElementById('maintSave').onclick = function () {
+      var rows = (document.getElementById('maintBox').value || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      saveExtras({ maint: rows }, document.getElementById('maintMsg'));
+    };
+    document.getElementById('banSave').onclick = function () {
+      var words = (document.getElementById('banBox').value || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      saveKey(t, 'banned', { words: words }).then(function (ok) {
+        flash(document.getElementById('banMsg'), ok ? 'اتحفظ.' : 'مش قادر أحفظ.', !ok);
+      });
+    };
+  }
 
   async function render() {
     var s = session();
     if (!s) { blank(); return; }
     if (!(await isAdmin(s))) { blank(); return; }   // not an admin: this page is empty
-
     document.title = 'اللوحة';
-    var st = await stats(s);
-    var sg = await suggestions(s);
-    var h = '<h1>🛠️ اللوحة</h1><p class="sub">لوحة إدارة Kero AI</p>';
-    h += '<div class="stats">' +
-      '<div class="stat"><div class="v">' + num(st && st.users) + '</div><div class="k">حسابات</div></div>' +
-      '<div class="stat"><div class="v">' + num(st && st.exams) + '</div><div class="k">امتحانات</div></div>' +
-      '<div class="stat"><div class="v">' + num(st && st.suggestions) + '</div><div class="k">مقترحات</div></div>' +
-      '</div>';
-    if (!st) h += '<p class="note">الأرقام مش متاحة دلوقتي (كود الـSQL أو صلاحية القراءة).</p>';
-
-    h += '<h2>المقترحات</h2>';
-    if (sg === null) h += '<p class="note">مش قادر أقرا المقترحات.</p>';
-    else if (!sg.length) h += '<p class="empty">مفيش مقترحات لسه.</p>';
-    else {
-      sg.forEach(function (x) {
-        h += '<div class="row' + (x.done ? ' done' : '') + '"><div class="b">' + esc(x.body) + '</div>' +
-             '<div class="m">' + esc(when(x.created_at)) + '</div>' +
-             (x.reply ? '<div class="rep">↩ ردك: ' + esc(x.reply) + '</div>' : '') +
-             '<div class="acts"><button class="ok" data-done="' + esc(x.id) + '">' + (x.done ? 'خلاص تم' : 'علّمه كتم') + '</button>' +
-             '<button class="del" data-del="' + esc(x.id) + '">حذف</button></div></div>';
-      });
+    var t = s.access_token;
+    try {
+      if (TAB === 'over') await tabOver(t);
+      else if (TAB === 'site') await tabSite(t);
+      else if (TAB === 'users') await tabUsers(t);
+      else if (TAB === 'books') await tabBooks(t);
+      else if (TAB === 'sugg') await tabSugg(t);
+      else await tabMore(t);
+    } catch (e) {
+      root.innerHTML = '<p class="note">حصل خطأ في تحميل اللوحة. <a href="/admin.html">جرّب تاني</a></p>';
     }
-    h += '<p class="note" style="margin-top:18px"><a href="/">→ رجوع للموقع</a></p>';
-    root.innerHTML = h;
-
-    root.querySelectorAll('[data-done]').forEach(function (b) {
-      b.onclick = async function () {
-        var id = b.getAttribute('data-done');
-        try {
-          await api('suggestions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: hdr(s.access_token), body: JSON.stringify({ done: true }) });
-          render();
-        } catch (e) {}
-      };
-    });
-    root.querySelectorAll('[data-del]').forEach(function (b) {
-      b.onclick = async function () {
-        var id = b.getAttribute('data-del');
-        if (!confirm('تحذف المقترح ده؟')) return;
-        try {
-          await api('suggestions?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: hdr(s.access_token) });
-          render();
-        } catch (e) {}
-      };
-    });
   }
-
   render();
 })();
 </script>
