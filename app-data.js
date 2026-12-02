@@ -21072,9 +21072,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   async function init() {
     try { if (!(window.KERO_SUPABASE && window.KERO_SUPABASE.url)) return; } catch (e) { return; }
     var adm = await inTable('admins'), bk = adm ? true : await inTable('book_admins');
-    if (!adm && !bk) return;
     ADD.canAdmin = adm;
-    await load();
+    // build 89: every signed-in student loads the added summaries and questions,
+    // not only admins — otherwise content added from the panel never reaches them.
+    try { await load(); } catch (e) {}
+    if (!adm && !bk) return;
     var dr = document.getElementById('keroDrawer');
     if (dr && !document.getElementById('keroDrawerAdd')) {
       var b = document.createElement('button');
