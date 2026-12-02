@@ -15003,7 +15003,9 @@ var L = REVQ[S].lessons[i];
     if (c) return c;
     c = document.createElement('div');
     c.id = 'keroDaily'; c.className = 'card';
-    app.insertBefore(c, app.firstChild);
+    var plan = document.getElementById('keroPlanCard');
+    if (plan && plan.parentNode === app) app.insertBefore(c, plan.nextSibling);
+    else app.appendChild(c);
     return c;
   }
   function dailySub() {
@@ -15312,6 +15314,7 @@ var L = REVQ[S].lessons[i];
     var hello = document.getElementById('hello'), app = document.getElementById('app');
     if (!hello || !app || hello.parentNode !== app) return;
     if (document.body.classList.contains('keroHome')) return;
+    if (window.__KERO_NAV) return;   // the nav chunk owns the home order; moving here only causes a flip
     var d = document.getElementById('keroDaily'), t = document.getElementById('keroTimerCard');
     if (d && !d.dataset.parked && d.previousElementSibling !== hello) app.insertBefore(d, hello.nextSibling);
     if (t && !t.dataset.parked && d && t.previousElementSibling !== d) app.insertBefore(t, d.nextSibling);
@@ -22589,59 +22592,71 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (dr.getAttribute('data-tidy') !== '1') dr.setAttribute('data-tidy', '1');
   }
 
-  // ---------- تقييمي becomes the home of the tools ----------
-  function mine() {
-    var ev = q('evalCard');
-    if (!ev || !ev.parentNode) return null;
-    var c = q('keroMineCard');
-    if (c) return c;
-    c = document.createElement('div');
-    c.id = 'keroMineCard';
-    c.className = 'card hidden';
-    c.innerHTML = '<h3 style="margin:0 0 10px">📌 أدواتي</h3><div id="keroMineDoors"></div><div id="keroMineCards"></div>';
-    ev.parentNode.insertBefore(c, ev.nextSibling);
-    var doors = c.querySelector('#keroMineDoors');
-    [['🩹 غلطاتي', /غلطاتي/], ['🗂️ الامتحانات اللي عملتها', /الامتحانات/],
-     ['🏆 لوحة الشرف', /لوحة الشرف/], ['🗒️ دفتر ملاحظاتي', /دفتر ملاحظاتي/]].forEach(function (r) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = r[0];
-      b.style.cssText = 'display:block;width:100%;text-align:right;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:13px 14px;margin:0 0 8px;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
-      b.onclick = function (e) {
-        e.preventDefault();
-        var t = q('keroDrawerStash');
-        if (!t) return;
-        var bs = [].slice.call(t.querySelectorAll('button.dr'));
-        for (var i = 0; i < bs.length; i++) if (r[1].test(txt(bs[i]))) { bs[i].click(); return; }
-      };
-      doors.appendChild(b);
-    });
-    return c;
+  // ---------- صفحة حسابي: the four tools as buttons, each opening its own page ----------
+  function stashClick(re) {
+    var t = q('keroDrawerStash');
+    if (!t) return false;
+    var bs = [].slice.call(t.querySelectorAll('button.dr'));
+    for (var i = 0; i < bs.length; i++) if (re.test(txt(bs[i]))) { bs[i].click(); return true; }
+    return false;
   }
+  var TOOLS = [['🩹', 'غلطاتي', /غلطاتي/], ['🗂️', 'الامتحانات اللي عملتها', /الامتحانات/],
+    ['🏆', 'لوحة الشرف', /لوحة الشرف/], ['🗒️', 'دفتر ملاحظاتي', /دفتر ملاحظاتي/]];
+  function acctTools() {
+    var ac = q('acct');
+    if (!ac) return;
+    var box = q('keroAcctTools');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'keroAcctTools';
+      box.style.cssText = 'margin:14px 0 0';
+      var head = document.createElement('div');
+      head.id = 'keroAcctToolsHead';
+      head.style.cssText = 'font-size:13px;font-weight:bold;color:var(--accent);margin:0 0 10px';
+      head.textContent = '📌 أدواتي';
+      box.appendChild(head);
+      TOOLS.forEach(function (r) {
+        var bt = document.createElement('button');
+        bt.type = 'button';
+        bt.className = 'keroToolDoor';
+        bt.style.cssText = 'display:flex;align-items:center;gap:11px;width:100%;text-align:right;background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:12px 14px;margin:0 0 9px;font-family:inherit;cursor:pointer';
+        var ic = document.createElement('span');
+        ic.style.cssText = 'flex:0 0 38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:11px;background:rgba(240,178,50,.14);border:1px solid rgba(240,178,50,.32);font-size:18px;line-height:1';
+        ic.textContent = r[0];
+        var lb = document.createElement('span');
+        lb.style.cssText = 'flex:1;color:var(--text);font-size:14.5px;font-weight:bold';
+        lb.textContent = r[1];
+        var ar = document.createElement('span');
+        ar.style.cssText = 'flex:0 0 auto;color:var(--accent);font-size:15px;font-weight:bold;opacity:.75';
+        ar.textContent = '←';
+        bt.appendChild(ic); bt.appendChild(lb); bt.appendChild(ar);
+        bt.onclick = function (e) { e.preventDefault(); stashClick(r[2]); };
+        box.appendChild(bt);
+      });
+    }
+    if (box.parentNode !== ac || ac.lastElementChild !== box) ac.appendChild(box);
+  }
+  function mine() { return q('evalCard'); }
+  function openTools() { acctTools(); }
+  function closeTools() {}
 
   var MOVE = ['keroCertCard', 'keroReportCard', 'keroStudyCard'];
   function moveCards() {
-    var c = mine();
-    if (!c) return;
-    var host = c.querySelector('#keroMineCards');
+    var host = q('evalCard');
+    if (!host) return;
     MOVE.forEach(function (id) {
       var e = q(id);
       if (e && host && e.parentNode !== host) host.appendChild(e);
     });
   }
-  function syncMine() {
-    var ev = q('evalCard'), c = q('keroMineCard');
-    if (!ev || !c) return;
-    var on = !ev.classList.contains('hidden') && ev.style.display !== 'none';
-    c.classList.toggle('hidden', !on);
-  }
+  function syncMine() {}
 
   // ---------- home: greeting, picker + three buttons, الخطة, التحدي ----------
   function homeCss() {
     if (q('keroHomeCss')) return;
     var st = document.createElement('style');
     st.id = 'keroHomeCss';
-    st.textContent = 'body:not(.keroHome):not(.keroLibOn) #keroDaily,body:not(.keroHome):not(.keroLibOn) #keroPlanCard{display:none!important}';
+    st.textContent = 'body:not(.keroHome):not(.keroLibOn) #keroDaily,body:not(.keroHome):not(.keroLibOn) #keroPlanCard';
     document.head.appendChild(st);
   }
 
@@ -22709,6 +22724,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     try { syncMine(); } catch (e) {}
     try { home(); } catch (e) {}
     try { acctSugg(); } catch (e) {}
+    try { acctTools(); } catch (e) {}
   }
 
   function hookNav() {
@@ -22739,7 +22755,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       if (t.closest('#keroBack')) { homeMode = true; }
     }, true);
   }
-  window.__KERO_NAV = { tick: tick, trimMenu: trimMenu, openTimer: openTimer, closeTimer: closeTimer, home: function (on) { homeMode = !!on; tick(); } };
+  window.__KERO_NAV = { tick: tick, trimMenu: trimMenu, openTimer: openTimer, closeTimer: closeTimer, openTools: openTools, closeTools: closeTools, home: function (on) { homeMode = !!on; tick(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
@@ -22904,11 +22920,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var pg = editPage(), host = pg.querySelector('#keroAcctEditHost');
     [].slice.call(ac.children).forEach(function (ch) {
       if (!ch.id && ch.tagName === 'H3') return;
-      if (ch.id === 'keroAcctInfo' || ch.id === 'keroAcctSugg' || ch.id === 'keroAcctEval') return;
+      if (ch.id === 'keroAcctInfo' || ch.id === 'keroAcctSugg' || ch.id === 'keroAcctEval' || ch.id === 'keroAcctTools') return;
       if (ch.id === 'keroAcctEditBtn') return;
       if (ch.parentNode !== host) host.appendChild(ch);
     });
-    var acctOrder = ['keroAcctInfo', 'keroAcctEditBtn', 'keroAcctEval', 'keroAcctSugg'];
+    var acctOrder = ['keroAcctInfo', 'keroAcctEditBtn', 'keroAcctEval', 'keroAcctSugg', 'keroAcctTools'];
     var h3o = ac.querySelector('h3');
     if (h3o && h3o.parentNode !== ac) ac.insertBefore(h3o, ac.firstChild);
     var want = acctOrder.map(function (id) { return q(id); }).filter(Boolean);
