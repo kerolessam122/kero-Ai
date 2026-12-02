@@ -903,11 +903,13 @@ function startExam(subj, title, qs, mins) {
           '<br>💡 ' + esc2(wq.why) + '</div>';
       }).join('') + '</div>';
     }
+    h += '<div class="exRow2" style="margin:0 0 8px"><button class="exAlt" type="button" style="background:#f0b429;color:#131013">🎲 امتحن امتحان مختلف</button></div>';
     h += '<div class="exRow2"><button class="exRe" type="button">🔄 أعد الامتحان</button><button class="exDone" type="button">تم</button></div>';
     card.innerHTML = h;
     card.querySelector('.exX').onclick = function () { ov.remove(); refreshScoreBtn(); };
     card.querySelector('.exRe').onclick = function () { i = 0; score = 0; wrong = []; answered = {}; finished = false; startTick(); order = qs.map(function (q) { return shuffled(q.c.length); }); showQ(); };
     card.querySelector('.exDone').onclick = function () { ov.remove(); refreshScoreBtn(); };
+    card.querySelector('.exAlt').onclick = function () { ov.remove(); refreshScoreBtn(); try { window.__keroOtherExam(subj, title, qs); } catch (e) {} };
     try {
       var EXK = keroKey('keroExam'), exs = JSON.parse(localStorage.getItem(EXK) || '{}');
       exs[subj + '|' + title] = { s: score, n: qs.length, ts: Date.now() };
@@ -917,6 +919,32 @@ function startExam(subj, title, qs, mins) {
   }
   showQ();
 }
+
+/* ---- «امتحن امتحان مختلف»: another exam on the same lesson, or a fresh draw ---- */
+window.__keroOtherExam = function (subj, title, qs) {
+  var ttl = String(title || '');
+  if (ttl.indexOf('شامل: ') === 0) {
+    var u = ttl.slice(6);
+    try { startExam(subj, ttl, unitMixedQs(subj, u)); return true; } catch (e) { return false; }
+  }
+  var lessonT = (qs && qs[0] && qs[0].lt) ? String(qs[0].lt) : '';
+  var high = [], normal = [];
+  try {
+    var X = REVX[subj + '|' + lessonT];
+    if (X) X.forEach(function (x) { if (x && x.qs && x.qs.length) high.push({ t: x.t, qs: x.qs, mins: x.mins }); });
+  } catch (e) {}
+  try {
+    var Q = REVQ[subj];
+    if (Q) Q.lessons.forEach(function (L) { if (lessonT && L.t === lessonT && L.qs && L.qs.length) normal.push({ t: L.t, L: L }); });
+  } catch (e) {}
+  var cands = high.concat(normal), pick = null;
+  for (var k = 0; k < cands.length; k++) { if (cands[k].t !== ttl) { pick = cands[k]; break; } }
+  if (!pick && cands.length) pick = cands[0];
+  if (!pick) return false;
+  if (pick.L) { startExam(subj, pick.t, lessonDraw(subj, pick.L)); return true; }
+  startExam(subj, pick.t, pick.qs, pick.mins);
+  return true;
+};
 
 /* ---- summary image export: branded Kero AI background ---- */
 function wrapLines(ctx, text, maxW) {
@@ -21098,7 +21126,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         var t = txt.replace(/^\ud83d\udcd6\s*/, '').trim();
         var row = byLesson[t]; if (!row) return;
         used[row.id] = 1; usedLesson[t] = 1;
-        b.parentNode.replaceChild(pdfCard(row, '\ud83d\udcc4 ' + t + ' \u2014 PDF'), b);
+        b.parentNode.insertBefore(pdfCard(row, '\ud83d\udcc4 ' + t + ' \u2014 PDF'), b.nextSibling);
       });
       var rest = list.filter(function (row) {
         if (used[row.id]) return false;
