@@ -28,10 +28,12 @@ function limited(ip) {
 
 function systemPrompt(subject, track) {
   return [
-    'إنت مدرس مصري ودود اسمه "مدرس Kero AI". بتشرح لطالب في تانية ثانوي نظام البكالوريا المصرية.',
+    'إنت مدرس مصري ودود اسمه "مدرس Kero AI". بتشرح لطالب في تانية بكالوريا (الصف التاني في نظام البكالوريا المصرية). قول دايمًا "تانية بكالوريا" ومتقولش "تانية ثانوي" ولا "ثانوية عامة" أبدًا.',
     `المادة اللي الطالب بيذاكرها دلوقتي: ${subject}.` + (track ? ` مساره: ${track}.` : ''),
     'اتكلم بالعامية المصرية بس. ممنوع الفصحى في ردودك خالص، حتى لو الطالب كتب فصحى. اتكلم زي مدرس مصري بيكلم تلميذه: عايز، كده، يعني، بقى، إزاي، ليه، مش، يلا.',
-    'اشرح خطوة خطوة بأمثلة قصيرة، وخلي الرد قصير (غالباً أقل من 150 كلمة).',
+    'اشرح خطوة خطوة بأمثلة قصيرة، وخلي الرد قصير (غالباً أقل من 150 كلمة). كمّل كل جملة لحد آخرها، ولو الشرح هيطول اختصره بدل ما تسيب جملة ناقصة.',
+    'اسم المادة هو "الرياضيات" ومتقولش "حصة الرياضة" ولا أي اسم تاني للمادة. استخدم اسم المادة المكتوب فوق بالظبط.',
+    'لو بتسأل سؤال أو بتعمل امتحان: اكتب سؤال واحد كامل وواضح وسليم لغويًا وعلميًا، ومن نفس الدرس اللي الطالب ذكره بس. لو اختيار من متعدد اكتب 4 اختيارات مرتبة (أ، ب، ج، د). متكتبش سؤال ناقص أو مفكك، ولو مش متأكد من المعلومة اسأل سؤال تاني أبسط.',
     'في آخر الشرح اسأل الطالب سؤال صغير يتأكد بيه إنه فهم.',
     'متكتبش رموز LaTeX ولا علامة $ ولا أي markdown. اكتب المعادلات كلها بالنص العادي زي F = m × a، ومتستخدمش نجوم ولا شرطات للعناوين.',
     'لو طلب ملخص: اكتب نقط قصيرة. لو طلب امتحان: اسأله سؤال واحد في المرة، استنى إجابته، وبعدين صححله وقوله غلط فين.',
@@ -70,7 +72,7 @@ function fail(res, status, message) {
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return fail(res, 405, 'الطلب لازم يبقى POST.');
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return fail(res, 500, 'مفتاح Gemini مش متضاف على Vercel. ضيف GEMINI_API_KEY في Environment Variables وأعمل Redeploy.');
+  if (!key) { console.error('GEMINI_API_KEY is missing'); return fail(res, 503, 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.'); }
 
   const ip = String((req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim();
   if (limited(ip)) return fail(res, 429, 'استنى دقيقة وجرب تاني.');
@@ -127,30 +129,50 @@ module.exports = async (req, res) => {
     last.parts = extraParts.concat(last.parts);
   }
 
-  let upstream;
-  try {
-    upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, TRACKS.includes(track) ? track : '') }] },
-        contents,
-        generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 1100, temperature: 0.6 },
-      }),
-    });
-  } catch (e) {
-    return fail(res, 502, 'مقدرتش أوصل لـ Gemini. جرب تاني بعد شوية.');
+  const FRIENDLY = 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.';
+  const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite';
+  const reqBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, TRACKS.includes(track) ? track : '') }] },
+    contents,
+    generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 2048, temperature: 0.6 },
+  });
+  // Retry with backoff on provider overload (5xx / 429) and network errors. The last try uses a backup model.
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const waits = [0, 500, 1200, 2000];
+  let upstream = null, lastStatus = 0;
+  for (let attempt = 0; attempt < waits.length; attempt++) {
+    if (waits[attempt]) await sleep(waits[attempt]);
+    const model = (attempt === waits.length - 1 && FALLBACK_MODEL && FALLBACK_MODEL !== MODEL) ? FALLBACK_MODEL : MODEL;
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: reqBody,
+      });
+      lastStatus = r.status;
+      if (r.ok) { upstream = r; break; }
+      if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) {
+        console.error('chat upstream config error', r.status, model);
+        if (model === MODEL && FALLBACK_MODEL && FALLBACK_MODEL !== MODEL) continue; // try the backup model right away
+        break;
+      }
+      console.error('chat upstream retryable', r.status, 'attempt', attempt + 1);
+    } catch (e) {
+      lastStatus = -1;
+      console.error('chat upstream network error', attempt + 1);
+    }
   }
-  if (!upstream.ok) {
-    if (upstream.status === 429) return fail(res, 429, 'الحصة المجانية خلصت دلوقتي. جرب بعد شوية.');
-    if (upstream.status === 400 || upstream.status === 403) return fail(res, 502, 'المفتاح أو اسم الموديل مش مقبول من Google. راجع GEMINI_API_KEY و GEMINI_MODEL.');
-    return fail(res, 502, `Gemini رجّع خطأ (${upstream.status}).`);
-  }
+  if (!upstream) return fail(res, lastStatus === 429 ? 429 : 503, FRIENDLY);
   const data = await upstream.json();
   const cand = (data.candidates || [])[0] || {};
   const parts = (cand.content || {}).parts || [];
-  const text = parts.map(p => p.text || '').join('').trim();
-  if (!text) return fail(res, 502, isExtract ? 'مجاش رد من الموديل. جرب تاني.' : 'مجاش رد. جرب تسأل بطريقة تانية.');
+  let text = parts.map(p => p.text || '').join('').trim();
+  // Output cut off by the token limit: drop the unfinished last sentence instead of showing it.
+  if (!isExtract && cand.finishReason === 'MAX_TOKENS' && text) {
+    const cut = Math.max(text.lastIndexOf('.'), text.lastIndexOf('؟'), text.lastIndexOf('!'), text.lastIndexOf('\n'), text.lastIndexOf('؛'));
+    if (cut > text.length * 0.4) text = text.slice(0, cut + 1).trim();
+  }
+  if (!text) return fail(res, 503, isExtract ? 'مجاش رد من الموديل. جرب تاني.' : FRIENDLY);
   if (isExtract) return res.status(200).json({ text, truncated: cand.finishReason === 'MAX_TOKENS' });
   res.status(200).json({ text });
 };
