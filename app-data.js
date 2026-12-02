@@ -4034,9 +4034,6 @@ KB.add(S, U, T9, 'كتاب الوزارة، الكيمياء ج1، الدرس 1-
  ['العلاقة Δt = Kf × m تعبر عن ........',
   ['انخفاض درجة التجمد', 'ارتفاع درجة الغليان', 'الضغط البخاري', 'المولارية'], 0,
   'Kf ثابت الانخفاض المولالي للتجمد.'],
- ['الثابت Kb هو مقدار ........',
-  ['ارتفاع الغليان عند مولالية 1 mol/kg', 'الانخفاض عند مولارية 1', 'الضغط عند مولالية 1', 'الحرارة النوعية للمذيب'], 0,
-  'هذا تعريف الثابت المولالي لارتفاع الغليان.'],
  ['الرمز m في علاقتي الخواص الجامعة يعني ........',
   ['المولالية', 'المولارية', 'الكتلة', 'عدد المولات'], 0, 'm هي المولالية (مول/كجم مذيب).'],
  ['الخواص الجامعة للمحاليل تعتمد على ........',
@@ -5444,9 +5441,6 @@ ADDE(S, T8, [
 
 // ===== 1-9 الخواص الجامدة
 ADDQ(S, T9, [
- ['الخواص الجامدة للمحاليل تعتمد على ........',
-  ['عدد جزيئات المذاب لا على نوعها', 'نوع المذاب فقط', 'لون المحلول', 'كتلة المذيب فقط'], 0,
-  'الخواص الجامدة مثل ارتفاع الغليان وانخفاض التجمد والضغط الأسموزي تعتمد على عدد الجزيئات.'],
  ['ثابت ارتفاع درجة الغليان المولالي Kb هو الارتفاع في درجة الغليان عندما تكون ........',
   ['مولالية المحلول 1 mol/kg', 'المحلول مشبعًا', 'الضغط 1 atm', 'الحرارة 100 °C'], 0,
   'Kb يُعرَّف عند مولالية تساوي 1 مول/كجم.'],
@@ -6296,7 +6290,7 @@ ADDE(S, T13, [
         '<button class="dr" type="button" data-act="quiz">❓ أسئلة</button>' +
         '<button class="dr" type="button" data-act="exams">🗂️ الامتحانات اللي عملتها</button>' +
         '<button class="dr" type="button" data-act="chat">💬 المحادثة</button>' +
-        '<div class="dnote">امتحاناتك ونتايجها بتتحفظ في حسابك على الجهاز ده، وتقدر ترجع لأي امتحان وتشوف غلطاتك.</div>';
+        '<div class="dnote">امتحاناتك ونتايجها بتتحفظ في حسابك، وتقدر ترجع لأي امتحان وتشوف غلطاتك.</div>';
       document.body.appendChild(scrim); document.body.appendChild(dr);
       dr.addEventListener('click', function (ev) {
         var b = ev.target.closest ? ev.target.closest('button.dr') : null; if (!b) return;
@@ -7896,7 +7890,7 @@ ADDE(S, T13, [
     var dr = document.getElementById('keroDrawer');
     if (dr && !document.getElementById('keroDrawerReport')) {
       var b = document.createElement('button');
-      b.id = 'keroDrawerReport'; b.type = 'button'; b.className = 'dr'; b.textContent = 'تقرير الأسبوع';
+      b.id = 'keroDrawerReport'; b.type = 'button'; b.className = 'dr'; b.textContent = '📅 تقرير الأسبوع';
       b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} open(); };
       var note = dr.querySelector('.dnote');
       if (note) dr.insertBefore(b, note); else dr.appendChild(b);
@@ -8310,7 +8304,7 @@ ADDE(S, T13, [
     var dr = document.getElementById('keroDrawer');
     if (dr && !document.getElementById('keroDrawerCert')) {
       var b = document.createElement('button');
-      b.id = 'keroDrawerCert'; b.type = 'button'; b.className = 'dr'; b.textContent = 'شهاداتي';
+      b.id = 'keroDrawerCert'; b.type = 'button'; b.className = 'dr'; b.textContent = '🏅 شهاداتي';
       b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); try { window.__KERO_EXAMS.drawer(false); } catch (e) {} open(); };
       var note = dr.querySelector('.dnote');
       if (note) dr.insertBefore(b, note); else dr.appendChild(b);
@@ -10440,7 +10434,7 @@ ADDE(S, T13, [
     if (!el) {
       el = document.createElement('p');
       el.id = 'keroWelcome';
-      el.style.cssText = 'margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
+      el.style.cssText = 'display:none;margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
       var h2 = login.querySelector('h2');
       if (h2 && h2.nextSibling) login.insertBefore(el, h2.nextSibling);
       else login.insertBefore(el, login.firstChild);
@@ -15072,7 +15066,7 @@ var L = REVQ[S].lessons[i];
           });
           var note = document.createElement('div');
           note.className = 'dn'; note.style.marginTop = '8px';
-          note.textContent = (ok ? 'صح. ' : 'الغلط الصح هو: ' + x.c[x.a] + '. ') + (x.why || '');
+          note.textContent = (ok ? 'صح. ' : 'الإجابة الصح هي: ' + x.c[x.a] + '. ') + (x.why || '');
           o.appendChild(note);
           var nb = document.createElement('button');
           nb.className = 'dclose'; nb.type = 'button'; nb.style.marginTop = '12px';
@@ -15142,7 +15136,7 @@ var L = REVQ[S].lessons[i];
   }
   function dailySub() {
     var al = window.__KERO67_ALLOWED;
-    if (Array.isArray(al) && al.length === 4) return '5 أسئلة من موادك الأربعة، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.';
+    if (Array.isArray(al) && al.length === 4) return '5 أسئلة من موادك، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.';
     return '5 أسئلة من مكتبتك، بتتغير كل يوم. عايز 3 صح على الأقل عشان سلسلة التحدي تكمل.';
   }
   function paintCard() {
@@ -20946,20 +20940,49 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
 
   // ---------- added summaries on the الملخصات page ----------
-  function sumsFor(subj, u) { return ADD.sums.filter(function (r) { return r.subject === subj && (r.unit || '') === u; }); }
+  // An added summary is a PDF link. A row with no working link is never shown to students.
+  function goodRow(r) { return !!(r && typeof r.url === 'string' && /^https?:\/\//i.test(r.url.trim())); }
+  function sumsFor(subj, u) { return ADD.sums.filter(function (r) { return r.subject === subj && (r.unit || '') === u && goodRow(r); }); }
+  function pdfCard(row, label) {
+    var url = String(row.url).trim();
+    var b = el('button', 'revExamBtn'); b.type = 'button';
+    b.appendChild(document.createTextNode(label));
+    b.setAttribute('data-pdf', url);
+    b.onclick = function () {
+      var w = null;
+      try { w = window.open(url, '_blank', 'noopener'); } catch (e) {}
+      if (!w) { try { location.href = url; } catch (e2) {} }
+    };
+    return b;
+  }
   if (typeof renderUnitSums === 'function') {
     var oRU = renderUnitSums;
     window.renderUnitSums = renderUnitSums = function (subj, u) {
       var r = oRU.apply(this, arguments);
       var box = document.getElementById('sums'); if (!box) return r;
       var list = sumsFor(subj, u); if (!list.length) return r;
-      box.appendChild(el('p', 'revNote', 'ملخصات مضافة:'));
-      list.forEach(function (row) {
-        var b = el('button', 'revExamBtn'); b.type = 'button';
-        b.appendChild(document.createTextNode('📝 ' + (row.title || 'ملخص') + (row.url ? ' — PDF' : ' — مضاف')));
-        b.onclick = function () { openAdded(subj, u, row); };
-        box.appendChild(b);
+      var byLesson = {};
+      list.forEach(function (row) { var k = String(row.lesson || '').trim(); if (k) byLesson[k] = row; }); // newest wins
+      var used = {}, usedLesson = {};
+      Array.prototype.slice.call(box.querySelectorAll('button.revExamBtn')).forEach(function (b) {
+        if (b.getAttribute('data-pdf')) return;
+        var txt = (b.textContent || '').trim();
+        if (txt.indexOf('\ud83d\udcd6') !== 0) return;
+        var t = txt.replace(/^\ud83d\udcd6\s*/, '').trim();
+        var row = byLesson[t]; if (!row) return;
+        used[row.id] = 1; usedLesson[t] = 1;
+        b.parentNode.replaceChild(pdfCard(row, '\ud83d\udcc4 ' + t + ' \u2014 PDF'), b);
       });
+      var rest = list.filter(function (row) {
+        if (used[row.id]) return false;
+        var k = String(row.lesson || '').trim();
+        if (k && usedLesson[k]) return false; // older copy for a lesson that already has its card
+        return true;
+      });
+      if (rest.length) {
+        box.appendChild(el('p', 'revNote', 'ملخصات مضافة:'));
+        rest.forEach(function (row) { box.appendChild(pdfCard(row, '\ud83d\udcc4 ' + (row.title || 'ملخص') + ' \u2014 PDF')); });
+      }
       return r;
     };
   }
@@ -21052,7 +21075,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     fillUnits();
     selS.onchange = fillUnits; selU.onchange = fillLessons;
     var fS = w.querySelector('#addFormS'), fQ = w.querySelector('#addFormQ');
-    w.querySelector('#addModeS').onclick = function () { fS.style.display = 'flex'; fQ.style.display = 'none'; };
+    w.querySelector('#addModeS').onclick = function () { msg('الملخصات بتتضاف كـ PDF من صفحة الأدمن (admin.html).', false); };
     w.querySelector('#addModeQ').onclick = function () { fQ.style.display = 'flex'; fS.style.display = 'none'; };
     function msg(txt, ok) { var m = w.querySelector('#addMsg'); m.style.color = ok ? '#3fb950' : '#e5484d'; m.textContent = txt; }
     function drawList() {
@@ -23463,10 +23486,23 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (!/chat/.test(location.hash) && oc) oc.click();
     paint();
   }
+  // the bubble steps aside while it would sit on top of the تحدي اليوم button
+  function coversAction(b) {
+    try {
+      var r = b.getBoundingClientRect(); if (!r.width) return false;
+      var list = document.querySelectorAll('.ddBtn');
+      for (var i = 0; i < list.length; i++) {
+        var q = list[i].getBoundingClientRect();
+        if (!q.width || !q.height || q.bottom < 0 || q.top > window.innerHeight) continue;
+        if (!(q.right < r.left - 6 || q.left > r.right + 6 || q.bottom < r.top - 6 || q.top > r.bottom + 6)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   function paint() {
     var b = document.getElementById('keroChatFab');
     if (!b) return;
-    var off = blocked();
+    var off = blocked() || coversAction(b);
     if (off !== b.classList.contains('off')) b.classList.toggle('off', off);
   }
   function build() {
@@ -24508,7 +24544,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (!el) {
       el = document.createElement('p');
       el.id = 'keroGuestAnn';
-      el.style.cssText = 'margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
+      el.style.cssText = 'display:none;margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
       var wel = document.getElementById('keroWelcome');
       var h2 = login.querySelector('h2');
       if (wel && wel.parentNode === login) login.insertBefore(el, wel);
@@ -25712,7 +25748,7 @@ var P = {
    6: ["حم = أخ، وذو = فم في الجملة دائمًا", "حم = عم، وذو = ملك في المعنى دائمًا", "حم = والد، وذو = ابن في المعنى دائمًا"]
   },
   "النحو: الممنوع من الصرف": {
-   1: ["واحدة", "ثلاث", "أربع"],
+   1: ["علتين", "ثلاث", "أربع"],
    15: ["مفعول به منصوب بالفتحة الظاهرة", "اسم مجرور بالكسرة الظاهرة على آخره", "مضاف إليه مجرور بالكسرة الظاهرة"]
   },
   "النصوص: التقنية وصناعة الرأي العام (نص معلوماتي)": {
@@ -25739,7 +25775,7 @@ var P = {
    1: ["مبتدأ مرفوع بالواو الظاهرة على آخر الكلمة دائمًا", "خبر مرفوع بالضمة الظاهرة على آخر الكلمة دائمًا", "مضاف إليه مجرور بالياء على المثنى في الجملة دائمًا"],
    13: ["يبقى معربًا بالحروف دائمًا", "يصبح مبنيًا في الجملة دائمًا", "يُعرب بالحركات المقدرة دائمًا"],
    14: ["أنه جمع مذكر سالم دائمًا", "أنه مصغر في اللفظ والمعنى", "أنه مضاف إلى ياء المتكلم دائمًا"],
-   2: ["جاءت جمعًا", "جاءت مثناة", "أُضيفت"],
+   2: ["جاءت مثناة", "أُضيفت", "صُغرت"],
    4: ["الألف الممدودة", "الفتحة الظاهرة", "الواو الظاهرة"],
    7: ["أنها مصغرة", "أنها مضافة", "أنها منصوبة"],
    8: ["مبتدأ مرفوع بالواو الظاهرة على آخره", "خبرًا مرفوعًا بالضمة الظاهرة دائمًا", "مجرورًا بالياء على المثنى في الجملة"],
