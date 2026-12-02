@@ -19863,6 +19863,7 @@ E.push({ q: "حلل العلاقة بين التواصل وإدارة الضغو
     };
   }
 
+  try { window.__keroPdfPicker = addPicker; } catch (e) {}
   // ---------- full admin: manage book admins inside the panel ----------
   async function adminHtml(t) {
     var rows = [];
@@ -21204,7 +21205,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     fillUnits();
     selS.onchange = fillUnits; selU.onchange = fillLessons;
     var fS = w.querySelector('#addFormS'), fQ = w.querySelector('#addFormQ');
-    try { addPicker('addUrlS', 'addTitle'); } catch (e) {}
+    try { if (window.__keroPdfPicker) window.__keroPdfPicker('addUrlS', 'addTitle'); } catch (e) {}
     w.querySelector('#addModeS').onclick = function () { fS.style.display = 'flex'; fQ.style.display = 'none'; };
     w.querySelector('#addModeQ').onclick = function () { fQ.style.display = 'flex'; fS.style.display = 'none'; };
     function msg(txt, ok) { var m = w.querySelector('#addMsg'); m.style.color = ok ? '#3fb950' : '#e5484d'; m.textContent = txt; }
