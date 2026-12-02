@@ -663,6 +663,7 @@ function renderUnitSums(subj, u) {
     function grpBox() {
       if (!grp) {
         grp = document.createElement('div');
+        grp.className = 'keroExamGrp';
         grp.style.cssText = 'border-inline-start:2px solid rgba(240,180,41,.45);padding-inline-start:10px;margin:0 18px 10px 0';
         box.appendChild(grp);
       }
@@ -21177,9 +21178,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         var pcard = pdfCard(row, '\ud83d\udcc4 \u0627\u0644\u0645\u0644\u062e\u0635 PDF');
         pcard.style.cssText = 'font-size:13px;margin:6px 0';
         var gbox = b.nextSibling;
-        if (gbox && gbox.nodeType === 1 && gbox.firstChild) { gbox.insertBefore(pcard, gbox.firstChild); }
-        else if (gbox && gbox.nodeType === 1) { gbox.appendChild(pcard); }
-        else { b.parentNode.insertBefore(pcard, b.nextSibling); }
+        if (gbox && gbox.nodeType === 1 && gbox.className === 'keroExamGrp') {
+          if (gbox.firstChild) gbox.insertBefore(pcard, gbox.firstChild); else gbox.appendChild(pcard);
+        } else {
+          b.parentNode.insertBefore(pcard, b.nextSibling);
+        }
       });
       var rest = list.filter(function (row) {
         if (used[row.id]) return false;
@@ -21194,7 +21197,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       return r;
     };
   }
-  // الملخص المرفوع بيظهر جوه الدرس نفسه كمان، فوق خيارات شكل الملخص
+  // الملخص المرفوع من الأدمن بياخد مكان الملخص القديم، وبيجي تحت زراير الامتحانات
   if (typeof openRevLesson === 'function') {
     var __oOL = openRevLesson;
     window.openRevLesson = openRevLesson = function (subj, li) {
@@ -21204,12 +21207,21 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         var lt = String((li && li.t) || '').trim();
         var rows = ADD.sums.filter(function (row) { return row.subject === subj && String(row.lesson || '').trim() === lt && goodRow(row); });
         if (!rows.length) return r;
-        var firstBtn = bx.querySelector('button.revExamBtn');
+        // اخفي خيارات شكل الملخص القديمة — الملخص المرفوع هو اللي يظهر
+        var __pn = bx.querySelectorAll('p.revNote');
+        for (var __k = 0; __k < __pn.length; __k++) {
+          if (String(__pn[__k].textContent || '').trim().indexOf('اختار شكل الملخص') === 0) {
+            var __pk = __pn[__k].parentNode;
+            if (__pk && __pk.style) __pk.style.display = 'none';
+            break;
+          }
+        }
+        var __host = bx.querySelector('.revBody') || bx;
+        __host.appendChild(el('p', 'revNote', '📌 ملخص مرفوع من الأدمن:'));
         rows.forEach(function (row) {
-          var pc = pdfCard(row, '\ud83d\udcc4 \u0627\u0644\u0645\u0644\u062e\u0635 PDF');
-          pc.style.cssText = 'font-size:13px;margin:6px 0';
-          if (firstBtn && firstBtn.parentNode === bx) bx.insertBefore(pc, firstBtn.nextSibling);
-          else bx.insertBefore(pc, bx.firstChild);
+          var pc = pdfCard(row, '📄 الملخص PDF');
+          pc.style.cssText = 'font-size:13px;margin:6px 0 10px';
+          __host.appendChild(pc);
         });
       } catch (e) {}
       return r;
