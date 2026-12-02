@@ -169,6 +169,7 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <input id="pwS" type="password" dir="auto" autocomplete="new-password">
     <label>مسارك</label>
     <div class="row" id="tracks"></div>
+    <div id="elWrap" class="hidden"><label id="elLbl">اختار مادتك</label><div class="row" id="elChips"></div></div>
     <p class="err" id="signupErr" role="alert"></p>
     <button id="make" class="primary">إنشاء الحساب</button>
     <p class="note">بإنشاء الحساب، محادثاتك بتتحفظ في حسابك وبتفتح من أي جهاز، ومحدش غيرك يقدر يشوفها. مفيش رسائل تأكيد ولا استعادة: لو نسيت كلمة السر مش هتقدر ترجع الحساب، فاحفظها كويس.</p>
@@ -283,7 +284,7 @@ var LESSONS = {
   'اللغة الفرنسية': ['Unité 1 : Les repas et les habitudes alimentaires', 'Unité 2 : Le look quotidien', 'Unité 3 : Mon temps libre']
 };
 
-var state = { name: '', track: '', subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
+var state = { name: '', track: '', electives: [], subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
 var pending = [];
 var pendingAudio = null, pendingFile = null;
 var rec = null, recChunks = [], recTimer = null, recStart = 0;
@@ -314,7 +315,7 @@ function chips(box, items, current, onPick) {
     box.appendChild(b);
   });
 }
-function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { state.track = t; drawTracks(); }); }
+function drawTracks() { chips($('tracks'), TRACKS, state.track, function (t) { if (state.track !== t) state.electives = []; state.track = t; drawTracks(); try { drawElectives(); } catch (e) {} }); }
 function drawSubjectBtn() { $('subjBtn').textContent = 'المادة: ' + state.subject; }
 function pickSubject(s) {
   state.subject = s; state.history = []; state.lesson = ''; $('msgs').innerHTML = '';
@@ -594,7 +595,7 @@ function route() {
 window.addEventListener('hashchange', route);
 
 function saveUser() {
-  try { localStorage.setItem('keroUser', JSON.stringify({ name: state.name, track: state.track, subject: state.subject })); } catch (e) {}
+  try { localStorage.setItem('keroUser', JSON.stringify({ name: state.name, track: state.track, electives: state.electives || [], subject: state.subject })); } catch (e) {}
 }
 function loadUser() {
   try { var u = JSON.parse(localStorage.getItem('keroUser') || 'null'); return (u && u.name) ? u : null; } catch (e) { return null; }
@@ -955,7 +956,8 @@ $('liveEnd').onclick = endLive;
 
 var savedUser = loadUser();
 if (savedUser) {
-  if (savedUser.track && TRACKS.indexOf(savedUser.track) > 0) state.track = savedUser.track;
+  if (savedUser.track) state.track = savedUser.track;
+  if (Array.isArray(savedUser.electives)) state.electives = savedUser.electives;
   if (savedUser.subject && SUBJECTS.indexOf(savedUser.subject) >= 0) state.subject = savedUser.subject;
 }
 drawTracks();
@@ -1785,13 +1787,18 @@ function client0() {
   try { client().auth.onAuthStateChange(function (ev, session) { cur = session && session.user ? session.user : null; }); } catch (e) {}
 }
 
-async function signUp(emailRaw, password, name, track) {
+async function signUp(emailRaw, password, name, track, electives) {
+  electives = Array.isArray(electives) ? electives : [];
   var id = normEmail(emailRaw);
   if (id.type === 'invalid') return { ok: false, error: BAD_EMAIL };
   if (String(password).length < 6) return { ok: false, error: 'كلمة السر لازم 6 حروف أو أرقام على الأقل.' };
-  var r = await client().auth.signUp({ email: id.value, password: password, options: { data: { name: name, track: track } } });
+  var r = await client().auth.signUp({ email: id.value, password: password, options: { data: { name: name, track: track, electives: electives } } });
   if (r.error || !r.data.user) return { ok: false, error: GENERIC_UP };
-  try { await client().from('profiles').insert({ id: r.data.user.id, name: name, track: track }); } catch (e) {}
+  try {
+    var ins = await client().from('profiles').insert({ id: r.data.user.id, name: name, track: track, electives: electives });
+    if (ins && ins.error) await client().from('profiles').insert({ id: r.data.user.id, name: name, track: track });
+  } catch (e) {}
+  if (electives.length) { try { await client().rpc('kero_set_my_electives', { p_electives: electives }); } catch (e) {} }
   return { ok: true, user: r.data.user };
 }
 async function signIn(emailRaw, password) {
@@ -1813,7 +1820,8 @@ async function session() { var r = await client().auth.getSession(); return r.da
 function uid() { if (cur) return cur.id; try { return localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
 async function getProfile(id) {
   try {
-    var r = await client().from('profiles').select('name,track').eq('id', id).limit(1);
+    var r = await client().from('profiles').select('name,track,electives').eq('id', id).limit(1);
+    if (r.error) r = await client().from('profiles').select('name,track').eq('id', id).limit(1);
     if (r.data && r.data[0]) return r.data[0];
   } catch (e) {}
   return null;
@@ -1889,10 +1897,126 @@ async function deleteExamRow(clientId) {
   var u = uid(); if (!u || !clientId) return false;
   try { var r = await client().from('exam_history').delete().eq('user_id', u).eq('client_id', String(clientId)); return !r.error; } catch (e) { return false; }
 }
-window.keroAuth = { updateProfile: updateProfile, updatePassword: updatePassword, signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail, saveExamRow: saveExamRow, loadExamRows: loadExamRows, deleteExamRow: deleteExamRow };
+window.keroAuth = { client: client, updateProfile: updateProfile, updatePassword: updatePassword, signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail, saveExamRow: saveExamRow, loadExamRows: loadExamRows, deleteExamRow: deleteExamRow };
 })();
 </script>
 <script>
+
+// ---- sections + electives: each student sees عربي / إنجليزي / تاريخ + his own elective(s) ----
+// The section list and each section's elective options live in site_settings key 'sections'
+// (edited from the admin panel). SEED is only the fallback used until the admin fills it in:
+// a section with no options means "no filtering", so nothing is ever hidden by accident.
+var KERO_SEC_SEED = { fixed: ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ'], sections: [
+  // verified default (ministerial decree 150 of 2026), matched to the site's own subject names
+  { name: 'الطب وعلوم الحياة', pick: 1, options: ['الرياضيات', 'الفيزياء'] },
+  { name: 'الهندسة وعلوم الحاسب', pick: 1, options: ['الكيمياء', 'البرمجة'] },
+  { name: 'الأعمال', pick: 1, options: ['المحاسبة', 'إدارة الأعمال'] },
+  { name: 'الآداب والفنون', pick: 1, options: ['علم النفس', 'اللغة الفرنسية'] }
+] };
+var SEC = { fixed: KERO_SEC_SEED.fixed.slice(), sections: KERO_SEC_SEED.sections.map(function (x) { return { name: x.name, pick: x.pick, options: x.options.slice() }; }) };
+var SEC_ADMIN = false;
+function secOf(name) { for (var i = 0; i < SEC.sections.length; i++) if (SEC.sections[i].name === name) return SEC.sections[i]; return null; }
+function secSanitize(v) {
+  if (!v || !Array.isArray(v.sections) || !v.sections.length) return null;
+  var out = { fixed: Array.isArray(v.fixed) && v.fixed.length ? v.fixed.map(String) : KERO_SEC_SEED.fixed.slice(), sections: [] };
+  v.sections.forEach(function (x) {
+    if (!x || !x.name) return;
+    var o = Array.isArray(x.options) ? x.options.map(String).filter(Boolean) : [];
+    var k = parseInt(x.pick, 10); if (!(k >= 1)) k = 1; if (k > 3) k = 3;
+    out.sections.push({ name: String(x.name), pick: Math.min(k, Math.max(1, o.length)), options: o });
+  });
+  return out.sections.length ? out : null;
+}
+async function loadSections() {
+  try {
+    var r = await keroAuth.client().from('site_settings').select('value').eq('key', 'sections').limit(1);
+    var v = secSanitize(r && r.data && r.data[0] && r.data[0].value);
+    if (!v) return;
+    SEC = v;
+    TRACKS.length = 0; v.sections.forEach(function (x) { TRACKS.push(x.name); });
+    try { drawTracks(); drawElectives(); } catch (e) {}
+  } catch (e) {}
+}
+function secElectivesValid(name, el) {
+  var sc = secOf(name); if (!sc || !sc.options.length) return false;
+  if (!Array.isArray(el) || !el.length) return false;
+  return el.every(function (x) { return sc.options.indexOf(x) >= 0; });
+}
+var SEC_ALL = null;
+function applyScope() {
+  try {
+    if (!SEC_ALL || SEC_ALL.length < SUBJECTS.length) SEC_ALL = SUBJECTS.slice();
+    var sc = secOf(state.track);
+    var on = !SEC_ADMIN && sc && sc.options.length && secElectivesValid(state.track, state.electives);
+    if (!on) return;
+    var keep = SEC.fixed.concat(state.electives);
+    var next = SEC_ALL.filter(function (x) { return keep.indexOf(x) >= 0; });
+    if (!next.length) return;
+    window.__KERO_STUDENT_HIDDEN = SEC_ALL.filter(function (x) { return next.indexOf(x) < 0; });
+    window.__KERO67_ALLOWED = next.slice();
+    SUBJECTS.length = 0; next.forEach(function (x) { SUBJECTS.push(x); });
+    if (SUBJECTS.indexOf(state.subject) < 0) { state.subject = SUBJECTS[0]; try { pickSubject(state.subject); } catch (e) {} }
+    try { drawSubjectBtn(); } catch (e) {}
+  } catch (e) {}
+}
+function secLocked() { var sc = secOf(state.track); return !!(sc && sc.options.length && secElectivesValid(state.track, state.electives)); }
+function drawElectives() {
+  var wrap = $('elWrap'); if (!wrap) return;
+  var sc = secOf(state.track);
+  if (!sc || !sc.options.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  $('elLbl').textContent = sc.pick > 1 ? 'اختار ' + sc.pick + ' مواد' : 'اختار مادتك';
+  var box = $('elChips'); box.innerHTML = '';
+  sc.options.forEach(function (o) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (state.electives.indexOf(o) >= 0 ? ' on' : ''); b.textContent = o;
+    b.onclick = function () {
+      var i = state.electives.indexOf(o);
+      if (i >= 0) state.electives.splice(i, 1);
+      else { if (sc.pick === 1) state.electives = [o]; else if (state.electives.length < sc.pick) state.electives.push(o); }
+      drawElectives();
+    };
+    box.appendChild(b);
+  });
+}
+async function secCheckAdmin(u) {
+  try { var r = await keroAuth.client().from('admins').select('user_id').eq('user_id', u).limit(1); SEC_ADMIN = !!(r && r.data && r.data.length); } catch (e) { SEC_ADMIN = false; }
+}
+// existing students who never picked: one screen, then it is locked (only the admin changes it)
+function secAskOnce() {
+  var sc = secOf(state.track);
+  if (SEC_ADMIN || !sc || !sc.options.length || secElectivesValid(state.track, state.electives)) return;
+  if (document.getElementById('keroElPick')) return;
+  var ov = document.createElement('div'); ov.id = 'keroElPick';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px';
+  var card = document.createElement('div'); card.className = 'card'; card.style.cssText = 'max-width:420px;width:100%;text-align:right';
+  card.innerHTML = '<h2 style="margin-top:0">اختار مادتك</h2><p class="note" id="keroElTxt"></p><div class="row" id="keroElChips"></div><p class="err" id="keroElErr"></p><button class="primary" id="keroElOk" type="button">تأكيد</button><p class="note">بعد التأكيد مش هتقدر تغيّرها بنفسك، المسؤول بس اللي بيغيّرها.</p>';
+  ov.appendChild(card); document.body.appendChild(ov);
+  var pick = [];
+  $('keroElTxt').textContent = 'قسمك: ' + state.track + (sc.pick > 1 ? '. اختار ' + sc.pick + ' مواد.' : '. اختار المادة اللي هتذاكرها مع العربي والإنجليزي والتاريخ.');
+  function paint() {
+    var box = $('keroElChips'); box.innerHTML = '';
+    sc.options.forEach(function (o) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (pick.indexOf(o) >= 0 ? ' on' : ''); b.textContent = o;
+      b.onclick = function () { var i = pick.indexOf(o); if (i >= 0) pick.splice(i, 1); else { if (sc.pick === 1) pick = [o]; else if (pick.length < sc.pick) pick.push(o); } paint(); };
+      box.appendChild(b);
+    });
+  }
+  paint();
+  $('keroElOk').onclick = async function () {
+    if (pick.length < sc.pick) { $('keroElErr').textContent = sc.pick > 1 ? 'اختار ' + sc.pick + ' مواد.' : 'اختار مادة.'; return; }
+    $('keroElOk').disabled = true;
+    var ok = false;
+    try { var r = await keroAuth.client().rpc('kero_set_my_electives', { p_electives: pick }); ok = !(r && r.error); } catch (e) {}
+    if (!ok) { ov.remove(); return; }   // setup not ready: keep showing everything, never block him
+    state.electives = pick.slice(); saveUser(); ov.remove(); applyScope();
+    try { drawLib(); drawQuiz(); } catch (e) {}
+  };
+}
+window.__KERO_SEC_OWNS = true;
+window.keroSec = { load: loadSections, apply: applyScope, locked: secLocked, ask: secAskOnce, cfg: function () { return SEC; } };
+loadSections();
+
 // auth UI + boot
 window.keroSignIn = async function () {
   var err = $('loginErr'); err.textContent = '';
@@ -1908,11 +2032,13 @@ window.keroSignUp = async function () {
   var nm = $('name').value.trim();
   if (!nm) { err.textContent = 'اكتب اسمك الأول.'; return; }
   if (!state.track) { err.textContent = 'اختار مسارك.'; return; }
+  var scU = secOf(state.track);
+  if (scU && scU.options.length && state.electives.length < scU.pick) { err.textContent = scU.pick > 1 ? 'اختار ' + scU.pick + ' مواد.' : 'اختار مادتك.'; return; }
   $('make').disabled = true;
   try {
-    var r = await keroAuth.signUp($('emS').value, $('pwS').value, nm, state.track);
+    var r = await keroAuth.signUp($('emS').value, $('pwS').value, nm, state.track, state.electives);
     if (!r.ok) { err.textContent = r.error; $('make').disabled = false; return; }
-    keroPostLogin(r.user, { name: nm, track: state.track });
+    keroPostLogin(r.user, { name: nm, track: state.track, electives: state.electives });
   } catch (e) { err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني.'; $('make').disabled = false; }
 };
 window.keroPostLogin = async function (user, prof) {
@@ -1921,7 +2047,8 @@ window.keroPostLogin = async function (user, prof) {
     localStorage.setItem('keroAuthUid', user.id);
     var p = prof || await keroAuth.getProfile(user.id);
     state.name = (p && p.name) || 'صديقي';
-    if (p && p.track && TRACKS.indexOf(p.track) > 0) state.track = p.track;
+    if (p && p.track) state.track = p.track;
+    if (p && Array.isArray(p.electives)) state.electives = p.electives;
     saveUser();
     await keroAuth.syncAll();
   } catch (e) {}
@@ -1942,6 +2069,11 @@ $('acctBtn').onclick = function (e) {
   $('acErr').textContent = ''; $('acOk').textContent = '';
   $('acPw1').value = ''; $('acPw2').value = '';
   drawAcTracks();
+  try {
+    if (secLocked() || (!SEC_ADMIN && secOf(state.track) && secOf(state.track).options.length)) {
+      $('acTracks').innerHTML = '<p class="note" style="margin:4px 0">القسم: ' + state.track + (state.electives.length ? ' • المادة: ' + state.electives.join('، ') : '') + '<br>القسم والمادة بيتغيّروا من المسؤول بس.</p>';
+    }
+  } catch (e) {}
   $('acct').classList.toggle('hidden');
 };
 $('acSave').onclick = async function () {
@@ -1977,11 +2109,22 @@ $('acPw').onclick = async function () {
       if (stored !== sess.user.id) { try { localStorage.setItem('keroAuthUid', sess.user.id); } catch (e) {} location.reload(); return; }
       var p = await keroAuth.getProfile(sess.user.id);
       state.name = (p && p.name) || 'صديقي';
-      if (p && p.track && TRACKS.indexOf(p.track) > 0) state.track = p.track;
+      if (p && p.track) state.track = p.track;
+      if (p && Array.isArray(p.electives)) state.electives = p.electives;
       saveUser();
+      try { await loadSections(); await secCheckAdmin(sess.user.id);
+        try {
+          var mdEl = (sess.user.user_metadata || {}).electives;
+          if (!SEC_ADMIN && !secElectivesValid(state.track, state.electives) && secElectivesValid(state.track, mdEl)) {
+            var rr = await keroAuth.client().rpc('kero_set_my_electives', { p_electives: mdEl });
+            if (!(rr && rr.error)) { state.electives = mdEl.slice(); saveUser(); }
+          }
+        } catch (e) {}
+        applyScope(); setTimeout(applyScope, 1800); } catch (e) {}
       await keroAuth.syncSubject(state.subject);
       enterApp(state.name);
       keroAuth.syncAll();
+      setTimeout(secAskOnce, 1200);
       return;
     }
     // an empty answer is not proof he signed out: the token may not have refreshed yet.
