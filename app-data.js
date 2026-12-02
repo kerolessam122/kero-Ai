@@ -23244,6 +23244,153 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   setTimeout(boot, 3000);
 })();
 
+// build 82: a small gold chat button that floats on every page and opens المحادثة, plus a
+// favicon so the browser stops asking for /favicon.ico.
+// Rules it follows: it never covers the drawer (the drawer is above it), it never appears in
+// the chat itself, it never appears on the signed-out screen, and it never touches the back
+// pill (that one is bottom-left, this one is bottom-right). Nothing here writes the page
+// body; it adds one node and toggles a class on it.
+(function () {
+  var CSS = '' +
+  'body{padding-bottom:72px}' +
+  '#keroChatFab{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));' +
+    'width:46px;height:46px;border-radius:50%;border:1px solid rgba(245,184,61,.55);' +
+    'background:linear-gradient(180deg,#f8c662,#eea726);z-index:39;display:flex;align-items:center;' +
+    'justify-content:center;padding:0;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.45);' +
+    'transition:transform .16s ease,opacity .16s ease}' +
+  '#keroChatFab:active{transform:scale(.94)}' +
+  '#keroChatFab svg{width:23px;height:23px;display:block}' +
+  '#keroChatFab.off{opacity:0;pointer-events:none;transform:scale(.8)}';
+
+  var SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.8A2.8 2.8 0 0 1 6.8 2h10.4A2.8 2.8 0 0 1 20 4.8v8.4a2.8 2.8 0 0 1-2.8 2.8H9.6L5 20.2V16a2.8 2.8 0 0 1-1-2.1V4.8z" fill="#1a1204"/><circle cx="9" cy="9" r="1.15" fill="#f5b83d"/><circle cx="12.6" cy="9" r="1.15" fill="#f5b83d"/><circle cx="16.2" cy="9" r="1.15" fill="#f5b83d"/></svg>';
+
+  function uid() { try { return localStorage.getItem('keroAuthUid') || ''; } catch (e) { return ''; } }
+  function shown(id) {
+    var e = document.getElementById(id);
+    if (!e) return false;
+    var s = getComputedStyle(e);
+    return s.display !== 'none' && s.visibility !== 'hidden' && !e.classList.contains('hidden') && e.offsetHeight > 0;
+  }
+  function blocked() {
+    if (!uid()) return true;                       // signed out: there is no chat to open
+    if (shown('chatView')) return true;            // already in the chat
+    if (shown('examOv') || shown('keroRead') || shown('keroCertPage') || shown('keroHistOv')) return true;
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !dr.classList.contains('off')) return true;  // drawer is open, it owns the screen
+    return false;
+  }
+  function openChat() {
+    var dr = document.getElementById('keroDrawer');
+    if (dr && !dr.classList.contains('off')) {
+      var mb = document.getElementById('keroMenuBtn');
+      if (mb) mb.click();
+    }
+    try {
+      location.hash = '#chat';
+      if (typeof window.route === 'function') window.route();
+    } catch (e) {}
+    var oc = document.getElementById('openChat');
+    if (!/chat/.test(location.hash) && oc) oc.click();
+    paint();
+  }
+  function paint() {
+    var b = document.getElementById('keroChatFab');
+    if (!b) return;
+    var off = blocked();
+    if (off !== b.classList.contains('off')) b.classList.toggle('off', off);
+  }
+  function build() {
+    if (!document.getElementById('keroChatFab')) {
+      var b = document.createElement('button');
+      b.id = 'keroChatFab'; b.type = 'button';
+      b.setAttribute('aria-label', 'المحادثة');
+      b.setAttribute('title', 'المحادثة');
+      b.innerHTML = SVG;
+      b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); openChat(); };
+      document.body.appendChild(b);
+    }
+    paint();
+  }
+  function favicon() {
+    if (document.getElementById('keroFavicon82')) return;
+    try {
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+        '<rect width="64" height="64" rx="14" fill="#16161c"/>' +
+        '<rect x="3" y="3" width="58" height="58" rx="12" fill="none" stroke="#f5b83d" stroke-width="2" stroke-opacity=".5"/>' +
+        '<text x="32" y="43" font-family="Tahoma,Arial,sans-serif" font-size="34" font-weight="bold" fill="#f5b83d" text-anchor="middle">K</text></svg>';
+      var l = document.createElement('link');
+      l.id = 'keroFavicon82'; l.rel = 'icon'; l.type = 'image/svg+xml';
+      l.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      document.head.appendChild(l);
+    } catch (e) {}
+  }
+  function boot() {
+    if (!document.getElementById('keroChatFab82')) {
+      var st = document.createElement('style'); st.id = 'keroChatFab82'; st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    favicon();
+    build();
+  }
+  window.__KERO_CHATFAB = { build: build, paint: paint, open: openChat };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1000);
+  setTimeout(boot, 2600);
+  setInterval(paint, 400);
+})();
+
+// build 83: before a subject is picked, the picker at the top of the home page is not an empty
+// box. It says «اختار المادة» in the muted colour with a dashed gold border, so it reads as a
+// real selector waiting to be tapped. As soon as a subject is chosen the app's own label takes
+// over and the placeholder styling is removed. One writer at a time: this never overwrites a
+// real label, it only fills the empty state.
+(function () {
+  var CSS = '' +
+  '#subjBtn.keroPh{color:var(--muted)!important;border:1px dashed rgba(245,184,61,.55)!important;' +
+    'background:var(--panel)!important}' +
+  '#subjBtn.keroPh::after{color:var(--accent)!important}' +
+  '#subjBtn.keroPh:active{border-color:var(--accent)!important}';
+
+  var PH = 'اختار المادة';
+
+  function realLabel(t) {
+    // the app writes 'المادة: <subject>'; only a non-empty subject after the colon counts,
+    // so this placeholder's own text can never look like a real choice.
+    var m = (t || '').replace(/\s+/g, '');
+    if (m.indexOf('المادة:') !== 0) return '';
+    return m.slice('المادة:'.length);
+  }
+  function paint() {
+    var b = document.getElementById('subjBtn');
+    if (!b) return;
+    if (realLabel(b.textContent)) {
+      if (b.classList.contains('keroPh')) b.classList.remove('keroPh');
+      return;
+    }
+    if (!b.classList.contains('keroPh')) b.classList.add('keroPh');
+    if ((b.textContent || '').trim() !== PH) b.textContent = PH;
+  }
+  function boot() {
+    if (!document.getElementById('keroSubjPh83')) {
+      var st = document.createElement('style'); st.id = 'keroSubjPh83'; st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    paint();
+    try {
+      var b = document.getElementById('subjBtn');
+      if (b && !b.__keroPhWatch) {
+        b.__keroPhWatch = 1;
+        new MutationObserver(function () { paint(); }).observe(b, { childList: true, characterData: true, subtree: true });
+      }
+    } catch (e) {}
+  }
+  window.__KERO_SUBJPH = { paint: paint };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 900);
+  setTimeout(boot, 2400);
+  setInterval(paint, 500);
+})();
+
 (function () {
 var P = {
  "علم النفس": {
