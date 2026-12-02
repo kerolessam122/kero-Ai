@@ -23065,7 +23065,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
 // puts them back, in place, with their state intact. Re-applied after a logout, a reload,
 // or a back button that restores a cached page.
 (function () {
-  var OVL = ['keroScrim', 'examOv', 'keroRead', 'keroCertPage', 'keroHistOv', 'revPick', 'keroAcctEdit'];
+  var OVL = ['examOv', 'keroRead', 'keroCertPage', 'keroHistOv', 'revPick', 'keroAcctEdit'];
   var HELD = ['app', 'chatView', 'keroTimerPage'];
   var kids = [];
   var stash = {};
@@ -23154,6 +23154,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       document.body.classList.remove('keroChatOn');
     } catch (e) {}
     stripDrawer();
+    try {
+      var dr = document.getElementById('keroDrawer');
+      if (dr && !dr.classList.contains('off')) dr.classList.add('off');
+      var sc = document.getElementById('keroScrim');
+      if (sc) sc.classList.add('hidden');
+    } catch (e) {}
     if (hard) { HELD.forEach(detach); try { window.scrollTo(0, 0); } catch (e) {} }
   }
 
