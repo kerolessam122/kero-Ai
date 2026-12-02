@@ -21142,6 +21142,37 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   function hasText(r) { return !!(r && !hasUrl(r) && typeof r.body === 'string' && r.body.trim().length >= 10); }
   function goodRow(r) { return hasUrl(r) || hasText(r); }
   function sumsFor(subj, u) { return ADD.sums.filter(function (r) { return r.subject === subj && (r.unit || '') === u && goodRow(r); }); }
+  // build 92: الأدمن بيكتب اسم الدرس بإيده، فبنطابق بعد التطبيع مش حرف بحرف
+  function nrm(x) {
+    var s = String(x == null ? '' : x);
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    s = s.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627');
+    s = s.replace(/\u0649/g, '\u064A');
+    s = s.replace(/\u0629/g, '\u0647');
+    s = s.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+    s = s.replace(/[^\u0621-\u064A0-9A-Za-z]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+  function rowFor(list, t) {
+    var key = nrm(t); if (!key) return null;
+    var best = null, bestScore = 0;
+    (list || []).forEach(function (row) {
+      if (!goodRow(row)) return;
+      var k = nrm(row.lesson); if (!k) return;
+      var score = 0;
+      if (k === key) score = 1e9;
+      else if (k.indexOf(key) === 0 || key.indexOf(k) === 0) score = Math.min(k.length, key.length) + 100;
+      else {
+        var a = key.split(' '), b = k.split(' '), n = 0;
+        while (n < a.length && n < b.length && a[n] === b[n]) n++;
+        if (n >= 3) score = n * 10;
+      }
+      if (score > bestScore) { bestScore = score; best = row; }
+    });
+    return best;
+  }
   function pdfCard(row, label) {
     var b = el('button', 'revExamBtn'); b.type = 'button';
     if (hasText(row)) {
@@ -21165,16 +21196,14 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       var r = oRU.apply(this, arguments);
       var box = document.getElementById('sums'); if (!box) return r;
       var list = sumsFor(subj, u); if (!list.length) return r;
-      var byLesson = {};
-      list.forEach(function (row) { var k = String(row.lesson || '').trim(); if (k) byLesson[k] = row; }); // newest wins
       var used = {}, usedLesson = {};
       Array.prototype.slice.call(box.querySelectorAll('button.revExamBtn')).forEach(function (b) {
         if (b.getAttribute('data-pdf')) return;
         var txt = (b.textContent || '').trim();
         if (txt.indexOf('\ud83d\udcd6') !== 0) return;
         var t = txt.replace(/^\ud83d\udcd6\s*/, '').trim();
-        var row = byLesson[t]; if (!row) return;
-        used[row.id] = 1; usedLesson[t] = 1;
+        var row = rowFor(list, t); if (!row) return;
+        used[row.id] = 1; usedLesson[nrm(row.lesson)] = 1;
         var pcard = pdfCard(row, '\ud83d\udcc4 \u0627\u0644\u0645\u0644\u062e\u0635 PDF');
         pcard.style.cssText = 'font-size:13px;margin:6px 0';
         var gbox = b.nextSibling;
@@ -21186,7 +21215,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       });
       var rest = list.filter(function (row) {
         if (used[row.id]) return false;
-        var k = String(row.lesson || '').trim();
+        var k = nrm(row.lesson);
         if (k && usedLesson[k]) return false; // older copy for a lesson that already has its card
         return true;
       });
@@ -21205,7 +21234,9 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       try {
         var bx = document.getElementById('sums'); if (!bx) return r;
         var lt = String((li && li.t) || '').trim();
-        var rows = ADD.sums.filter(function (row) { return row.subject === subj && String(row.lesson || '').trim() === lt && goodRow(row); });
+        var pool = ADD.sums.filter(function (row) { return row.subject === subj && goodRow(row); });
+        var hit = rowFor(pool, lt);
+        var rows = hit ? [hit] : [];
         if (!rows.length) return r;
         // اخفي خيارات شكل الملخص القديمة — الملخص المرفوع هو اللي يظهر
         var __pn = bx.querySelectorAll('p.revNote');
@@ -21254,11 +21285,14 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
 
   // ---------- data ----------
   async function load() {
-    var t = await tok(); if (!t) return;
+    // build 92: الملخصات والأسئلة المضافة بتتقرأ بالمفتاح العام، فبتظهر للطالب حتى لو مش مسجل دخول
+    var t = await tok();
+    var rk = t || ((window.KERO_SUPABASE && window.KERO_SUPABASE.key) || '');
+    if (!rk) return;
     try {
-      var r1 = await fetch(base() + 'summaries?select=*&order=created_at.asc', { headers: hdr(t) });
+      var r1 = await fetch(base() + 'summaries?select=*&order=created_at.asc', { headers: hdr(rk) });
       if (r1.ok) { var a = await r1.json(); if (Array.isArray(a)) ADD.sums = a; }
-      var r2 = await fetch(base() + 'questions?select=*&order=created_at.asc', { headers: hdr(t) });
+      var r2 = await fetch(base() + 'questions?select=*&order=created_at.asc', { headers: hdr(rk) });
       if (r2.ok) { var b = await r2.json(); if (Array.isArray(b)) ADD.qs = b; }
       ADD.ready = true;
       mergeQs();
