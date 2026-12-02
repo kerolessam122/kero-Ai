@@ -10612,12 +10612,21 @@ ADDE(S, T13, [
   }
   function setLocal(v) { try { localStorage.setItem(lk(), JSON.stringify(v)); } catch (e) {} }
 
+  // build 88: a slow or refused plans query must not leave خطة النهاردة empty forever
+  function fetchT(url, opts, ms) {
+    return new Promise(function (res, rej) {
+      var done = false;
+      var to = setTimeout(function () { if (!done) { done = true; rej(new Error('timeout')); } }, ms || 6000);
+      fetch(url, opts).then(function (r) { if (done) return; done = true; clearTimeout(to); res(r); },
+        function (e) { if (done) return; done = true; clearTimeout(to); rej(e); });
+    });
+  }
   async function load() {
     var v = local();
     var u = uid(); if (!u) return v;
     var t = await token(); if (!t) return v;
     try {
-      var r = await fetch(SB().url + '/rest/v1/plans?select=tasks,day&user_id=eq.' + encodeURIComponent(u) + '&day=eq.' + today(), { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
+      var r = await fetchT(SB().url + '/rest/v1/plans?select=tasks,day&user_id=eq.' + encodeURIComponent(u) + '&day=eq.' + today(), { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } }, 6000);
       if (r.ok) {
         var a = await r.json();
         if (a && a[0] && Array.isArray(a[0].tasks) && a[0].tasks.length) { var srv = { day: today(), tasks: a[0].tasks }; setLocal(srv); return srv; }
@@ -10633,11 +10642,11 @@ ADDE(S, T13, [
     var H = { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
     var row = { user_id: u, day: today(), tasks: v.tasks, updated_at: new Date().toISOString() };
     try {
-      var r = await fetch(base + 'plans?on_conflict=user_id,day', {
+      var r = await fetchT(base + 'plans?on_conflict=user_id,day', {
         method: 'POST',
         headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
         body: JSON.stringify([row])
-      });
+      }, 6000);
       if (r.ok) return true;
     } catch (e) {}
     // build 86: if the upsert is refused (no unique (user_id, day) on the table), update first, then insert
@@ -11011,7 +11020,9 @@ ADDE(S, T13, [
   }
 
   async function init() {
-    setTimeout(async function () { V = await load(); draw(); }, 2000);
+    // build 88: paint the saved plan at once, then let the server copy replace it
+    try { V = local(); draw(); } catch (e) {}
+    setTimeout(async function () { V = await load(); draw(); }, 250);
     setInterval(async function () { var v = await load(); if (v.day === today()) { V = v; draw(); } }, 120000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -23738,8 +23749,19 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     setInterval(function () { try { sync(); } catch (e) {} try { bindBack(); } catch (e) {} }, 300);
     setTimeout(function () {
       var c = q('keroPlanCard');
-      if (c && c.querySelector('.kero86Sk')) { try { c.parentNode.removeChild(c); } catch (e) {} }
-    }, 15000);
+      if (!c || !c.querySelector('.kero86Sk')) return;
+      c.className = c.className.replace('kero86Skel', '');
+      c.innerHTML = '<div style="font-size:13px;color:#3fb950;font-weight:bold;margin-bottom:6px">📋 خطة النهاردة</div>' +
+        '<div style="font-size:13px;color:var(--muted);line-height:1.9">مش قادر أجيب خطة النهاردة دلوقتي.</div>' +
+        '<button type="button" id="keroPlanRetry" style="margin-top:8px;background:transparent;border:1px solid rgba(63,185,80,.5);color:#3fb950;border-radius:10px;padding:8px 12px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer">جرّب تاني</button>';
+      var b = c.querySelector('#keroPlanRetry');
+      if (b) b.onclick = function () {
+        try {
+          var P = window.__KERO_PLAN;
+          if (P && P.load) P.load().then(function () { P.draw(); });
+        } catch (e) {}
+      };
+    }, 7000);
     // the reader yields to anything that navigates
     document.addEventListener('click', function (ev) {
       var t = ev.target;
@@ -23769,11 +23791,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       .toLowerCase()
       .trim();
   }
-  var PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'و', 'ف', 'ب', 'ك', 'ل'];
+  var PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'و', 'ف', 'ب', 'ك', 'ل', 'م', 'ن', 'ت', 'ي', 'ا', 'س'];
   var SUF = ['ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'هن', 'نا', 'كم', 'كن', 'ه', 'ي', 'ا', 'ت', 'ك'];
+  var STOP = { 'تكون': 1, 'يكون': 1, 'هو': 1, 'هي': 1, 'من': 1, 'في': 1, 'علي': 1, 'على': 1, 'اللي': 1, 'التي': 1, 'الذي': 1, 'هذا': 1, 'هذه': 1, 'ذلك': 1, 'او': 1, 'ثم': 1, 'قد': 1, 'لا': 1, 'ما': 1, 'ان': 1, 'مع': 1, 'عن': 1, 'الي': 1, 'بين': 1, 'كل': 1, 'بعض': 1, 'ده': 1, 'دي': 1, 'هنا': 1, 'عشان': 1, 'لان': 1 };
   function strip(w) {
     w = norm(w);
-    for (var pass = 0; pass < 2; pass++) {
+    for (var pass = 0; pass < 3; pass++) {
       var cut = false;
       for (var i = 0; i < PRE.length; i++) {
         if (w.length > PRE[i].length + 2 && w.indexOf(PRE[i]) === 0) { w = w.slice(PRE[i].length); cut = true; break; }
@@ -23785,16 +23808,20 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     }
     return w;
   }
-  // مطروح -> طرح، بنطرح -> طرح، مجموع -> جمع، بنجمع -> جمع
+  // مطروح -> طروح -> طرح، بنطرح -> نطرح -> طرح، مجموع -> جموع -> جمع، بنجمع -> نجمع -> جمع
   function skel(w) { return strip(w).replace(/[اوي]/g, ''); }
-
+  function key(w) {
+    var k = skel(w);
+    if (k.length > 3) k = k.slice(0, 3);
+    return k;
+  }
   function tokens(txt) {
     var out = [], ws = norm(txt).split(' ').filter(Boolean);
     ws.forEach(function (w) {
-      if (w.length < 3) return;
+      if (w.length < 3 || STOP[w]) return;
       out.push(w);
       var s = strip(w); if (s.length >= 3) out.push(s);
-      var k = skel(w); if (k.length >= 3) out.push(k);
+      var k = key(w); if (k.length >= 3) out.push(k);
     });
     return out;
   }
@@ -23804,11 +23831,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     return false;
   }
   function pointHit(toks, point) {
-    var ws = norm(point).split(' ').filter(function (w) { return w.length > 2; });
+    var ws = norm(point).split(' ').filter(function (w) { return w.length > 2 && !STOP[w]; });
+    if (!ws.length) ws = norm(point).split(' ').filter(function (w) { return w.length > 2; });
     if (!ws.length) return false;
     var found = 0;
     ws.forEach(function (w) {
-      var forms = [w, strip(w), skel(w)].filter(function (x) { return x.length >= 3; });
+      var forms = [w, strip(w), skel(w), key(w)].filter(function (x) { return x.length >= 3; });
       for (var i = 0; i < forms.length; i++) {
         for (var j = 0; j < toks.length; j++) { if (same(forms[i], toks[j])) { found++; return; } }
       }
@@ -23935,6 +23963,228 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   var st = document.createElement('style');
   st.id = 'kero87Css'; st.textContent = CSS;
   (document.head || document.documentElement).appendChild(st);
+})();
+
+// build 88: the four tool doors on صفحة حسابي (غلطاتي، الامتحانات اللي عملتها، لوحة الشرف،
+// دفتر ملاحظاتي) and مقترحات did nothing: they clicked a button inside the menu's hidden
+// stash, and build 77's keep-list left those four in the menu itself, so the stash was empty.
+// They now find their door anywhere in the menu. The two numbers under «تقدمي» read real
+// records: دروس خلصتها counts the lessons that appear in his exam history, his saved plan
+// verifications and his saved certificates; شهاداتي counts the same earned list the
+// certificates card shows.
+(function () {
+  if (typeof document === 'undefined') return;
+
+  var DOORS = [
+    ['غلطاتي', /غلطاتي/],
+    ['الامتحانات اللي عملتها', /الامتحانات اللي عملتها/],
+    ['لوحة الشرف', /لوحة الشرف/],
+    ['دفتر ملاحظاتي', /دفتر ملاحظاتي/],
+    ['مقترحات', /مقترحات/]
+  ];
+
+  function q(id) { return document.getElementById(id); }
+  function lab(b) { return (b.textContent || '').trim().replace(/\s+/g, ' '); }
+
+  function drawerDoor(re) {
+    var d = q('keroDrawer');
+    if (!d) return null;
+    var bs = [].slice.call(d.querySelectorAll('button.dr'));
+    for (var i = 0; i < bs.length; i++) if (re.test(lab(bs[i]))) return bs[i];
+    return null;
+  }
+  function go(re) {
+    var b = drawerDoor(re);
+    if (!b) return false;
+    try { b.click(); } catch (e) { return false; }
+    return true;
+  }
+
+  function bind() {
+    var box = q('keroAcctTools');
+    if (box) {
+      [].slice.call(box.querySelectorAll('button')).forEach(function (bt) {
+        if (bt.__keroDoor88) return;
+        var t = lab(bt), re = null;
+        for (var i = 0; i < DOORS.length; i++) if (t.indexOf(DOORS[i][0]) >= 0) re = DOORS[i][1];
+        if (!re) return;
+        bt.__keroDoor88 = 1;
+        bt.onclick = function (e) { e.preventDefault(); go(re); };
+      });
+    }
+    var sg = q('keroAcctSugg');
+    if (sg && !sg.__keroDoor88) {
+      sg.__keroDoor88 = 1;
+      sg.onclick = function (e) { e.preventDefault(); go(/مقترحات/); };
+    }
+  }
+
+  // ---------- the two numbers ----------
+  function hist() { try { return (window.__KERO_HIST && __KERO_HIST.list()) || []; } catch (e) { return []; } }
+  function verifyList() { try { return (window.__KERO_STATS && __KERO_STATS.all && __KERO_STATS.all().verify) || []; } catch (e) { return []; } }
+  function certRows() { try { return (window.__KERO_CERT && __KERO_CERT.all && __KERO_CERT.all()) || []; } catch (e) { return []; } }
+
+  function lessonsDone() {
+    var seen = {}, n = 0;
+    function put(subj, title) {
+      var k = String(subj || '') + '|' + String(title || '');
+      if (k === '|') return;
+      if (seen[k]) return;
+      seen[k] = 1; n++;
+    }
+    verifyList().forEach(function (x) { if (x) put(x.subj, x.lt || x.title); });
+    hist().forEach(function (e) {
+      if (!e || !e.title) return;
+      if (/^شامل\s*:/.test(String(e.title))) return;
+      put(e.subj, e.title);
+    });
+    certRows().forEach(function (c) {
+      if (c && c.id && String(c.id).indexOf('exam:') === 0 && c.ok) put(c.subject, String(c.sub || '').replace(/^درجة كاملة في:\s*/, ''));
+    });
+    return n;
+  }
+  function certsEarned() {
+    try {
+      if (window.__KERO_CERT && window.__KERO_CERT.earned) return (__KERO_CERT.earned() || []).length;
+    } catch (e) {}
+    return certRows().filter(function (c) { return c && c.ok; }).length;
+  }
+
+  function nums() {
+    var box = q('keroAcctEval');
+    if (!box) return;
+    var L = lessonsDone(), C = certsEarned();
+    [].slice.call(box.querySelectorAll('div')).forEach(function (row) {
+      var sp = row.querySelector('span'), b = row.querySelector('b');
+      if (!sp || !b) return;
+      var t = (sp.textContent || '').trim();
+      var want = null;
+      if (/دروس خلصتها/.test(t)) want = String(L);
+      else if (/شهاداتي/.test(t)) want = String(C);
+      if (want !== null && (b.textContent || '').trim() !== want) b.textContent = want;
+    });
+  }
+
+  function tick() {
+    try { bind(); } catch (e) {}
+    try { nums(); } catch (e) {}
+  }
+  function boot() {
+    tick();
+    var n = 0;
+    var iv = setInterval(function () { tick(); if (++n > 80) clearInterval(iv); }, 400);
+    setInterval(tick, 1200);
+    try { window.addEventListener('pageshow', tick); } catch (e) {}
+  }
+  window.__KERO_ACCTFIX88 = { lessonsDone: lessonsDone, certsEarned: certsEarned, tick: tick };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// build 88: the library page carries the subject picker at its top, the same picker as home,
+// with الملخصات / الأسئلة / الكتب directly under it. The three buttons are the row that home
+// already has; on the library page it used to sit in the hidden home card, so it was never
+// visible here. Each of the three opens its own page, exactly as it does from home.
+(function () {
+  if (typeof document === 'undefined') return;
+
+  var CSS = '' +
+    '#keroLibSubj{display:flex!important;align-items:center!important;justify-content:space-between!important;' +
+      'gap:10px!important;width:100%!important;background:var(--card)!important;border:1px solid var(--border)!important;' +
+      'border-radius:16px!important;padding:13px 16px!important;font-family:inherit!important;font-size:14px!important;' +
+      'font-weight:700!important;color:var(--text)!important;min-height:50px;margin:2px 0 10px}' +
+    '#keroLibSubj::after{content:"▾";color:var(--accent);font-size:13px;line-height:1}' +
+    '#keroLibSubj.keroPh{color:var(--muted)!important;border:1px dashed rgba(245,184,61,.55)!important;background:var(--panel)!important}' +
+    '#keroLibSubj:active{border-color:var(--accent)!important}';
+
+  function q(id) { return document.getElementById(id); }
+  function real() { return q('subjBtn'); }
+  function libOn() {
+    var lib = q('lib');
+    if (!lib) return false;
+    return !lib.classList.contains('hidden') && getComputedStyle(lib).display !== 'none';
+  }
+
+  function picker() {
+    var lib = q('lib');
+    if (!lib) return null;
+    var b = q('keroLibSubj');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'keroLibSubj';
+      b.type = 'button';
+      b.onclick = function (e) {
+        e.preventDefault();
+        var r = real();
+        if (r) { try { r.click(); } catch (er) {} }
+      };
+      lib.insertBefore(b, lib.firstChild);
+    }
+    var r = real();
+    var t = r ? (r.textContent || '').trim() : 'اختار المادة';
+    if ((b.textContent || '').trim() !== t) b.textContent = t;
+    var ph = r && r.classList.contains('keroPh');
+    if (ph && !b.classList.contains('keroPh')) b.classList.add('keroPh');
+    if (!ph && b.classList.contains('keroPh')) b.classList.remove('keroPh');
+    return b;
+  }
+
+  // the three buttons are this page's own row: the home row is owned by another chunk that
+  // keeps pulling it back under the home picker, so on the library page it flickered away
+  function doorClick(re) {
+    var d = q('keroDrawer');
+    if (!d) return;
+    var bs = [].slice.call(d.querySelectorAll('button.dr'));
+    for (var i = 0; i < bs.length; i++) if (re.test((bs[i].textContent || '').trim())) { bs[i].click(); return; }
+  }
+  function row() {
+    var lib = q('lib');
+    if (!lib) return;
+    var p = picker();
+    if (!p) return;
+    var home = q('keroLibBtns');
+    if (home) home.style.display = 'none';
+    var rw = q('keroLibRow88');
+    if (!rw) {
+      rw = document.createElement('div');
+      rw.id = 'keroLibRow88';
+      rw.className = 'keroLibBtns';
+      [['keroLibSums88', '📝 الملخصات', /^📝 الملخصات$/],
+       ['keroLibQuiz88', '❓ الأسئلة', /^❓ أسئلة$/],
+       ['keroLibBooks88', '📚 الكتب', /^📚 الكتب$/]].forEach(function (r) {
+        var b = document.createElement('button');
+        b.id = r[0]; b.type = 'button'; b.className = 'keroLibBtn'; b.textContent = r[1];
+        b.onclick = function (e) { e.preventDefault(); doorClick(r[2]); };
+        rw.appendChild(b);
+      });
+    }
+    if (rw.parentNode !== lib || rw.previousElementSibling !== p) lib.insertBefore(rw, p.nextSibling);
+    rw.style.display = '';
+  }
+
+  function tick() {
+    try {
+      var lib = q('lib');
+      var on = libOn();
+      var p = q('keroLibSubj');
+      if (!on) { if (p) p.style.display = 'none'; return; }
+      if (p) p.style.display = '';
+      row();
+    } catch (e) {}
+  }
+
+  function boot() {
+    if (!q('keroLibCss88')) {
+      var st = document.createElement('style'); st.id = 'keroLibCss88'; st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    tick();
+    var n = 0;
+    var iv = setInterval(function () { tick(); if (++n > 80) clearInterval(iv); }, 400);
+    setInterval(tick, 900);
+    try { window.addEventListener('pageshow', tick); } catch (e) {}
+  }
+  window.__KERO_LIBPICK88 = { tick: tick };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
 (function () {
