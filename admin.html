@@ -308,7 +308,7 @@
       '<div class="sw' + (s.open ? ' on' : '') + '" id="swOpen"><i></i></div></div>';
     h += '<div class="switch"><div><div class="t">القبول التلقائي</div><div class="d">أي حساب جديد يتقبل على طول من غير ما تنتظر موافقتك.</div></div>' +
       '<div class="sw' + (aa ? ' on' : '') + '" id="swAuto"><i></i></div></div>';
-    h += '<div class="switch"><div><div class="t">الذكاء الاصطناعي</div><div class="d">لو قفلته، أزرار الذكاء الاصطناعي تختفي من الموقع.</div></div>' +
+    h += '<div class="switch"><div><div class="t">الذكاء الاصطناعي</div><div class="d">لو قفلته، المدرس الذكي يبطل يجاوب الطلبة ويطلعلهم رسالة إنه متوقف مؤقتًا لتحديثات. الأزرار بتفضل ظاهرة زي ما هي.</div></div>' +
       '<div class="sw' + (s.ai ? ' on' : '') + '" id="swAi"><i></i></div></div>';
     h += '<h2>حد الأسئلة اليومي</h2><div class="row"><div class="d" style="font-size:12px;color:var(--muted);margin-bottom:6px">أقصى عدد أسئلة للطالب في اليوم. صفر يعني مفيش حد.</div>' +
       '<input id="limQ" type="number" min="0" value="' + lim + '"><button class="btn" id="limSave">حفظ الحد</button><p class="msg" id="limMsg"></p></div>';
@@ -602,7 +602,12 @@
       '<label class="f">المادة</label><select id="smSubj">' + subjOpts(first) + '</select>' +
       '<label class="f">الوحدة</label><select id="smUnit">' + unitOpts(first, '') + '</select>' +
       '<label class="f">عنوان الملخص</label><input id="smTitle" placeholder="مثال: ملخص الوحدة الأولى">' +
-      '<label class="f">نص الملخص</label><textarea id="smBody" placeholder="سطر لكل نقطة."></textarea>' +
+      '<label class="f">نص الملخص (اختياري لو هترفع PDF)</label><textarea id="smBody" placeholder="سطر لكل نقطة."></textarea>' +
+      '<label class="f">أو ارفع الملخص PDF من الموبايل</label>' +
+      '<input id="smFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
+      '<label class="btn ghost" for="smFile" id="smFileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار ملف PDF</label>' +
+      '<button class="btn ghost" id="smUp">ارفع الملف وحطّ اللينك</button>' +
+      '<label class="f">أو اللينك</label><input id="smUrl" dir="ltr" placeholder="https://...">' +
       '<button class="btn" id="smSave">ضيف الملخص</button><p class="msg" id="smMsg"></p></div>';
     h += '<h2>الملخصات المضافة (' + (rows ? rows.length : 0) + ')</h2>';
     if (rows === null) h += '<p class="empty">مش قادر أقرا الملخصات. شغّل ملف الـSQL بتاع الصلاحيات.</p>';
@@ -614,17 +619,42 @@
     }).join('');
     shell(h);
     wirePickers('smSubj', 'smUnit');
+    var _sf = document.getElementById('smFile');
+    if (_sf) _sf.onchange = function () { var l = document.getElementById('smFileLbl'); if (l && _sf.files[0]) l.textContent = 'الملف: ' + _sf.files[0].name; };
+    document.getElementById('smUp').onclick = async function () {
+      var m = document.getElementById('smMsg'), fi = document.getElementById('smFile');
+      var f = fi && fi.files && fi.files[0];
+      if (!f) { flash(m, 'اختار ملف PDF الأول.', true); return; }
+      if (f.size > 30 * 1024 * 1024) { flash(m, 'الملف كبير عن ٣٠ ميجا.', true); return; }
+      var btn = document.getElementById('smUp'); btn.disabled = true;
+      flash(m, 'بيرفع…', false);
+      try {
+        var name = (f.name || 'summary.pdf').replace(/[^\w.\-]+/g, '_');
+        var path = 'summaries/' + Date.now() + '-' + name;
+        var r = await fetch(SUPA + '/storage/v1/object/books/' + path, {
+          method: 'POST',
+          headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/pdf', 'x-upsert': 'false' },
+          body: f
+        });
+        if (!r.ok) { flash(m, 'مش قادر أرفع الملف' + codeOf(r) + '.', true); btn.disabled = false; return; }
+        document.getElementById('smUrl').value = SUPA + '/storage/v1/object/public/books/' + path;
+        flash(m, 'اترفع. اللينك اتحط لوحده، دوس ضيف الملخص.', false);
+      } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+      btn.disabled = false;
+    };
     document.getElementById('smSave').onclick = async function () {
       var m = document.getElementById('smMsg');
       var subj = document.getElementById('smSubj').value || '';
       var unit = document.getElementById('smUnit').value || '';
       var title = (document.getElementById('smTitle').value || '').trim();
       var body = (document.getElementById('smBody').value || '').trim();
-      if (title.length < 2 || body.length < 10) { flash(m, 'اكتب عنوان ونص الملخص (١٠ حروف على الأقل).', true); return; }
+      var url = (document.getElementById('smUrl').value || '').trim();
+      if (title.length < 2) { flash(m, 'اكتب عنوان الملخص.', true); return; }
+      if (!url && body.length < 10) { flash(m, 'ارفع PDF أو اكتب نص الملخص (١٠ حروف على الأقل).', true); return; }
       if (!subj || !unit) { flash(m, 'اختار المادة والوحدة.', true); return; }
       try {
         var r = await api('summaries', { method: 'POST', headers: hdr(t),
-          body: JSON.stringify([{ subject: subj, unit: unit, title: title, body: body, created_by: uid() || null }]) });
+          body: JSON.stringify([{ subject: subj, unit: unit, title: title, body: body, url: url || null, created_by: uid() || null }]) });
         if (r.ok || r.status === 201) {
           go('sums');
           setTimeout(function () { var m2 = document.getElementById('smMsg'); if (m2) flash(m2, 'اتضاف الملخص. هيظهر في صفحة الملخصات تحت ' + unit + '.', false); }, 700);
@@ -656,6 +686,17 @@
       '<label class="f">الصح</label><select id="qCor"><option value="">اختار</option><option value="0">١</option><option value="1">٢</option><option value="2">٣</option><option value="3">٤</option></select>' +
       '<label class="f">التفسير</label><textarea id="qWhy" placeholder="ليه ده الصح؟"></textarea>' +
       '<button class="btn" id="qSave">ضيف السؤال</button><p class="msg" id="qMsg"></p></div>';
+    h += '<h2>بنك أسئلة PDF</h2><div class="row">' +
+      '<label class="f">المادة</label><select id="qbSubj">' + subjOpts(first) + '</select>' +
+      '<label class="f">الوحدة</label><select id="qbUnit">' + unitOpts(first, u0) + '</select>' +
+      '<label class="f">الدرس (اختياري)</label><select id="qbLesson">' + lessonOpts(first, u0, '') + '</select>' +
+      '<label class="f">اسم البنك</label><input id="qbTitle" placeholder="مثال: بنك أسئلة الوحدة الأولى">' +
+      '<label class="f">ارفعه PDF من الموبايل</label>' +
+      '<input id="qbFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
+      '<label class="btn ghost" for="qbFile" id="qbFileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار ملف PDF</label>' +
+      '<button class="btn ghost" id="qbUp">ارفع الملف وحطّ اللينك</button>' +
+      '<label class="f">أو اللينك</label><input id="qbUrl" dir="ltr" placeholder="https://...">' +
+      '<button class="btn" id="qbSave">ضيف البنك</button><p class="msg" id="qbMsg"></p></div>';
     h += '<h2>الأسئلة المضافة (' + (rows ? rows.length : 0) + ')</h2>';
     if (rows === null) h += '<p class="empty">مش قادر أقرا الأسئلة. شغّل ملف الـSQL بتاع الصلاحيات.</p>';
     else if (!rows.length) h += '<p class="empty">مفيش أسئلة مضافة لسه.</p>';
@@ -666,6 +707,49 @@
     }).join('');
     shell(h);
     wirePickers('qSubj', 'qUnit', 'qLesson');
+    wirePickers('qbSubj', 'qbUnit', 'qbLesson');
+    var _qf = document.getElementById('qbFile');
+    if (_qf) _qf.onchange = function () { var l = document.getElementById('qbFileLbl'); if (l && _qf.files[0]) l.textContent = 'الملف: ' + _qf.files[0].name; };
+    document.getElementById('qbUp').onclick = async function () {
+      var m = document.getElementById('qbMsg'), fi = document.getElementById('qbFile');
+      var f = fi && fi.files && fi.files[0];
+      if (!f) { flash(m, 'اختار ملف PDF الأول.', true); return; }
+      if (f.size > 30 * 1024 * 1024) { flash(m, 'الملف كبير عن ٣٠ ميجا.', true); return; }
+      var btn = document.getElementById('qbUp'); btn.disabled = true;
+      flash(m, 'بيرفع…', false);
+      try {
+        var name = (f.name || 'bank.pdf').replace(/[^\w.\-]+/g, '_');
+        var path = 'questions/' + Date.now() + '-' + name;
+        var r = await fetch(SUPA + '/storage/v1/object/books/' + path, {
+          method: 'POST',
+          headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/pdf', 'x-upsert': 'false' },
+          body: f
+        });
+        if (!r.ok) { flash(m, 'مش قادر أرفع الملف' + codeOf(r) + '.', true); btn.disabled = false; return; }
+        document.getElementById('qbUrl').value = SUPA + '/storage/v1/object/public/books/' + path;
+        flash(m, 'اترفع. اللينك اتحط لوحده، دوس ضيف البنك.', false);
+      } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+      btn.disabled = false;
+    };
+    document.getElementById('qbSave').onclick = async function () {
+      var m = document.getElementById('qbMsg');
+      var subj = document.getElementById('qbSubj').value || '';
+      var unit = document.getElementById('qbUnit').value || '';
+      var lesson = document.getElementById('qbLesson').value || '';
+      var title = (document.getElementById('qbTitle').value || '').trim();
+      var url = (document.getElementById('qbUrl').value || '').trim();
+      if (!subj || !unit) { flash(m, 'اختار المادة والوحدة.', true); return; }
+      if (title.length < 2) { flash(m, 'اكتب اسم البنك.', true); return; }
+      if (url.length < 6) { flash(m, 'ارفع PDF أو حطّ اللينك.', true); return; }
+      try {
+        var r = await api('question_files', { method: 'POST', headers: hdr(t),
+          body: JSON.stringify([{ subject: subj, unit: unit, lesson: lesson, title: title, url: url, created_by: uid() || null }]) });
+        if (r.ok || r.status === 201) {
+          go('qs');
+          setTimeout(function () { var m2 = document.getElementById('qbMsg'); if (m2) flash(m2, 'اتضاف البنك. هيظهر في صفحة الأسئلة تحت ' + unit + '.', false); }, 700);
+        } else flash(m, 'مش اتحفظ' + codeOf(r) + '. شغّل ملف الـSQL (الجزء التاني).', true);
+      } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+    };
     document.getElementById('qSave').onclick = async function () {
       var m = document.getElementById('qMsg');
       var subj = document.getElementById('qSubj').value || '';
