@@ -40881,6 +40881,113 @@ es("دور مصر في دعم السلام العالمي", [
  "التقييم يحتاج الأثر وحدوده معًا."],
 ]);
 })();
+/* === [fix 2026-12-02] التاريخ / الوحدة الثانية: rebuilt to the ministry book's four lessons ===
+   كتاب الوزارة: التاريخ - الصف الثالث الثانوي، الجزء الأول - صفحة المحتويات (الوحدة الثانية ص55،64،73،83)
+   Lesson 1 = merge of the three old lessons (الحملة الفرنسية + التدخل الأجنبي + سياسات الاحتلال البريطاني)
+   Lesson 2 = old lesson 4 renamed, lessons 3-4 keep their content under the book's exact titles. */
+(function () {
+  var S = "التاريخ";
+  var OLD1 = "الحملة الفرنسية (1798-1801)";
+  var OLD2 = "التدخل الأجنبي في القرن التاسع عشر";
+  var OLD3 = "سياسات الاحتلال البريطاني في مصر (1882-1914م)";
+  var OLD4 = "صمود الشعب والحركة الوطنية حتى ثورة 1919";
+  var NEW1 = "سياسات الاحتلال بمصر في العصر الحديث";
+  var NEW2 = "صمود الشعب المصري ومقاومة الاحتلال";
+  var REN = {};
+  REN["ثورة 23 يوليو والتحولات الكبرى في مصر"] = "ثورة ٢٣ يوليو والتحولات الكبرى في مصر";
+  REN["الهوية الوطنية في مواجهة الاستعمار الجديد"] = "الهُوية الوطنية في مواجهة الاستعمار الجديد";
+  function K(t) { return S + "|" + t; }
+  function relabel(qs, t) { (qs || []).forEach(function (q) { q.lt = t; }); return qs || []; }
+  function move(M, fromT, toT) { if (M && M[K(fromT)] !== undefined && M[K(toT)] === undefined) { M[K(toT)] = M[K(fromT)]; } if (M) delete M[K(fromT)]; }
+
+  var L = REV[S].lessons, byTitle = {};
+  L.forEach(function (l) { byTitle[l.t] = l; });
+  if (!byTitle[OLD1] || !byTitle[OLD2] || !byTitle[OLD3] || !byTitle[OLD4]) return; /* already applied */
+  var A = byTitle[OLD1], B = byTitle[OLD2], C = byTitle[OLD3], D = byTitle[OLD4];
+
+  /* 1) merged lesson 1 */
+  var IDEA = "الفكرة الرئيسة: عاشت مصر في العصر الحديث تحت ضغط قوى خارجية متتابعة: حملة فرنسية 1798م، ثم تدخل أوروبي متصاعد في عهد محمد علي وخلفائه انتهى باحتلال بريطاني 1882م؛ واتخذ الاحتلال صورًا سياسية وعسكرية وقضائية واقتصادية وتعليمية أعادت تشكيل الدولة، وأشعلت في الوقت نفسه وعيًا وطنيًا ومقاومة شعبية.";
+  var merged = {
+    t: NEW1, u: A.u, src: A.src,
+    sum: [IDEA].concat(A.sum.slice(1, 6), B.sum.slice(2), C.sum),
+    qs: relabel([].concat(A.qs || [], B.qs || [], C.qs || []), NEW1)
+  };
+  var newL = [];
+  L.forEach(function (l) {
+    if (l === A) newL.push(merged);
+    else if (l === B || l === C) return;
+    else if (l === D) { l.t = NEW2; newL.push(l); }
+    else newL.push(l);
+  });
+  REV[S].lessons = newL;
+
+  /* 2) lesson quizzes (REVQ) */
+  var Q = REVQ[S] || {}, qBy = {};
+  (Q.lessons || []).forEach(function (x) { qBy[x.t] = x; });
+  var qA = qBy[OLD1], qB = qBy[OLD2], qC = qBy[OLD3], qD = qBy[OLD4];
+  if (qA && qB && qC) {
+    var mq = { t: NEW1, qs: relabel([].concat(qA.qs, qB.qs, qC.qs), NEW1) }, nq = [];
+    (Q.lessons || []).forEach(function (x) {
+      if (x === qA) nq.push(mq);
+      else if (x === qB || x === qC) return;
+      else if (x === qD) { x.t = NEW2; nq.push(x); }
+      else nq.push(x);
+    });
+    Q.lessons = nq;
+  }
+
+  /* 3) essays (REVES) */
+  if (typeof REVES !== "undefined") {
+    REVES[K(NEW1)] = [].concat(REVES[K(OLD1)] || [], REVES[K(OLD2)] || [], REVES[K(OLD3)] || []);
+    delete REVES[K(OLD1)]; delete REVES[K(OLD2)]; delete REVES[K(OLD3)];
+    if (REVES[K(OLD4)]) { REVES[K(NEW2)] = REVES[K(OLD4)]; delete REVES[K(OLD4)]; }
+  }
+
+  /* 4) advanced exams (REVX) */
+  if (typeof REVX !== "undefined") {
+    var xAll = [];
+    [OLD1, OLD2, OLD3].forEach(function (t) {
+      (REVX[K(t)] || []).forEach(function (ex) { xAll = xAll.concat(ex.qs || []); });
+      delete REVX[K(t)];
+    });
+    REVX[K(NEW1)] = [{ t: NEW1 + " — مستويات عليا ١", mins: 60, qs: relabel(xAll, NEW1) }];
+    if (REVX[K(OLD4)]) {
+      (REVX[K(OLD4)] || []).forEach(function (ex) { if (ex.t && ex.t.indexOf(OLD4) === 0) ex.t = NEW2 + ex.t.slice(OLD4.length); relabel(ex.qs, NEW2); });
+      move(REVX, OLD4, NEW2);
+    }
+  }
+
+  /* 5) lesson maps / flows / tables */
+  if (typeof REVMAP !== "undefined") { move(REVMAP, OLD1, NEW1); move(REVMAP, OLD4, NEW2); delete REVMAP[K(OLD2)]; delete REVMAP[K(OLD3)]; }
+  if (typeof REVFLOW !== "undefined") { move(REVFLOW, OLD1, NEW1); move(REVFLOW, OLD4, NEW2); delete REVFLOW[K(OLD2)]; delete REVFLOW[K(OLD3)]; }
+  if (typeof REVTABLE !== "undefined") { move(REVTABLE, OLD2, NEW1); move(REVTABLE, OLD4, NEW2); delete REVTABLE[K(OLD1)]; delete REVTABLE[K(OLD3)]; }
+
+  /* 6) titles of lessons 3 and 4 -> the book's exact spelling */
+  Object.keys(REN).forEach(function (oldT) {
+    var nt = REN[oldT];
+    (REV[S].lessons || []).forEach(function (l) { if (l.t === oldT) l.t = nt; });
+    ((REVQ[S] || {}).lessons || []).forEach(function (x) { if (x.t === oldT) { x.t = nt; relabel(x.qs, nt); } });
+    if (typeof REVES !== "undefined") move(REVES, oldT, nt);
+    if (typeof REVX !== "undefined" && REVX[K(oldT)]) {
+      (REVX[K(oldT)] || []).forEach(function (ex) { if (ex.t && ex.t.indexOf(oldT) === 0) ex.t = nt + ex.t.slice(oldT.length); relabel(ex.qs, nt); });
+      move(REVX, oldT, nt);
+    }
+    if (typeof REVMAP !== "undefined") move(REVMAP, oldT, nt);
+    if (typeof REVFLOW !== "undefined") move(REVFLOW, oldT, nt);
+    if (typeof REVTABLE !== "undefined") move(REVTABLE, oldT, nt);
+  });
+
+  /* 7) final pass: every question's lt and every exam title follow its lesson's current title */
+  REV[S].lessons.forEach(function (l) {
+    relabel(l.qs, l.t);
+    (typeof REVX !== "undefined" ? (REVX[K(l.t)] || []) : []).forEach(function (ex) {
+      if (ex.t) { var ix = ex.t.indexOf("مستويات عليا"); if (ix > 0) ex.t = l.t + " — " + ex.t.slice(ix); }
+      relabel(ex.qs, l.t);
+    });
+  });
+  ((REVQ[S] || {}).lessons || []).forEach(function (x) { relabel(x.qs, x.t); });
+})();
+
 // Fold legacy subject-level "extra" questions into their lesson pools (by lt), so every
 // question lives inside a lesson exam and the unit comprehensive exam pool. No separate button.
 (function () {
