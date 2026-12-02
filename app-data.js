@@ -22360,9 +22360,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   setTimeout(boot, 3000);
 })();
 
-// build 77: the promo video on the sign-in page, so someone who has not made an account can
-// see what the site does first. Nothing loads and nothing plays until he taps. If promo.mp4
-// is missing or broken the page carries on without it.
+// build 81: one more button on the sign-in page, directly below «إزاي تستخدم الموقع» and
+// styled exactly like it. Tapping it opens the video in its own overlay. No card, no
+// embedded player, nothing else on the page moves, nothing loads until he taps. Written once
+// and never re-inserted, so it cannot take part in a re-render fight. If promo.mp4 is
+// missing or broken the button is taken away again.
 (function () {
   var SRC = 'promo.mp4';
 
@@ -22406,80 +22408,64 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
 
   var CSS = '' +
-  '#keroPromoCard{margin:0 0 16px;text-align:center;direction:rtl}' +
-  '#keroPromoBox{position:relative;display:inline-block;width:100%;max-width:236px;aspect-ratio:9/16;' +
-    'border-radius:20px;overflow:hidden;border:1px solid var(--border);background:#000;' +
-    'box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
-  '#keroPromoBox.playing{max-width:100%}' +
-  '#keroPromoVid{width:100%;height:100%;display:block;object-fit:contain;background:#000}' +
-  '#keroPromoPlay{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;' +
-    'background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}' +
-  '#keroPromoPlay span{position:absolute;bottom:14px;right:0;left:0;margin:0 auto;width:max-content;' +
-    'max-width:92%;background:linear-gradient(180deg,#f8c662,#eea726);color:#1a1204;' +
-    'border-radius:999px;padding:11px 18px;font-family:inherit;font-size:13.5px;font-weight:800}' +
-  '#keroPromoPlay:active span{transform:translateY(1px)}' +
-  '#keroPromoBox.playing #keroPromoPlay{display:none}' +
-  '#keroPromoNote{margin:8px 0 0;font-size:11.5px;color:var(--muted);line-height:1.7}' +
-  '#keroPromoOff{margin:0 0 14px;padding:14px;border:1px dashed var(--border);border-radius:16px;' +
-    'font-size:12.5px;line-height:1.8;color:var(--muted);text-align:center;direction:rtl}';
+  '#keroPromoBtn{display:block!important;width:100%!important;margin:10px 0 2px!important;' +
+    'background:transparent!important;border:1px solid var(--border)!important;color:var(--accent)!important;' +
+    'border-radius:14px!important;padding:13px 14px!important;font-family:inherit!important;' +
+    'font-size:14px!important;font-weight:700!important;min-height:50px}' +
+  '#keroPromoBtn:active{background:var(--panel)!important}' +
+  '#keroPromoOv{position:fixed;inset:0;z-index:9999;background:rgba(4,3,6,.94);display:flex;' +
+    'align-items:center;justify-content:center;padding:14px;direction:rtl}' +
+  '#keroPromoOv video{width:100%;max-width:520px;max-height:86vh;border-radius:14px;background:#000}' +
+  '#keroPromoX{position:absolute;top:12px;left:12px;width:40px;height:40px;border-radius:50%;border:0;' +
+    'background:rgba(255,255,255,.14);color:#fff;font-size:20px;font-weight:700;cursor:pointer;' +
+    'font-family:inherit;line-height:1}';
 
-  function fallback(card) {
-    if (!card || !card.parentNode) return;
-    var off = document.createElement('div');
-    off.id = 'keroPromoOff';
-    off.textContent = 'الفيديو مش متاح دلوقتي، بس الموقع شغال عادي — سجّل وابدأ.';
-    card.parentNode.replaceChild(off, card);
-  }
-
-  function build() {
-    var login = document.getElementById('login');
-    if (!login || login.classList.contains('hidden')) return;
-    if (document.getElementById('keroPromoCard') || document.getElementById('keroPromoOff')) return;
-
-    var card = document.createElement('div'); card.id = 'keroPromoCard';
-    var box = document.createElement('div'); box.id = 'keroPromoBox';
+  function openPlayer() {
+    if (document.getElementById('keroPromoOv')) return;
+    var ov = document.createElement('div'); ov.id = 'keroPromoOv';
     var v = document.createElement('video');
-    v.id = 'keroPromoVid';
-    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-    v.setAttribute('preload', 'none');
-    v.setAttribute('controls', '');
-    v.controls = false;
-    v.muted = false;
-    v.autoplay = false;
-    v.src = SRC;
+    v.src = SRC; v.controls = true; v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', ''); v.autoplay = true; v.preload = 'auto';
     var po = poster();
     if (po) v.setAttribute('poster', po);
-    var play = document.createElement('button');
-    play.id = 'keroPromoPlay'; play.type = 'button';
-    play.setAttribute('aria-label', 'شغّل الفيديو');
-    var lab = document.createElement('span'); lab.textContent = '▶ شغّل الفيديو';
-    play.appendChild(lab);
-    box.appendChild(v); box.appendChild(play);
-    card.appendChild(box);
-    var note = document.createElement('p'); note.id = 'keroPromoNote';
-    note.textContent = 'الفيديو بيشتغل لما تدوس، والصوت كمان.';
-    card.appendChild(note);
+    var x = document.createElement('button');
+    x.id = 'keroPromoX'; x.type = 'button'; x.setAttribute('aria-label', 'اقفل الفيديو');
+    x.textContent = '\u00d7';
+    function close() {
+      try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    x.onclick = function (ev) { ev.preventDefault(); close(); };
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    ov.appendChild(v); ov.appendChild(x);
+    document.body.appendChild(ov);
+    try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
 
-    var dead = false;
-    function die() { if (dead) return; dead = true; fallback(card); }
-    v.addEventListener('error', die);
-    play.onclick = function (ev) {
-      ev.preventDefault();
-      box.classList.add('playing');
-      try {
-        v.controls = true;
-        var p = v.play();
-        if (p && p.catch) p.catch(function () { die(); });
-      } catch (e) { die(); }
-    };
-    v.addEventListener('playing', function () { box.classList.add('playing'); });
+  var placed = false;
+  function die() {
+    var e2 = document.getElementById('keroPromoBtn');
+    if (e2 && e2.parentNode) e2.parentNode.removeChild(e2);
+    placed = true;
+  }
+  function build() {
+    if (placed) return;
+    var uid = '';
+    try { uid = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
+    if (uid) return;
+    var login = document.getElementById('login');
+    if (!login || login.classList.contains('hidden')) return;
+    if (document.getElementById('keroPromoBtn')) { placed = true; return; }
+    var guide = document.getElementById('keroLoginGuide');
+    if (!guide) return;
 
-    var h = login.querySelector('h2');
-    if (h && h.parentNode === login) login.insertBefore(card, h.nextSibling);
-    else login.insertBefore(card, login.firstChild);
+    var btn = document.createElement('button');
+    btn.id = 'keroPromoBtn'; btn.type = 'button';
+    btn.textContent = 'اتفرج على الفيديو';
+    btn.onclick = function (ev) { ev.preventDefault(); openPlayer(); };
+    guide.parentNode.insertBefore(btn, guide.nextSibling);
+    placed = true;
 
-    // with nothing preloaded a broken file stays invisible until he taps, so ask the server
-    // once whether it is there and take the player away if it is not
     try {
       if (window.fetch) {
         fetch(SRC, { method: 'HEAD' }).then(function (r) { if (!r.ok) die(); }).catch(function () { die(); });
@@ -22494,10 +22480,13 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     }
     build();
   }
-  window.__KERO_PROMO = { build: build };
+  window.__KERO_PROMO = { build: build, open: openPlayer };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   setTimeout(boot, 1200);
   setTimeout(boot, 3000);
+  setTimeout(boot, 6000);
+  var tries = 0;
+  var iv = setInterval(function () { if (placed || ++tries > 20) { clearInterval(iv); return; } build(); }, 1000);
 })();
 
 // build 77: fewer doors, and a short home screen.
@@ -22761,6 +22750,22 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     ac.appendChild(b);
   }
 
+  function menuToggle() {
+    var mb = q('keroMenuBtn');
+    if (!mb || mb.__keroTog) return;
+    mb.__keroTog = 1;
+    var orig = mb.onclick;
+    mb.onclick = function (e) {
+      var dr = q('keroDrawer');
+      if (dr && !dr.classList.contains('off')) {
+        var sc = q('keroScrim');
+        if (sc) { sc.click(); } else { dr.classList.add('off'); }
+        return;
+      }
+      if (orig) return orig.call(this, e);
+    };
+  }
+
   function leaveHome() { homeMode = false; }
 
   function parkTimer() {
@@ -22780,6 +22785,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     try { moveCards(); } catch (e) {}
     try { syncMine(); } catch (e) {}
     try { home(); } catch (e) {}
+    try { menuToggle(); } catch (e) {}
     try { acctSugg(); } catch (e) {}
     try { acctTools(); } catch (e) {}
   }
@@ -23081,7 +23087,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     try {
       var s = document.createElement('style');
       s.id = 'keroGateCss';
-      s.textContent = 'html.keroGate #app{display:none!important}html.keroGate #chatView{display:none!important}';
+      s.textContent = 'html.keroGate #app{display:none!important}html.keroGate #chatView{display:none!important}' +
+        // signed out the page is ONE screen: the sign-in card and nothing after it, so there is
+        // no long page to scroll and nothing below the button for a finger to drag into.
+        'html.keroGate .wrap>*:not(#login){display:none!important}' +
+        'html.keroGate #login .note{display:none!important}' +
+        'html.keroGate #login{margin:0 0 12px}html.keroGate #login h2{margin-top:0}';
       (document.head || document.documentElement).appendChild(s);
     } catch (e) {}
   }
@@ -23140,31 +23151,33 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     delete saved[id];
   }
 
+  var locked = false;
   function lock(hard) {
     if (signed()) return;
     css();
-    root().classList.add('keroGate');
-    try {
-      var l = document.getElementById('login');
-      if (l) { l.classList.remove('hidden'); l.style.display = ''; }
-      OVL.forEach(hide);
-      var nb = document.getElementById('keroNotifBtn');
-      if (nb) nb.style.display = 'none';
-      document.body.style.overflow = '';
-      document.body.classList.remove('keroChatOn');
-    } catch (e) {}
-    stripDrawer();
-    try {
-      var dr = document.getElementById('keroDrawer');
-      if (dr && !dr.classList.contains('off')) dr.classList.add('off');
-      var sc = document.getElementById('keroScrim');
-      if (sc) sc.classList.add('hidden');
-    } catch (e) {}
-    if (hard) { HELD.forEach(detach); try { window.scrollTo(0, 0); } catch (e) {} }
+    // first paint: put the gate up, take the signed-in screens out, and stop.
+    if (!locked) {
+      locked = true;
+      root().classList.add('keroGate');
+      try {
+        var l = document.getElementById('login');
+        if (l) { l.classList.remove('hidden'); l.style.display = ''; }
+        OVL.forEach(hide);
+        var nb = document.getElementById('keroNotifBtn');
+        if (nb) nb.style.display = 'none';
+        document.body.style.overflow = '';
+        document.body.classList.remove('keroChatOn');
+      } catch (e) {}
+      stripDrawer();
+      HELD.forEach(detach);
+    }
+    // NOTE: no window.scrollTo here. Nothing may move the page after first paint; a
+    // repeating scroll here is what fought the page back to the top mid-scroll.
   }
 
   function unlock(hard) {
     if (!signed()) return;
+    locked = false;
     root().classList.remove('keroGate');
     HELD.forEach(reattach);
     unstripDrawer();
@@ -23211,40 +23224,24 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   setTimeout(boot, 2600);
 })();
 
-// build 79: the page must never yank him back to the top.
-// During the late bank load several chunks rebuild cards above the fold; when the document
-// gets momentarily shorter the browser clamps scrollY to 0 and he loses his place. This keeps
-// the last position the user actually scrolled to and puts it back, but only when the reset
-// did not come from his own finger.
+// build 81: the drawer slides, in and out, instead of appearing and vanishing. It still opens
+// on tap and closes only on an explicit action (the same button, outside, or an item); nothing
+// here closes it on its own.
 (function () {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  var y = 0, lastInput = 0, ready = false;
-  function now() { return Date.now(); }
-  function cur() { return window.pageYOffset || document.documentElement.scrollTop || 0; }
-  function input() { lastInput = now(); }
-  ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) {
-    try { window.addEventListener(ev, input, { passive: true, capture: true }); } catch (e) {}
-  });
-  try {
-    window.addEventListener('scroll', function () {
-      if (now() - lastInput < 900) y = cur();
-    }, { passive: true });
-  } catch (e) {}
-  function restore() {
-    var c = cur();
-    if (y > 120 && c < 12 && now() - lastInput > 900) {
-      var tall = (document.documentElement.scrollHeight || 0) > y + (window.innerHeight || 0) * 0.6;
-      if (tall) { try { window.scrollTo(0, y); } catch (e) {} }
-    }
-  }
+  var CSS = '' +
+    '#keroDrawer{transition:transform .26s cubic-bezier(.22,.61,.36,1)!important;will-change:transform}' +
+    '#keroDrawer.off{display:block!important;transform:translateX(100%)!important;pointer-events:none!important}' +
+    '#keroDrawer:not(.off){animation:none!important;transform:translateX(0)!important;pointer-events:auto!important}' +
+    '#keroDrawer.off *{visibility:hidden}' +
+    '#keroDrawer:not(.off) *{visibility:visible}';
   function boot() {
-    if (ready) return; ready = true;
-    y = cur();
-    setInterval(restore, 140);
-    try { window.addEventListener('pageshow', function () { setTimeout(restore, 60); }); } catch (e) {}
+    if (document.getElementById('keroDrawer81')) return;
+    var st = document.createElement('style'); st.id = 'keroDrawer81'; st.textContent = CSS;
+    (document.head || document.documentElement).appendChild(st);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  setTimeout(boot, 1200);
+  setTimeout(boot, 3000);
 })();
 
 (function () {
