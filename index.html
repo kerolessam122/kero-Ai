@@ -526,9 +526,11 @@ function drawQuiz() {
 
   var s1 = document.createElement('p'); s1.className = 'note'; s1.style.marginTop = '0';
   s1.textContent = 'أسئلة رسمية من الوزارة:'; box.appendChild(s1);
-  var a1 = document.createElement('a'); a1.className = 'book'; a1.target = '_blank'; a1.rel = 'noopener';
-  a1.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
-  a1.textContent = 'كتاب الأداءات والتقييمات (PDF)'; box.appendChild(a1);
+  if (ASSESS[state.subject]) {
+    var a1 = document.createElement('a'); a1.className = 'book'; a1.target = '_blank'; a1.rel = 'noopener';
+    a1.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
+    a1.textContent = 'كتاب الأداءات والتقييمات (PDF)'; box.appendChild(a1);
+  }
   var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
 
