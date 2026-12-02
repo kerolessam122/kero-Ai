@@ -21190,9 +21190,25 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     };
     return b;
   }
+  // build 93: الملخصات بتوصل من السيرفر بعد ما الصفحة بتترسم، فبنعيد الرسم بعد ما توصل
+  window.__keroSumsView = null;
+  window.__keroReapply = function () {
+    var v = window.__keroSumsView; if (!v) return;
+    var n = (ADD.sums || []).length;
+    var sig = v.kind + '|' + v.subj + '|' + (v.kind === 'lesson' ? ((v.li && v.li.t) || '') : (v.u || ''));
+    if (window.__keroSig === sig && window.__keroN === n) return;
+    var bx = document.getElementById('sums');
+    if (!bx || bx.classList.contains('hidden')) return;
+    window.__keroSig = sig; window.__keroN = n;
+    try {
+      if (v.kind === 'lesson' && v.li) openRevLesson(v.subj, v.li);
+      else if (v.kind === 'unit') renderUnitSums(v.subj, v.u);
+    } catch (e) {}
+  };
   if (typeof renderUnitSums === 'function') {
     var oRU = renderUnitSums;
     window.renderUnitSums = renderUnitSums = function (subj, u) {
+      window.__keroSumsView = { kind: 'unit', subj: subj, u: u };
       var r = oRU.apply(this, arguments);
       var box = document.getElementById('sums'); if (!box) return r;
       var list = sumsFor(subj, u); if (!list.length) return r;
@@ -21230,6 +21246,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   if (typeof openRevLesson === 'function') {
     var __oOL = openRevLesson;
     window.openRevLesson = openRevLesson = function (subj, li) {
+      window.__keroSumsView = { kind: 'lesson', subj: subj, li: li };
       var r = __oOL.apply(this, arguments);
       try {
         var bx = document.getElementById('sums'); if (!bx) return r;
@@ -21438,6 +21455,10 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     // build 89: every signed-in student loads the added summaries and questions,
     // not only admins — otherwise content added from the panel never reaches them.
     try { await load(); } catch (e) {}
+    try { if (window.__keroReapply) window.__keroReapply(); } catch (e) {}
+    [400, 1200, 3000, 6000, 10000].forEach(function (ms) {
+      setTimeout(function () { try { if (window.__keroReapply) window.__keroReapply(); } catch (e) {} }, ms);
+    });
     if (!adm && !bk) return;
     var dr = document.getElementById('keroDrawer');
     if (dr && !document.getElementById('keroDrawerAdd')) {
