@@ -1943,15 +1943,29 @@ function secElectivesValid(name, el) {
   return el.every(function (x) { return sc.options.indexOf(x) >= 0; });
 }
 var SEC_ALL = null;
+// build 96: the student's subject list has ONE owner. null = no restriction (admin, or nobody signed in yet).
+// A student whose track/elective is not known yet gets the fixed three — never the whole library.
+function secAllowed() {
+  if (SEC_ADMIN) return null;
+  if (!state.name && !state.track) return null;
+  var sc = secOf(state.track);
+  if (sc && !sc.options.length) return null;   // the admin left this section without electives: no filtering
+  var fixed = (SEC.fixed && SEC.fixed.length ? SEC.fixed : KERO_SEC_SEED.fixed).slice();
+  if (sc && secElectivesValid(state.track, state.electives)) return fixed.concat(state.electives);
+  return fixed;                                 // track or elective unknown -> fixed three only
+}
 function applyScope() {
   try {
     if (!SEC_ALL || SEC_ALL.length < SUBJECTS.length) SEC_ALL = SUBJECTS.slice();
-    var sc = secOf(state.track);
-    var on = !SEC_ADMIN && sc && sc.options.length && secElectivesValid(state.track, state.electives);
-    if (!on) return;
-    var keep = SEC.fixed.concat(state.electives);
+    var keep = secAllowed();
+    if (!keep) {
+      window.__KERO_STUDENT_ALLOWED = null; window.__KERO_STUDENT_HIDDEN = [];
+      if (SEC_ALL && SEC_ALL.length) { SUBJECTS.length = 0; SEC_ALL.forEach(function (x) { SUBJECTS.push(x); }); try { drawSubjectBtn(); } catch (e) {} }
+      return;
+    }
     var next = SEC_ALL.filter(function (x) { return keep.indexOf(x) >= 0; });
     if (!next.length) return;
+    window.__KERO_STUDENT_ALLOWED = next.slice();
     window.__KERO_STUDENT_HIDDEN = SEC_ALL.filter(function (x) { return next.indexOf(x) < 0; });
     window.__KERO67_ALLOWED = next.slice();
     SUBJECTS.length = 0; next.forEach(function (x) { SUBJECTS.push(x); });
@@ -2014,7 +2028,9 @@ function secAskOnce() {
   };
 }
 window.__KERO_SEC_OWNS = true;
-window.keroSec = { load: loadSections, apply: applyScope, locked: secLocked, ask: secAskOnce, cfg: function () { return SEC; } };
+window.keroSec = { load: loadSections, apply: applyScope, allowed: secAllowed, locked: secLocked, ask: secAskOnce, cfg: function () { return SEC; } };
+// build 96: re-apply every few seconds so a subject added to the bank after boot can never leak into a student's lists
+setInterval(function () { try { applyScope(); } catch (e) {} }, 5000);
 loadSections();
 
 // auth UI + boot
