@@ -658,6 +658,54 @@ function renderUnitSums(subj, u) {
     btn.appendChild(document.createTextNode('📖 ' + li.t));
     btn.onclick = function () { openRevLesson(subj, li); };
     box.appendChild(btn);
+    // امتحانات الدرس تحت الدرس نفسه
+    var grp = null;
+    function grpBox() {
+      if (!grp) {
+        grp = document.createElement('div');
+        grp.style.cssText = 'border-inline-start:2px solid rgba(240,180,41,.45);padding-inline-start:10px;margin:0 18px 10px 0';
+        box.appendChild(grp);
+      }
+      return grp;
+    }
+    try {
+      var XXs = REVX[subj + '|' + li.t];
+      if (XXs && XXs.length) XXs.forEach(function (x) {
+        if (!x || !x.qs || !x.qs.length) return;
+        var xb = el('button', 'revExamBtn'); xb.type = 'button';
+        xb.style.cssText = 'font-size:13px;margin:6px 0';
+        xb.appendChild(document.createTextNode('🎯 ' + (x.t || 'امتحانات مستويات عليا') + ' (' + x.qs.length + ' سؤال' + (x.mins ? ' — ' + x.mins + ' دقيقة' : '') + ')'));
+        try {
+          var EXKx = keroKey('keroExam'), exsx = JSON.parse(localStorage.getItem(EXKx) || '{}');
+          var scx = exsx[subj + '|' + x.t];
+          if (scx) xb.appendChild(el('span', 'sc', 'آخر نتيجة: ' + scx.s + '/' + scx.n));
+        } catch (ex) {}
+        xb.onclick = function () { startExam(subj, x.t, x.qs, x.mins); };
+        grpBox().appendChild(xb);
+      });
+      var QLs = REVQ[subj];
+      if (QLs) QLs.lessons.forEach(function (L) {
+        if (L.t !== li.t || !L.qs || !L.qs.length) return;
+        var eb = el('button', 'revExamBtn'); eb.type = 'button';
+        eb.style.cssText = 'font-size:13px;margin:6px 0';
+        eb.appendChild(document.createTextNode('📝 اختبر نفسك (' + Math.min(8, L.qs.length) + ' سؤال)'));
+        try {
+          var EXKe = keroKey('keroExam'), exse = JSON.parse(localStorage.getItem(EXKe) || '{}');
+          var sce = exse[subj + '|' + L.t];
+          if (sce) eb.appendChild(el('span', 'sc', 'آخر نتيجة: ' + sce.s + '/' + sce.n));
+        } catch (ee) {}
+        eb.onclick = function () { startExam(subj, L.t, lessonDraw(subj, L)); };
+        grpBox().appendChild(eb);
+      });
+      var ESs = REVES[subj + '|' + li.t];
+      if (ESs && ESs.length) {
+        var sb = el('button', 'revExamBtn'); sb.type = 'button';
+        sb.style.cssText = 'font-size:13px;margin:6px 0';
+        sb.appendChild(document.createTextNode('✍️ سؤال مقالي (' + Math.min(5, ESs.length) + ')'));
+        sb.onclick = function () { startEssay(subj, li, drawQs('E|' + subj + '|' + li.t, ESs, 5)); };
+        grpBox().appendChild(sb);
+      }
+    } catch (eX) {}
   });
   bottomRevNote(box);
 }
@@ -21126,7 +21174,12 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         var t = txt.replace(/^\ud83d\udcd6\s*/, '').trim();
         var row = byLesson[t]; if (!row) return;
         used[row.id] = 1; usedLesson[t] = 1;
-        b.parentNode.insertBefore(pdfCard(row, '\ud83d\udcc4 ' + t + ' \u2014 PDF'), b.nextSibling);
+        var pcard = pdfCard(row, '\ud83d\udcc4 \u0627\u0644\u0645\u0644\u062e\u0635 PDF');
+        pcard.style.cssText = 'font-size:13px;margin:6px 0';
+        var gbox = b.nextSibling;
+        if (gbox && gbox.nodeType === 1 && gbox.firstChild) { gbox.insertBefore(pcard, gbox.firstChild); }
+        else if (gbox && gbox.nodeType === 1) { gbox.appendChild(pcard); }
+        else { b.parentNode.insertBefore(pcard, b.nextSibling); }
       });
       var rest = list.filter(function (row) {
         if (used[row.id]) return false;
@@ -21141,6 +21194,28 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       return r;
     };
   }
+  // الملخص المرفوع بيظهر جوه الدرس نفسه كمان، فوق خيارات شكل الملخص
+  if (typeof openRevLesson === 'function') {
+    var __oOL = openRevLesson;
+    window.openRevLesson = openRevLesson = function (subj, li) {
+      var r = __oOL.apply(this, arguments);
+      try {
+        var bx = document.getElementById('sums'); if (!bx) return r;
+        var lt = String((li && li.t) || '').trim();
+        var rows = ADD.sums.filter(function (row) { return row.subject === subj && String(row.lesson || '').trim() === lt && goodRow(row); });
+        if (!rows.length) return r;
+        var firstBtn = bx.querySelector('button.revExamBtn');
+        rows.forEach(function (row) {
+          var pc = pdfCard(row, '\ud83d\udcc4 \u0627\u0644\u0645\u0644\u062e\u0635 PDF');
+          pc.style.cssText = 'font-size:13px;margin:6px 0';
+          if (firstBtn && firstBtn.parentNode === bx) bx.insertBefore(pc, firstBtn.nextSibling);
+          else bx.insertBefore(pc, bx.firstChild);
+        });
+      } catch (e) {}
+      return r;
+    };
+  }
+
   function openAdded(subj, u, row) {
     var box = document.getElementById('sums'); if (!box) return;
     box.innerHTML = '';
