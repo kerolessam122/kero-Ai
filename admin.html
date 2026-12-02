@@ -579,7 +579,7 @@
   }
   async function loadSums(t) {
     try {
-      var r = await api('summaries?select=id,subject,unit,title,created_at&order=created_at.desc&limit=100', { headers: hdr(t) });
+      var r = await api('summaries?select=*&order=created_at.desc&limit=100', { headers: hdr(t) });
       if (!r.ok) return null;
       var a = await r.json();
       return Array.isArray(a) ? a : null;
@@ -601,24 +601,25 @@
     var h = '<h2>إضافة ملخص</h2><div class="row">' +
       '<label class="f">المادة</label><select id="smSubj">' + subjOpts(first) + '</select>' +
       '<label class="f">الوحدة</label><select id="smUnit">' + unitOpts(first, '') + '</select>' +
-      '<label class="f">عنوان الملخص</label><input id="smTitle" placeholder="مثال: ملخص الوحدة الأولى">' +
-      '<label class="f">نص الملخص (اختياري لو هترفع PDF)</label><textarea id="smBody" placeholder="سطر لكل نقطة."></textarea>' +
-      '<label class="f">أو ارفع الملخص PDF من الموبايل</label>' +
+      '<label class="f">الدرس (الملخص هيحل محل كارت الدرس ده في الموقع)</label><select id="smLesson">' + lessonOpts(first, (KB.units[first] || [])[0] || '', '') + '</select>' +
+      '<label class="f">عنوان الملخص</label><input id="smTitle" placeholder="مثال: ملخص درس العلم نور">' +
+      '<label class="f">ارفع الملخص PDF من الموبايل (لازم)</label>' +
       '<input id="smFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
       '<label class="btn ghost" for="smFile" id="smFileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار ملف PDF</label>' +
       '<button class="btn ghost" id="smUp">ارفع الملف وحطّ اللينك</button>' +
-      '<label class="f">أو اللينك</label><input id="smUrl" dir="ltr" placeholder="https://...">' +
+      '<label class="f">اللينك (بيتحط لوحده بعد الرفع)</label><input id="smUrl" dir="ltr" placeholder="https://...">' +
       '<button class="btn" id="smSave">ضيف الملخص</button><p class="msg" id="smMsg"></p></div>';
     h += '<h2>الملخصات المضافة (' + (rows ? rows.length : 0) + ')</h2>';
     if (rows === null) h += '<p class="empty">مش قادر أقرا الملخصات. شغّل ملف الـSQL بتاع الصلاحيات.</p>';
     else if (!rows.length) h += '<p class="empty">مفيش ملخصات مضافة لسه.</p>';
     else h += rows.map(function (r) {
       return '<div class="row"><div class="b">' + esc(r.title || 'ملخص') + '</div>' +
-        '<div class="m">' + esc(r.subject || '—') + ' • ' + esc(r.unit || '—') + '</div>' +
+        '<div class="m">' + esc(r.subject || '—') + ' • ' + esc(r.unit || '—') + (r.lesson ? ' • ' + esc(r.lesson) : '') + '</div>' +
+        (/^https?:\/\//i.test(String(r.url || '')) ? '' : '<div class="m" style="color:#e5484d">⚠ من غير ملف PDF، مش بيظهر للطلبة. احذفه وضيفه تاني بملف.</div>') +
         '<div class="acts"><button class="del" data-delsm="' + esc(r.id) + '">حذف</button></div></div>';
     }).join('');
     shell(h);
-    wirePickers('smSubj', 'smUnit');
+    wirePickers('smSubj', 'smUnit', 'smLesson');
     var _sf = document.getElementById('smFile');
     if (_sf) _sf.onchange = function () { var l = document.getElementById('smFileLbl'); if (l && _sf.files[0]) l.textContent = 'الملف: ' + _sf.files[0].name; };
     document.getElementById('smUp').onclick = async function () {
@@ -646,20 +647,32 @@
       var m = document.getElementById('smMsg');
       var subj = document.getElementById('smSubj').value || '';
       var unit = document.getElementById('smUnit').value || '';
+      var lessonEl = document.getElementById('smLesson');
+      var lesson = lessonEl ? (lessonEl.value || '') : '';
       var title = (document.getElementById('smTitle').value || '').trim();
-      var body = (document.getElementById('smBody').value || '').trim();
       var url = (document.getElementById('smUrl').value || '').trim();
       if (title.length < 2) { flash(m, 'اكتب عنوان الملخص.', true); return; }
-      if (!url && body.length < 10) { flash(m, 'ارفع PDF أو اكتب نص الملخص (١٠ حروف على الأقل).', true); return; }
       if (!subj || !unit) { flash(m, 'اختار المادة والوحدة.', true); return; }
+      if (!url) { flash(m, 'مفيش ملف. اختار PDF وادوس "ارفع الملف وحطّ اللينك" الأول، وبعدين ضيف الملخص.', true); return; }
+      if (!/^https?:\/\/[^\s]+$/i.test(url)) { flash(m, 'اللينك مش صحيح. لازم يبدأ بـ https://', true); return; }
+      var sv = document.getElementById('smSave'); sv.disabled = true;
+      flash(m, 'بتأكد إن الملف بيفتح…', false);
+      var okLink = false;
+      try { var hr = await fetch(url, { method: 'HEAD' }); okLink = hr.ok; }
+      catch (e) { try { await fetch(url, { method: 'HEAD', mode: 'no-cors' }); okLink = true; } catch (e2) { okLink = false; } } // other sites may hide the status: reachable counts
+      if (!okLink) { flash(m, 'اللينك مش بيفتح. ارفع الملف تاني أو اتأكد من اللينك. الملخص مش اتحفظ.', true); sv.disabled = false; return; }
+      var row = { subject: subj, unit: unit, title: title, body: '', url: url, created_by: uid() || null };
+      if (lesson) row.lesson = lesson;
       try {
-        var r = await api('summaries', { method: 'POST', headers: hdr(t),
-          body: JSON.stringify([{ subject: subj, unit: unit, title: title, body: body, url: url || null, created_by: uid() || null }]) });
+        var r = await api('summaries', { method: 'POST', headers: hdr(t), body: JSON.stringify([row]) });
         if (r.ok || r.status === 201) {
           go('sums');
-          setTimeout(function () { var m2 = document.getElementById('smMsg'); if (m2) flash(m2, 'اتضاف الملخص. هيظهر في صفحة الملخصات تحت ' + unit + '.', false); }, 700);
+          setTimeout(function () { var m2 = document.getElementById('smMsg'); if (m2) flash(m2, 'اتضاف الملخص' + (lesson ? ' وحل محل كارت «' + lesson + '».' : ' تحت ' + unit + '.'), false); }, 700);
+        } else if (r.status === 400 && lesson) {
+          flash(m, 'مش اتحفظ: عمود "الدرس" مش موجود في Supabase لسه. شغّل سطر الـSQL الأول وجرب تاني.', true);
         } else flash(m, 'مش اتحفظ (كود ' + r.status + '). شغّل ملف الـSQL بتاع الصلاحيات.', true);
       } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+      sv.disabled = false;
     };
     root.querySelectorAll('[data-delsm]').forEach(function (b) {
       b.onclick = async function () {
