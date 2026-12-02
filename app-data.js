@@ -21163,11 +21163,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       var k = nrm(row.lesson); if (!k) return;
       var score = 0;
       if (k === key) score = 1e9;
-      else if (k.indexOf(key) === 0 || key.indexOf(k) === 0) score = Math.min(k.length, key.length) + 100;
+      else if (k.indexOf(key) !== -1 || key.indexOf(k) !== -1) score = Math.min(k.length, key.length) + 100;
       else {
         var a = key.split(' '), b = k.split(' '), n = 0;
         while (n < a.length && n < b.length && a[n] === b[n]) n++;
-        if (n >= 3) score = n * 10;
+        if (n >= 2) score = n * 10;
       }
       if (score > bestScore) { bestScore = score; best = row; }
     });
