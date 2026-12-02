@@ -754,23 +754,22 @@ function startEssay(subj, li, items) {
     last = txt;
     done = done.filter(function (d0) { return d0.q !== it.q; });
     done.push({ q: it.q, model: it.model, mine: txt, pts: it.points });
-    var nt = ' ' + normAr(txt) + ' ';
-    var got = 0;
-    var rows = it.points.map(function (p) {
-      var ok = nt.indexOf(normAr(p)) >= 0;
-      if (ok) got++;
-      return '<div style="padding:4px 0">' + (ok ? '✅' : '❌') + ' ' + esc3(p) + '</div>';
+    var GR = (typeof window.__keroEssayGrade === 'function') ? window.__keroEssayGrade(it, txt) : null;
+    var got = GR ? GR.got : 0;
+    var rows = (GR ? GR.rows : it.points.map(function (p) { return { p: p, ok: false }; })).map(function (r) {
+      return '<div style="padding:4px 0">' + (r.ok ? '✅' : '❌') + ' ' + esc3(r.p) + '</div>';
     }).join('');
     card.innerHTML = head() +
       '<div class="exProg">نتيجتك: ' + got + ' من ' + it.points.length + ' نقطة أساسية</div>' +
-      '<div class="exQ"><b>الإجابة النموذجية:</b><br>' + esc3(it.model) + '</div>' +
-      '<div class="exQ"><b>النقاط الأساسية في إجابتك:</b>' + rows + '</div>' +
+      '<div class="exQ" id="esModel"><b>الإجابة النموذجية:</b><br>' + esc3(it.model) + '</div>' +
+      '<div class="exQ"><b>النقاط الأساسية في إجابتك:</b><div id="esRows">' + rows + '</div></div>' +
       (it.why ? '<div class="exFlag">💡 ' + esc3(it.why) + '</div>' : '') +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
       '<button class="chip" id="esR" type="button" style="flex:1">✏️ عدّل إجابتك وحاول تاني</button>' +
       (i + 1 < items.length ? '<button class="primary" id="esN" type="button" style="flex:1">السؤال التالي</button>' : '<button class="primary" id="esN" type="button" style="flex:1">تم</button>') +
       '</div>';
     bindX();
+    try { if (window.__keroEssayRefine) window.__keroEssayRefine(it, txt, card, subj); } catch (e) {}
     card.querySelector('#esR').onclick = function () { showQ(); };
     card.querySelector('#esN').onclick = function () {
       if (i + 1 < items.length) { i++; last = ''; showQ(); }
@@ -810,10 +809,10 @@ function startExam(subj, title, qs) {
     var q = qs[i];
     var h = top() + '<div class="exProg">سؤال ' + (i + 1) + ' من ' + qs.length + ' — نقطتك: ' + score + '</div>';
     h += '<div class="exQ">' + esc2(q.q) + (q.d ? '<div class="exFlag">✎ الاختيارات الخاطئة هنا مُعدّة من الملخص مش نصًا من الكتاب</div>' : '') + '</div>';
-    h += (window.__swapBtn69 ? window.__swapBtn69(q) : ''); h += '<div class="exCs">';
+    h += (window.__swapBtn69 ? window.__swapBtn69(q) : ''); h += (window.__keroSwapBtn ? window.__keroSwapBtn() : ''); h += '<div class="exCs">';
     order[i].forEach(function (ci) { h += '<button class="exC" type="button" data-i="' + ci + '">' + esc2(q.c[ci]) + '</button>'; });
     h += '</div><div class="exFbWrap"></div><div class="exNextWrap"></div>';
-    card.innerHTML = h; bind(); if (window.__swapBind69) window.__swapBind69(card, q, function (n) { qs[i] = n; order[i] = shuffled(n.c.length); showQ(); }, qs);
+    card.innerHTML = h; bind(); if (window.__swapBind69) window.__swapBind69(card, q, function (n) { qs[i] = n; order[i] = shuffled(n.c.length); showQ(); }, qs); if (window.__keroSwapBind) window.__keroSwapBind(card, q, function (n) { qs[i] = n; order[i] = shuffled(n.c.length); showQ(); }, qs);
     Array.prototype.forEach.call(card.querySelectorAll('.exC'), function (b) {
       b.onclick = function () {
         var pick = +b.getAttribute('data-i'), ok = pick === q.a;
@@ -9626,6 +9625,7 @@ ADDE(S, T13, [
   async function refresh() {
     var s = await settings();
     lastList = s.disabledSubjects || [];
+    try { window.__KERO_DISABLED = lastList.slice(); } catch (e) {}
     hideSubjects(lastList);
     banner(s.announcement || '');
     aiOff = s.ai === false;
@@ -10890,10 +10890,10 @@ ADDE(S, T13, [
       var q = qs[i];
       o.innerHTML = head() +
         '<div class="vmeta">' + esc(task.lt) + ' • سؤال ' + (i + 1) + ' من ' + total + '</div>' +
-        '<div class="vq">' + esc(q.q) + '</div>' + (window.__swapBtn69 ? window.__swapBtn69(q) : '') +
+        '<div class="vq">' + esc(q.q) + '</div>' + (window.__swapBtn69 ? window.__swapBtn69(q) : '') + (window.__keroSwapBtn ? window.__keroSwapBtn() : '') +
         q.c.map(function (c, ci) { return '<button class="vc" type="button" data-ci="' + ci + '">' + esc(c) + '</button>'; }).join('');
       close(function () { cb(false); });
-      if (window.__swapBind69) window.__swapBind69(o, q, function (n) { qs[i] = n; draw(); }, qs);
+      if (window.__swapBind69) window.__swapBind69(o, q, function (n) { qs[i] = n; draw(); }, qs); if (window.__keroSwapBind) window.__keroSwapBind(o, q, function (n) { qs[i] = n; draw(); }, qs);
       Array.prototype.forEach.call(o.querySelectorAll('.vc'), function (b) {
         b.onclick = function () {
           var ci = +b.getAttribute('data-ci');
@@ -14928,8 +14928,14 @@ var L = REVQ[S].lessons[i];
         });
       });
     } catch (e) {}
-    // build 67: only the student's four subjects (3 fixed + specialty) feed the daily challenge
-    var al = window.__KERO67_ALLOWED;
+    // build 95: the daily challenge draws from every subject the student actually has
+    var al = null;
+    try {
+      var all = Object.keys((window.__KB || {}).REVQ || {});
+      var off = Array.isArray(window.__KERO_DISABLED) ? window.__KERO_DISABLED : [];
+      al = all.filter(function (s) { return off.indexOf(s) < 0; });
+    } catch (e) { al = null; }
+    if (!al || !al.length) al = window.__KERO67_ALLOWED;
     if (Array.isArray(al) && al.length) {
       out = out.filter(function (o) { return al.indexOf(o.s) >= 0; });
       window.__KERO67_LASTPOOL = out.map(function (o) { return o.s; });
@@ -14946,17 +14952,60 @@ var L = REVQ[S].lessons[i];
     return out;
   }
   function seedOf(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000000007; return h; }
+  // build 92: the daily challenge used to shift by a single question from one day
+  // to the next (the date only changed the seed by 1), so it looked repeated.
+  function hashStr(str) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function rngOf(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function dailyKey() { try { return window.keroKey ? window.keroKey('keroDailyPick') : 'keroDailyPick'; } catch (e) { return 'keroDailyPick'; } }
   function pickDaily() {
     var all = pool();
     if (!all.length) return [];
-    var seed = seedOf('kero-daily-' + today()), n = all.length, out = [], used = {};
-    for (var k = 0; k < 5; k++) {
-      var i = (seed + k * 7919) % n, tries = 0;
-      while (used[i] && tries < n) { i = (i + 1) % n; tries++; }
-      used[i] = 1; out.push(all[i]);
+    var day = today(), KEY = dailyKey(), saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+    var find = function (txt) { for (var i = 0; i < all.length; i++) if (all[i].q === txt) return all[i]; return null; };
+    if (saved && saved.day === day && Array.isArray(saved.q) && saved.q.length === 5) {
+      var keep = saved.q.map(find);
+      if (keep.length === 5 && keep.every(Boolean)) return keep;
     }
+    var prev = (saved && Array.isArray(saved.prev)) ? saved.prev : [];
+    var prev2 = (saved && Array.isArray(saved.q) && saved.day !== day) ? saved.q : [];
+    var skip = {};
+    prev.concat(prev2).forEach(function (t) { skip[t] = 1; });
+    var cand = all.filter(function (o) { return !skip[o.q]; });
+    if (cand.length < 5) cand = all;
+    var r = rngOf(hashStr('kero-daily-v2|' + day));
+    var idx = cand.map(function (_, i) { return i; });
+    for (var i = idx.length - 1; i > 0; i--) {
+      var j = Math.floor(r() * (i + 1));
+      var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+    }
+    var out = [], seen = {};
+    for (var k = 0; k < idx.length && out.length < 5; k++) {
+      var o = cand[idx[k]];
+      if (!o || seen[o.q]) continue;
+      seen[o.q] = 1;
+      out.push(o);
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ day: day, q: out.map(function (o) { return o.q; }),
+        prev: (saved && Array.isArray(saved.q)) ? saved.q : [] }));
+    } catch (e) {}
     return out;
   }
+  try { window.__KERO_DAILY_PICK = pickDaily; } catch (e) {}
   function streak() {
     var st = get('keroDaily', { last: '', n: 0, best: 0 });
     if (!(st.n | 0)) {
@@ -15006,9 +15055,9 @@ var L = REVQ[S].lessons[i];
       var x = qs[i];
       var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b style="font-size:15px">تحدي اليوم</b><button class="dclose" type="button">إغلاق</button></div>' +
         '<div class="dn">سؤال ' + (i + 1) + ' من ' + qs.length + ' — نقطتك: ' + score + '</div>' +
-        '<div class="dq">' + esc(x.q) + '</div>' + (window.__swapBtn69 ? window.__swapBtn69(x) : '');
+        '<div class="dq">' + esc(x.q) + '</div>' + (window.__swapBtn69 ? window.__swapBtn69(x) : '') + (window.__keroSwapBtn ? window.__keroSwapBtn() : '');
       x.c.forEach(function (c, ci) { h += '<button class="dc" type="button" data-i="' + ci + '">' + esc(c) + '</button>'; });
-      o.innerHTML = h; if (window.__swapBind69) window.__swapBind69(o, x, function (n) { qs[i] = n; q(); }, qs);
+      o.innerHTML = h; if (window.__swapBind69) window.__swapBind69(o, x, function (n) { qs[i] = n; q(); }, qs); if (window.__keroSwapBind) window.__keroSwapBind(o, x, function (n) { qs[i] = n; q(); }, qs);
       o.querySelector('.dclose').onclick = function () { o.style.display = 'none'; paintCard(); };
       Array.prototype.forEach.call(o.querySelectorAll('button.dc'), function (b) {
         b.onclick = function () {
@@ -22910,7 +22959,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     document.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
-      if (t.closest('#keroDrawer button.dr') && !t.closest('#keroDrawerTimer')) leaveHome();
+      if (t.closest('#keroDrawer button.dr') && !t.closest('#keroDrawerTimer') && !t.closest('#keroDrawerOut')) leaveHome();
       if (!SUPPRESS) {
         var dr = t.closest('#keroDrawer button.dr');
         if (dr && !/تسجيل الخروج/.test(lab(dr))) {
@@ -24249,6 +24298,281 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
   setTimeout(function () { load(); watch(); }, 3200);
   setTimeout(draw, 6500);
+})();
+
+/* build 93 — «السؤال متكرر»: swap the current question for a different one from the same pool */
+(function () {
+  var LABEL = 'تغيير السؤال';   // button text — one constant
+  var HINT  = 'لو السؤال متكرر'; // helper line next to it — one constant
+  var NOTREP = 'السؤال مش متكرر'; // shown when the question is not a repeat — one constant
+  window.__KERO_SWAP_LABEL = LABEL; window.__KERO_SWAP_HINT = HINT; window.__KERO_SWAP_NOTREP = NOTREP;
+  function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function unitOf(subj, lessonTitle) {
+    var REV = ((window.__KB || {}).REV || {})[subj] || {}, u = '';
+    (REV.lessons || []).forEach(function (L) { if (norm(L.t) === norm(lessonTitle)) u = L.u || 'المنهج'; });
+    return u;
+  }
+  function collect(subj, wantUnit) {
+    var out = [], REVQ = (((window.__KB || {}).REVQ || {})[subj]) || {};
+    (REVQ.lessons || []).forEach(function (L) {
+      if (wantUnit && unitOf(subj, L.t) !== wantUnit) return;
+      (L.qs || []).forEach(function (x) {
+        if (!x || !x.q || !Array.isArray(x.c) || x.c.length < 2) return;
+        out.push({ s: subj, t: L.t, q: x.q, c: x.c.slice(), a: x.a | 0, why: x.why || '' });
+      });
+    });
+    return out;
+  }
+  function subjectOf(q) {
+    var REVQ = (window.__KB || {}).REVQ || {}, hit = '';
+    Object.keys(REVQ).forEach(function (s) {
+      if (hit) return;
+      if ((REVQ[s].lessons || []).some(function (L) { return norm(L.t) === norm(q.t); })) hit = s;
+    });
+    return hit;
+  }
+  function poolFor(q) {
+    var subj = subjectOf(q);
+    if (!subj) return [];
+    var same = collect(subj, null).filter(function (x) { return norm(x.t) === norm(q.t); });
+    if (same.length >= 2) return same;
+    var u = unitOf(subj, q.t), wide = collect(subj, u || null);
+    return wide.length ? wide : collect(subj, null);
+  }
+  window.__keroSwapBtn = function () {
+    return '<span class="ksw93w"><button type="button" class="ksw93">' + LABEL + '</button><span class="ksh93">' + HINT + '</span></span>';
+  };
+  window.__keroSwapBind = function (root, q, apply, used) {
+    var b = root.querySelector('.ksw93');
+    if (!b || !q) return;
+    var hide = function () { if (b && b.parentNode) b.style.display = 'none'; };
+    Array.prototype.forEach.call(root.querySelectorAll('.exC,button.dc,.vc'), function (c) {
+      c.addEventListener('click', hide);
+    });
+    var hintEl = root.querySelector('.ksh93');
+    b.onclick = function () {
+      var taken = {}, shown = (used || []).filter(Boolean).map(function (x) { return norm(x.q); });
+      var cnt = 0;
+      shown.forEach(function (t) { if (t === norm(q.q)) cnt++; });
+      if (cnt < 2) {                       // not a repeat in this run: change nothing
+        if (hintEl) {
+          hintEl.textContent = NOTREP; hintEl.className = 'ksh93 ksm93';
+          setTimeout(function () { hintEl.textContent = HINT; hintEl.className = 'ksh93'; }, 3000);
+        }
+        return;
+      }
+      shown.forEach(function (t) { taken[t] = 1; });
+      taken[norm(q.q)] = 1;
+      var pool = poolFor(q).filter(function (x) { return !taken[norm(x.q)]; });
+      if (!pool.length) { b.textContent = 'مفيش سؤال تاني في الدرس ده'; b.disabled = true; return; }
+      apply(pool[Math.floor(Math.random() * pool.length)]);
+    };
+  };
+  function css() {
+    var st = document.createElement('style');
+    st.textContent = '.ksw93{font:inherit;font-size:12.5px;margin:2px 2px 12px;padding:6px 12px;border-radius:999px;border:1px dashed #6b5a5d;background:transparent;color:#e9dfe1;cursor:pointer;direction:rtl}' +
+      '.ksw93:active{opacity:.7}.ksw93[disabled]{opacity:.55}.ksw93w{display:inline-flex;align-items:center;gap:8px;margin:2px 2px 12px;direction:rtl}.ksw93w .ksw93{margin:0}.ksh93{font-size:11.5px;color:#9a8b8e;display:inline-block;line-height:1.35;max-width:150px;vertical-align:middle}.ksh93.ksm93{color:#f0b3a8}';
+    document.head.appendChild(st);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', css); else css();
+})();
+
+/* build 94 — essay grading by meaning (colloquial-tolerant) + Egyptian model answer */
+(function () {
+  var COLL = {
+    'عايز': 'يريد', 'عاوز': 'يريد', 'محتاج': 'يحتاج', 'مش': 'لا', 'مفيش': 'لايوجد', 'ده': 'هذا', 'دي': 'هذه',
+    'دول': 'هؤلاء', 'كده': 'هكذا', 'كدا': 'هكذا', 'اللي': 'الذي', 'اللى': 'الذي', 'بتاع': 'خاص', 'بتاعة': 'خاصة',
+    'حاجة': 'شيء', 'حاجات': 'أشياء', 'كمان': 'أيضا', 'برضه': 'أيضا', 'برضو': 'أيضا', 'خالص': 'تماما',
+    'أوي': 'جدا', 'قوي': 'جدا', 'دلوقتي': 'الآن', 'بعدين': 'بعد', 'زي': 'مثل', 'عشان': 'لأن', 'علشان': 'لأن',
+    'إزاي': 'كيف', 'ازاي': 'كيف', 'ليه': 'لماذا', 'فيه': 'يوجد', 'بقى': 'أصبح', 'يعني': 'أي', 'لسه': 'لميزل',
+    'خلاص': 'انتهى', 'يبقى': 'يكون', 'احنا': 'نحن', 'انتو': 'أنتم', 'هما': 'هم', 'عشانك': 'لأنك',
+    'بيقول': 'يقول', 'بتقول': 'تقول', 'بيحصل': 'يحصل', 'بيبقى': 'يكون', 'هيبقى': 'سيكون', 'هو': 'هو'
+  };
+  var STOP = { 'من': 1, 'في': 1, 'علي': 1, 'على': 1, 'الي': 1, 'إلى': 1, 'عن': 1, 'مع': 1, 'هذا': 1, 'هذه': 1, 'هؤلاء': 1,
+    'الذي': 1, 'التي': 1, 'ان': 1, 'أن': 1, 'او': 1, 'أو': 1, 'و': 1, 'ثم': 1, 'كما': 1, 'بين': 1, 'كل': 1, 'بعد': 1,
+    'قبل': 1, 'هو': 1, 'هي': 1, 'هم': 1, 'لا': 1, 'ما': 1, 'قد': 1, 'كان': 1, 'كانت': 1, 'عند': 1, 'حتى': 1, 'إذا': 1 };
+  var PRE = ['وال', 'بال', 'كال', 'فال', 'لل', 'ال', 'و', 'ب', 'ك', 'ف', 'ل'];
+  var SUF = ['اتها', 'اتهم', 'ياته', 'يتها', 'ونها', 'انها', 'ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'هما', 'نا', 'كم', 'ية', 'يه', 'ه'];
+
+  function norm(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[^\u0621-\u064A0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function words(s) {
+    var out = norm(s).split(' ').filter(Boolean).map(function (w) { return COLL[w] || w; });
+    return out;
+  }
+  function stem(w) {
+    var s = w;
+    for (var i = 0; i < PRE.length; i++) { var p = PRE[i]; if (s.length > p.length + 2 && s.indexOf(p) === 0) { s = s.slice(p.length); break; } }
+    for (var j = 0; j < SUF.length; j++) { var q = SUF[j]; if (s.length > q.length + 2 && s.slice(-q.length) === q) { s = s.slice(0, -q.length); break; } }
+    return s;
+  }
+  function keySet(txt) {
+    var set = {}, list = words(txt);
+    list.forEach(function (w) { set[stem(w)] = 1; set[w] = 1; });
+    return { set: set, count: list.length };
+  }
+  function pointKeys(p) {
+    var ws = words(p).filter(function (w) { return !STOP[w]; }).map(stem);
+    if (!ws.length) ws = words(p).map(stem);
+    return ws;
+  }
+  function localGrade(it, txt) {
+    var ans = keySet(txt), n = ans.count;
+    var rows = (it.points || []).map(function (p) {
+      var keys = pointKeys(p), hit = 0;
+      keys.forEach(function (k) { if (ans.set[k]) hit++; });
+      var need = keys.length <= 2 ? keys.length : Math.ceil(keys.length * 0.7);
+      return { p: p, ok: hit >= need && n >= 6, hit: hit, need: need };
+    });
+    var got = rows.filter(function (r) { return r.ok; }).length;
+    if (n < 6) got = 0;                       // a couple of words is not an answer
+    var vocab = {}, fromPts = 0;
+    (it.points || []).forEach(function (p) { pointKeys(p).forEach(function (k) { vocab[k] = 1; }); });
+    words(txt).forEach(function (w) { if (vocab[stem(w)]) fromPts++; });
+    var listy = n > 0 && fromPts >= n * 0.8 && n <= (it.points || []).length * 2.6;
+    if (listy) got = Math.min(got, Math.floor(rows.length / 2));
+    return { rows: rows, got: got, n: rows.length, words: n, listy: listy, ai: false };
+  }
+  window.__keroEssayGrade = localGrade;
+
+  function askAI(subject, text) {
+    if (!subject) return Promise.reject(new Error('no subject'));
+    var body = { subject: subject, track: (window.state && window.state.track) || '', messages: [{ role: 'user', text: text.slice(0, 800) }] };
+    return fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return j && typeof j.text === 'string' ? j.text : ''; });
+  }
+  function paint(card, res, note) {
+    var prog = card.querySelector('.exProg');
+    if (prog) prog.textContent = 'نتيجتك: ' + res.got + ' من ' + res.n + ' نقطة أساسية' + (note || '');
+    var rows = card.querySelector('#esRows');
+    if (rows) rows.innerHTML = res.rows.map(function (r) {
+      return '<div style="padding:4px 0">' + (r.ok ? '✅' : '❌') + ' ' + String(r.p).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
+    }).join('');
+  }
+  window.__keroEssayRefine = function (it, txt, card, subject) {
+    var base = localGrade(it, txt);
+    var pts = (it.points || []).join(' | ');
+    var prompt = 'قيّم إجابة الطالب دي على النقاط دي بفهم المعنى مش بتطابق الكلمات، والعامية المصرية مقبولة تماما. ' +
+      'رد بـ JSON بس بالشكل ده: {"ok":[true,false]} بنفس ترتيب النقاط، من غير أي كلام تاني.\n' +
+      'النقاط: ' + pts + '\nإجابة الطالب: ' + String(txt).replace(/\s+/g, ' ').slice(0, 500);
+    askAI(subject, prompt).then(function (out) {
+      var m = out && out.match(/\{[\s\S]*\}/);
+      if (!m) return;
+      var j = null; try { j = JSON.parse(m[0]); } catch (e) { return; }
+      if (!j || !Array.isArray(j.ok) || j.ok.length !== base.rows.length) return;
+      var rows = base.rows.map(function (r, k) { return { p: r.p, ok: j.ok[k] === true, hit: r.hit, need: r.need }; });
+      var got = rows.filter(function (r) { return r.ok; }).length;
+      if (base.words < 6) got = 0;
+      if (base.listy) got = Math.min(got, Math.floor(rows.length / 2));
+      paint(card, { rows: rows, got: got, n: base.n }, '');
+    }).catch(function () {});
+    var key = 'keroModelAr', map = {};
+    try { map = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { map = {}; }
+    var h = 0, s = String(it.model || '');
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; }
+    var kk = 'm' + Math.abs(h);
+    var show = function (ar) {
+      var host = card.querySelector('#esModel');
+      if (!host) return;
+      var el = card.querySelector('#esAr');
+      if (!el) { el = document.createElement('div'); el.id = 'esAr'; el.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(240,180,41,.10);border:1px solid rgba(240,180,41,.35);font-size:14px;line-height:1.9'; host.parentNode.insertBefore(el, host.nextSibling); }
+      el.textContent = 'بالمصري: ' + ar;
+    };
+    if (map[kk]) { show(map[kk]); return; }
+    askAI(subject, 'اكتب نفس الإجابة دي بالعامية المصرية، مختصرة وواضحة للطالب، من غير أي معلومة زيادة ومن غير مقدمات:\n' + s.slice(0, 650))
+      .then(function (out) {
+        var ar = String(out || '').replace(/^["'\s]+|["'\s]+$/g, '');
+        if (!ar || ar.length < 20) return;
+        ar = ar.replace(/^(الإجابة|بالمصري|طبعا)[:：]?\s*/, '');
+        map[kk] = ar.slice(0, 900);
+        try { localStorage.setItem(key, JSON.stringify(map)); } catch (e) {}
+        show(map[kk]);
+      }).catch(function () {});
+  };
+})();
+
+/* build 94 — the announcement also shows on the guest (login) card, under the welcome line */
+(function () {
+  var KEY = 'site';
+  function SB() { return window.KERO_SUPABASE || {}; }
+  function slot() {
+    var login = document.getElementById('login');
+    if (!login) return null;
+    var el = document.getElementById('keroGuestAnn');
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'keroGuestAnn';
+      el.style.cssText = 'margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.45);color:var(--text,#eee);font-size:14px;line-height:1.9;white-space:pre-wrap';
+      var wel = document.getElementById('keroWelcome');
+      var h2 = login.querySelector('h2');
+      if (wel && wel.parentNode === login) login.insertBefore(el, wel);
+      else if (h2 && h2.nextSibling) login.insertBefore(el, h2.nextSibling);
+      else login.insertBefore(el, login.firstChild);
+    }
+    return el;
+  }
+  async function load() {
+    var login = document.getElementById('login');
+    if (!login || login.classList.contains('hidden')) return;
+    var el = slot(); if (!el) return;
+    var S = SB();
+    if (!S.url || !S.key) { el.style.display = 'none'; return; }
+    try {
+      var r = await fetch(S.url + '/rest/v1/site_settings?select=value&key=eq.' + KEY, { headers: { apikey: S.key, Authorization: 'Bearer ' + S.key } });
+      var a = r.ok ? await r.json() : [];
+      var v = (a && a[0] && a[0].value) || {};
+      var txt = typeof v.announcement === 'string' ? v.announcement.trim() : '';
+      if (!txt) { el.style.display = 'none'; el.textContent = ''; return; }
+      try { if (sessionStorage.getItem('keroAnnX') === txt) { el.style.display = 'none'; el.textContent = ''; return; } } catch (e) {}
+      var bar = document.getElementById('keroAnnBar');
+      if (bar && bar.offsetParent && bar.style.display !== 'none') { el.style.display = 'none'; el.textContent = ''; return; }
+      el.textContent = txt;
+      el.style.display = 'block';
+    } catch (e) { el.style.display = 'none'; }
+  }
+  function init() { load(); setInterval(load, 60000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.__KERO_GUESTANN = { load: load };
+})();
+
+/* build 95 — the chat screen sits below the announcement banner, never under it */
+(function () {
+  if (typeof document === 'undefined') return;
+  function style() {
+    if (document.getElementById('keroAnnHcss')) return;
+    var s = document.createElement('style');
+    s.id = 'keroAnnHcss';
+    s.textContent = 'html{--keroAnnH:0px}' +
+      '#chatView{top:var(--keroAnnH,0px)!important;height:calc(100dvh - var(--keroAnnH,0px))!important}' +
+      '#chatView .chatTop{position:relative;z-index:2}' +
+      '#pdfHint{position:relative;z-index:1}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function sync() {
+    var bar = document.getElementById('keroAnnBar');
+    var h = 0;
+    try { if (bar && bar.offsetParent && bar.style.display !== 'none') h = Math.round(bar.getBoundingClientRect().height); } catch (e) {}
+    try { document.documentElement.style.setProperty('--keroAnnH', h + 'px'); } catch (e) {}
+  }
+  function boot() {
+    style(); sync();
+    try { window.addEventListener('resize', sync); } catch (e) {}
+    try {
+      var mo = new MutationObserver(sync);
+      mo.observe(document.body, { childList: true, subtree: false, attributes: true, attributeFilter: ['style', 'class'] });
+      var bar = document.getElementById('keroAnnBar');
+      if (bar) mo.observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
+    } catch (e) {}
+    var n = 0, iv = setInterval(function () { sync(); if (++n > 20) clearInterval(iv); }, 500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.__KERO_ANNH = { sync: sync };
 })();
 
 (function () {
@@ -26108,7 +26432,7 @@ var P = {
 var APPLY = function () {
 Object.keys(P).forEach(function (S) {
   var R = (typeof REVQ !== 'undefined' && REVQ[S]) ? REVQ[S] : null;
-  if (!R) { console.log('lenfix1: no subject ' + S); return; }
+  if (!R) { return; }
   var ok = 0, miss = [];
   var NORM = function (t) { return String(t || '').replace(/[^؀-ۿ0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
   Object.keys(P[S]).forEach(function (LT) {
@@ -26152,7 +26476,6 @@ Object.keys(P).forEach(function (S) {
       ok++;
     });
   });
-  console.log('lenfix1 ' + S + ': applied ' + ok + ' missed ' + miss.length + (miss.length ? ' :: ' + miss.join(' | ') : ''));
 });
 };
 var AP = {'التاريخ':1,'اللغة الإنجليزية':1,'الفيزياء':1,'الرياضيات':1};
@@ -26187,7 +26510,6 @@ Object.keys(AP).forEach(function (S) {
       fixed++;
     });
   });
-  console.log('autopad ' + S + ' balanced ' + fixed + ' numeric-skip ' + skipN + ' no-fit ' + skipNo);
 });
 };
 APPLY(); setTimeout(function(){APPLY();AUTOPAD();}, 1200); setTimeout(function(){APPLY();AUTOPAD();}, 2600);
