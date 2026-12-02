@@ -6813,6 +6813,10 @@ ADDE(S, T13, [
     var mine = String((it && it.mine) || '');
     var pts = (it && it.pts && it.pts.length) ? it.pts.slice() : [];
     if (!mine.trim()) return { hit: [], miss: pts, empty: true };
+    if (window.__KERO_AR && window.__KERO_AR.check) {
+      var r87 = window.__KERO_AR.check(mine, pts);
+      return { hit: r87.hit, miss: r87.miss, empty: false };
+    }
     var hit = [], miss = [];
     pts.forEach(function (pt) {
       var words = String(pt).replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 3; });
@@ -10625,13 +10629,27 @@ ADDE(S, T13, [
     setLocal(v);
     var u = uid(), t = await token();
     if (!u || !t) return false;
+    var base = SB().url + '/rest/v1/';
+    var H = { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
+    var row = { user_id: u, day: today(), tasks: v.tasks, updated_at: new Date().toISOString() };
     try {
-      var r = await fetch(SB().url + '/rest/v1/plans?on_conflict=user_id,day', {
+      var r = await fetch(base + 'plans?on_conflict=user_id,day', {
         method: 'POST',
         headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-        body: JSON.stringify([{ user_id: u, day: today(), tasks: v.tasks, updated_at: new Date().toISOString() }])
+        body: JSON.stringify([row])
       });
-      return r.ok;
+      if (r.ok) return true;
+    } catch (e) {}
+    // build 86: if the upsert is refused (no unique (user_id, day) on the table), update first, then insert
+    try {
+      var p = await fetch(base + 'plans?user_id=eq.' + encodeURIComponent(u) + '&day=eq.' + today(), {
+        method: 'PATCH',
+        headers: { apikey: SB().key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ tasks: v.tasks, updated_at: row.updated_at })
+      });
+      if (p.ok) { var a = null; try { a = await p.json(); } catch (e2) { a = null; } if (a && a.length) return true; }
+      var i = await fetch(base + 'plans', { method: 'POST', headers: H, body: JSON.stringify([row]) });
+      return i.ok;
     } catch (e) { return false; }
   }
 
@@ -10800,6 +10818,7 @@ ADDE(S, T13, [
   }
   // key-point matching, the same rule the essay exams are graded with
   function keyHits(mine, pts) {
+    if (window.__KERO_AR && window.__KERO_AR.check) return window.__KERO_AR.check(mine, pts);
     var txt = String(mine || ''), hit = [], miss = [];
     (pts || []).forEach(function (pt) {
       var words = String(pt).replace(/[^\u0600-\u06FFA-Za-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 3; });
@@ -14904,6 +14923,15 @@ var L = REVQ[S].lessons[i];
       out = out.filter(function (o) { return al.indexOf(o.s) >= 0; });
       window.__KERO67_LASTPOOL = out.map(function (o) { return o.s; });
     }
+    // build 87: questions from lessons he has actually taken win
+    try {
+      var A = window.__KERO_AR;
+      if (A && A.taken) {
+        var TM = A.taken();
+        var mineL = out.filter(function (o) { return A.isTaken(TM, o.t); });
+        if (mineL.length >= 5) out = mineL;
+      }
+    } catch (e) {}
     return out;
   }
   function seedOf(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000000007; return h; }
@@ -14920,6 +14948,20 @@ var L = REVQ[S].lessons[i];
   }
   function streak() {
     var st = get('keroDaily', { last: '', n: 0, best: 0 });
+    if (!(st.n | 0)) {
+      try {
+        var raw = localStorage.getItem(window.keroKey ? keroKey('keroStreak') : 'keroStreak');
+        if (!raw) { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^keroStreak:/.test(k)) { raw = localStorage.getItem(k); break; } } }
+        var j = JSON.parse(raw || 'null');
+        if (j && j.days) {
+          var key = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+          var n = 0, d = new Date();
+          if (!j.days[key(d)]) d.setDate(d.getDate() - 1);
+          while (j.days[key(d)]) { n++; d.setDate(d.getDate() - 1); }
+          if (n > 0) st = { last: st.last, n: n, best: Math.max(n, st.best | 0) };
+        }
+      } catch (e) {}
+    }
     return st;
   }
   function finishStreak(passed) {
@@ -14948,7 +14990,7 @@ var L = REVQ[S].lessons[i];
     var qs = pickDaily();
     var o = overlay();
     if (!qs.length) { o.innerHTML = '<div class="dn">مكتبة الأسئلة لسه بتتحمل، جرّب تاني بعد شوية.</div>'; o.style.display = 'flex'; return; }
-    var i = 0, score = 0;
+    var i = 0, score = 0, ans = [];
     function q() {
       var x = qs[i];
       var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b style="font-size:15px">تحدي اليوم</b><button class="dclose" type="button">إغلاق</button></div>' +
@@ -14961,6 +15003,7 @@ var L = REVQ[S].lessons[i];
         b.onclick = function () {
           var ci = b.getAttribute('data-i') | 0, ok = ci === x.a;
           if (ok) score++;
+          ans.push({ q: x.q, c: x.c, a: x.a, ci: ci, why: x.why || '', t: x.t || '', s: x.s || '', ok: ok });
           Array.prototype.forEach.call(o.querySelectorAll('button.dc'), function (bb) {
             var bi = bb.getAttribute('data-i') | 0;
             if (bi === x.a) bb.classList.add('ok');
@@ -14980,17 +15023,46 @@ var L = REVQ[S].lessons[i];
             else {
               var passed = score >= 3;
               var st = finishStreak(passed);
-              o.innerHTML = '<div style="margin:auto;text-align:center"><div style="font-size:42px">' + (passed ? '🎉' : '💪') + '</div>' +
-                '<h3 style="margin:10px 0">' + score + ' من ' + qs.length + '</h3>' +
+              var rev = ans.map(function (r, idx) {
+                return '<div class="r"><div class="q">' + (idx + 1) + '. ' + esc(r.q) + '</div>' +
+                  '<div class="mine' + (r.ok ? ' ok' : '') + '">إجابتك: ' + esc(r.c[r.ci]) + (r.ok ? ' ✔' : ' ✖') + '</div>' +
+                  (r.ok ? '' : '<div class="right">الصح: ' + esc(r.c[r.a]) + '</div>') +
+                  (r.why ? '<div class="why">' + esc(r.why) + '</div>' : '') +
+                  '<div class="src">' + esc((r.s ? r.s + ' • ' : '') + (r.t || '')) + '</div></div>';
+              }).join('');
+              o.innerHTML = '<div style="margin:auto;max-width:440px;text-align:center;width:100%"><div style="font-size:38px">' + (passed ? '🎉' : '💪') + '</div>' +
+                '<h3 style="margin:8px 0">' + score + ' من ' + qs.length + '</h3>' +
                 '<p style="color:#c9bfc0;font-size:14px">' + (passed ? 'تمام! كمل بكرة وعشان تكبّر سلسلة التحدي.' : 'محتاج 3 صح على الأقل عشان سلسلة التحدي تكمل. جرّب تاني بكرة.') + '</p>' +
                 '<p style="color:#3ddc84;font-size:14px;font-weight:bold">🔥 سلسلة التحدي: ' + st.n + ' يوم</p>' +
-                '<button class="dclose" type="button">إغلاق</button></div>';
+                '<div class="keroChalRev">' + rev + '</div>' +
+                '<button class="dclose" type="button" style="width:100%">إغلاق</button></div>';
               o.querySelector('.dclose').onclick = function () { o.style.display = 'none'; paintCard(); };
             }
           };
           o.appendChild(nb);
         };
       });
+    }
+    // build 87: say it before he starts when a question comes from a lesson he has not taken
+    var fresh = [];
+    try {
+      var A2 = window.__KERO_AR;
+      if (A2 && A2.taken) {
+        var TM2 = A2.taken();
+        fresh = qs.filter(function (x) { return !A2.isTaken(TM2, x.t); });
+      }
+    } catch (e) {}
+    if (fresh.length) {
+      var names = fresh.map(function (x) { return (x.s ? x.s + ' — ' : '') + (x.t || 'درس'); });
+      o.innerHTML = '<div style="margin:auto;max-width:420px;text-align:right;padding:4px;width:100%">' +
+        '<b style="font-size:15px">تحدي اليوم</b>' +
+        '<div class="keroChalNote">' + fresh.length + ' من أسئلة النهاردة من دروس لسه مخدتهاش:<br>' + names.slice(0, 5).map(esc).join('<br>') + '</div>' +
+        '<button class="dclose" type="button" id="keroChalGo" style="width:100%">ابدأ برضه</button>' +
+        '<button class="dclose" type="button" id="keroChalNo" style="width:100%;margin-top:8px;background:#1b1817;color:#ddd">إلغاء</button></div>';
+      o.style.display = 'flex';
+      o.querySelector('#keroChalGo').onclick = function () { q(); };
+      o.querySelector('#keroChalNo').onclick = function () { o.style.display = 'none'; paintCard(); };
+      return;
     }
     q();
     o.style.display = 'flex';
@@ -22501,8 +22573,11 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   if (typeof document === 'undefined') return;
 
   var KEEP = [/إزاي تستخدم الموقع/, /^🏠 المكتبة$/, /^💬 المحادثة$/, /^📚 الكتب$/, /تقييمي/, /^👤 حسابي$/,
-    /تسجيل الخروج/, /مؤقّت الدراسة/, /اللوحة/, /إضافة ملخص/, /إضافة كتب/, /استيراد أسئلة/];
+    /تسجيل الخروج/, /مؤقّت الدراسة/, /اللوحة/, /إضافة ملخص/, /إضافة كتب/, /استيراد أسئلة/,
+    /الملخصات/, /^❓ أسئلة$/, /غلطاتي/, /لوحة الشرف/, /تقرير الأسبوع/, /شهاداتي/, /مقترحات/,
+    /الامتحانات اللي عملتها/, /دفتر ملاحظاتي/];
   var ORDER = [/إزاي تستخدم الموقع/, /^👤 حسابي$/, /^🏠 المكتبة$/, /^💬 المحادثة$/, /^📚 الكتب/, /تقييمي/,
+    /الملخصات/, /^❓ أسئلة$/, /غلطاتي/, /الامتحانات اللي عملتها/, /دفتر ملاحظاتي/, /لوحة الشرف/, /شهاداتي/, /تقرير الأسبوع/, /مقترحات/,
     /مؤقّت الدراسة/, /اللوحة/, /إضافة ملخص/, /إضافة كتب/, /استيراد أسئلة/, /تسجيل الخروج/];
   function signed() { try { return !!localStorage.getItem('keroAuthUid'); } catch (e) { return false; } }
 
@@ -22710,8 +22785,10 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var okOrder = true;
     for (var i = 0; i < seq.length; i++) { if (app.children[i] !== seq[i]) { okOrder = false; break; } }
     if (!okOrder) {
+      var anchor = app.firstElementChild;
+      if (anchor && anchor.id === 'keroBack') anchor = anchor.nextElementSibling;
       for (var j = seq.length - 1; j >= 0; j--) {
-        if (seq[j].parentNode === app) app.insertBefore(seq[j], app.firstElementChild);
+        if (seq[j].parentNode === app) app.insertBefore(seq[j], anchor);
       }
     }
     var lib = q('lib');
@@ -22914,18 +22991,36 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     }
     return Math.round(t);
   }
+  function studyStreak() {
+    var raw = null;
+    try {
+      raw = localStorage.getItem(window.keroKey ? keroKey('keroStreak') : 'keroStreak');
+      if (!raw) { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^keroStreak:/.test(k)) { raw = localStorage.getItem(k); break; } } }
+    } catch (e) { return 0; }
+    try {
+      var j = JSON.parse(raw || 'null');
+      if (!j || !j.days) return 0;
+      var key = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+      var n = 0, d = new Date();
+      if (!j.days[key(d)]) d.setDate(d.getDate() - 1);
+      while (j.days[key(d)]) { n++; d.setDate(d.getDate() - 1); }
+      return n;
+    } catch (e) { return 0; }
+  }
   function streak() {
-    var v = null;
-    try { v = localStorage.getItem('keroStreak'); } catch (e) { return 0; }
-    if (v == null) return 0;
-    try { var j = JSON.parse(v); if (typeof j === 'number') return j; if (j && typeof j === 'object') return num(j.n || j.days || j.count || 0); } catch (e) {}
-    return num(v);
+    var v = null, out = 0;
+    try { v = localStorage.getItem('keroStreak'); } catch (e) { v = null; }
+    if (v != null) {
+      try { var j = JSON.parse(v); if (typeof j === 'number') out = j; else if (j && typeof j === 'object') out = num(j.n || j.days || j.count || 0); } catch (e) { out = num(v); }
+    }
+    return Math.max(out | 0, studyStreak());
   }
   function lessons() {
     try {
       var v = (window.__KERO_STATS && __KERO_STATS.all && __KERO_STATS.all().verify) || [];
       var seen = {};
       v.forEach(function (x) { if (x && (x.lt || x.subj)) seen[(x.subj || '') + '|' + (x.lt || '')] = 1; });
+      hist().forEach(function (e) { if (e && e.kind === 'lesson' && (e.lt || e.subj)) seen[(e.subj || '') + '|' + (e.lt || '')] = 1; });
       return Object.keys(seen).length;
     } catch (e) { return 0; }
   }
@@ -22966,8 +23061,13 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         }).join('');
     var prog = '<div style="font-size:13px;color:var(--accent);font-weight:bold;margin:18px 0 6px">تقدمي</div>' +
       '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:13px;color:var(--muted)">دروس خلصتها</span><b style="font-size:13px;color:var(--text)">' + lessons() + '</b></div>' +
-      '<div style="display:flex;justify-content:space-between;padding:9px 0"><span style="font-size:13px;color:var(--muted)">شهاداتي</span><b style="font-size:13px;color:var(--text)">' + certs() + '</b></div>';
+      '<div id="keroCertsRow" role="button" tabindex="0" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;cursor:pointer"><span style="font-size:13px;color:var(--muted)">شهاداتي <span style="color:var(--accent)">‹</span></span><b style="font-size:13px;color:var(--text)">' + certs() + '</b></div>';
     box.innerHTML = head + big + prog;
+    var cr = box.querySelector('#keroCertsRow');
+    if (cr) {
+      cr.onclick = function (e) { e.preventDefault(); try { if (window.__KERO_CERT && __KERO_CERT.open) window.__KERO_CERT.open(); } catch (er) {} };
+      cr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') cr.click(); };
+    }
   }
 
   function editPage() {
@@ -23389,6 +23489,452 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   setTimeout(boot, 900);
   setTimeout(boot, 2400);
   setInterval(paint, 500);
+})();
+
+// build 84: the admin dashboard is its own page, not a card sitting inside the student home.
+// Three rules, each enforced on its own so no single miss can leak it:
+//   1. #dashCard is display:none by CSS unless body carries .keroDashOn.
+//   2. It is shown only through __KERO_DASH.show(), which is what the admin-only drawer entry
+//      calls; that path adds .keroDashOn and hides the home cards, and the page gets its own
+//      back button.
+//   3. A session that is not an admin never keeps the markup at all: the node is removed, and
+//      if anything recreates it, it is removed again.
+(function () {
+  var CARDS = ['lib', 'sums', 'quiz', 'acct', 'examsCard', 'myExamsCard', 'booksCard',
+    'mistakesCard', 'evalCard', 'suggCard', 'notesCard', 'boardCard', 'bkOnlyCard'];
+
+  var CSS = '' +
+    '#dashCard{display:none!important}' +
+    'body.keroDashOn #dashCard{display:block!important}' +
+    'body.keroDashOn #' + CARDS.join(',body.keroDashOn #') + '{display:none!important}' +
+    // whatever else the home page is built from, only the dashboard is on screen while it is open
+    'body.keroDashOn #app>*:not(#dashCard){display:none!important}' +
+    '#keroDashBack{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--panel);' +
+    'border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:11px 12px;' +
+    'font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;margin:0 0 12px}';
+
+  function style() {
+    if (document.getElementById('keroDashFix84')) return;
+    var s = document.createElement('style'); s.id = 'keroDashFix84'; s.textContent = CSS;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  // a non-admin session keeps the node but never keeps any of its content: the tiles and the
+  // data are built into #dashBody, so emptying it leaves nothing admin-related in the document.
+  function blank() {
+    var body = document.getElementById('dashBody');
+    if (body) body.innerHTML = '';
+    var c = document.getElementById('dashCard');
+    if (c) c.classList.add('hidden');
+  }
+  function back() {
+    var c = document.getElementById('dashCard');
+    if (c && !document.getElementById('keroDashBack')) {
+      var b = document.createElement('button');
+      b.id = 'keroDashBack'; b.type = 'button'; b.textContent = '→ رجوع للرئيسية';
+      b.onclick = function (ev) {
+        ev.preventDefault();
+        document.body.classList.remove('keroDashOn');
+        try { if (window.__KERO_PAGES && window.__KERO_PAGES.show) window.__KERO_PAGES.show('lib'); } catch (e) {}
+        try { window.scrollTo(0, 0); } catch (e) {}
+      };
+      c.insertBefore(b, c.firstChild);
+    }
+  }
+  function boot() {
+    style();
+    var d = window.__KERO_DASH;
+    if (d && !d.__homeGuard) {
+      d.__homeGuard = 1;
+      var orig = d.show;
+      d.show = function () {
+        document.body.classList.add('keroDashOn');
+        var r = orig.apply(this, arguments);
+        back();
+        return r;
+      };
+    }
+    // the markup never stays in a non-admin document
+    try {
+      if (d && typeof d.isAdmin === 'function') {
+        d.isAdmin().then(function (ok) { if (!ok) blank(); }).catch(blank);
+      } else {
+        setTimeout(blank, 3000);
+      }
+    } catch (e) {}
+  }
+  // safety net: if the dashboard card is ever put back on the home page, hide it again
+  setInterval(function () {
+    if (document.body.classList.contains('keroDashOn')) return;
+    var c = document.getElementById('dashCard');
+    if (!c) return;
+    if (!c.classList.contains('hidden')) c.classList.add('hidden');
+    var body = document.getElementById('dashBody');
+    if (body && body.children.length) body.innerHTML = '';
+  }, 600);
+
+  window.__KERO_DASHFIX = { blank: blank, back: back };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 1800); });
+  else setTimeout(boot, 1800);
+  setTimeout(boot, 4000);
+})();
+
+// build 85: the dashboard lives on its own page now (admin.html). The drawer entry opens that
+// page instead of revealing anything inside the app, so there is no admin view inside the
+// student app at all. The entry itself is still only added for an admin by dashboard.js.
+(function () {
+  function wire() {
+    var b = document.getElementById('keroDrawerDash');
+    if (!b || b.__keroLink85) return;
+    b.__keroLink85 = 1;
+    b.onclick = function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      try { window.location.href = '/admin.html'; } catch (e) {}
+    };
+  }
+  function boot() {
+    wire();
+    try {
+      var dr = document.getElementById('keroDrawer');
+      if (dr && !dr.__keroLink85Obs) {
+        dr.__keroLink85Obs = 1;
+        new MutationObserver(wire).observe(dr, { childList: true });
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 2000); });
+  else setTimeout(boot, 2000);
+  setTimeout(boot, 5000);
+  setInterval(wire, 1500);
+})();
+
+// build 86: the QA pass. One back control per screen, المكتبة/الكتب as real pages (the home
+// furniture hides as soon as a page is open), a readable desktop column, full-width auth
+// fields, the drawer doors the guide promises, a placeholder for خطة النهاردة so the home
+// page does not jump, and the small styling corrections (timer chips, ورقي theme).
+(function () {
+  if (typeof document === 'undefined') return;
+  function q(id) { return document.getElementById(id); }
+  function style(id, css) {
+    if (q(id)) return;
+    var s = document.createElement('style');
+    s.id = id; s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  var CSS = '' +
+    // auth fields were 182px wide: only text/tel had the width rule
+    'input[type=email],input[type=password],input[type=number]{width:100%;max-width:100%;box-sizing:border-box}' +
+    // one page column that uses the screen, and chat lines that stay readable
+    '@media (min-width:1000px){.wrap{max-width:1040px!important}}' +
+    '.m{max-width:min(680px,88%)!important}' +
+    'header button,#topacct button,#themeMenu button{flex:0 0 auto!important;white-space:nowrap}' +
+    // a page is a page: the home furniture goes away
+    'body:not(.keroHome) #hello,body:not(.keroHome) .keroPickCard,body:not(.keroHome) #keroPlanCard,body:not(.keroHome) #keroDaily{display:none!important}' +
+    'body.keroHome #keroBack{display:none!important}' +
+    // خطة النهاردة placeholder
+    'body{padding-bottom:96px}' +
+    '#keroPlanCard.kero86Skel{min-height:152px}' +
+    '.kero86Sk{height:12px;border-radius:6px;background:rgba(63,185,80,.16);margin:9px 0}' +
+    '@keyframes kero86Pulse{0%{opacity:.45}50%{opacity:.85}100%{opacity:.45}}' +
+    '.kero86Sk{animation:kero86Pulse 1.1s ease-in-out infinite}' +
+    // timer: the chips and «ضبط» must not both be gold
+    '#keroTmSet{min-width:66px!important;border-radius:11px!important;font-weight:800!important}' +
+    '#keroTmPick button[data-m].on{background:transparent!important;color:var(--accent)!important;border-color:var(--accent)!important;font-weight:700!important}' +
+    '#keroTimerCard .tmPick{flex-wrap:wrap!important;overflow:visible!important}' +
+    'body[data-theme=paper] #keroTimerCard .tmPick button,body[data-theme=paper] #keroTimerCard .tmPick input{background:#fff!important;color:#15161a!important;border-color:#e4e2da!important}' +
+    'body[data-theme=paper] #keroTimerCard .tmPick button.on{background:transparent!important;color:var(--accent)!important;border-color:var(--accent)!important}' +
+    // ورقي theme: floating chrome follows the theme
+    'body[data-theme=paper] header{background:#f1efe8!important;color:#15161a!important;border-bottom-color:#e4e2da!important}' +
+    'body[data-theme=paper] header h1,body[data-theme=paper] header p{color:#15161a!important}' +
+    'body[data-theme=paper] #keroBackPill,body[data-theme=paper] #keroChatFab,body[data-theme=paper] #keroMenuBtn{background:#fff!important;color:#15161a!important;border-color:#e4e2da!important;box-shadow:0 6px 18px rgba(20,18,14,.14)!important}' +
+    'body[data-theme=paper] #keroDrawer{background:#fff!important;border-color:#e4e2da!important}' +
+    'body[data-theme=paper] #keroDrawer button.dr{background:#fff!important;color:#15161a!important;border-color:#e4e2da!important}' +
+    'body[data-theme=paper] #keroScrim{background:rgba(30,28,24,.35)!important}';
+
+  function readOpen() { return !!q('keroRead'); }
+  function closeReader() {
+    var o = q('keroRead');
+    if (!o) return;
+    var b = o.querySelector('.keroReadTop button');
+    if (b) { try { b.click(); return; } catch (e) {} }
+    try { o.parentNode.removeChild(o); } catch (e) {}
+    try { document.body.style.overflow = ''; } catch (e) {}
+  }
+  function pageBackVisible() {
+    var b = q('keroBack');
+    return !!b && b.style.display !== 'none' && b.offsetParent !== null;
+  }
+  function overlayOpen() {
+    var a = ['examOv', 'keroPromoOv', 'keroCertPage', 'keroSuggPage', 'keroTimerPage', 'keroRead'];
+    for (var i = 0; i < a.length; i++) {
+      var e = q(a[i]);
+      if (e && !e.classList.contains('hidden') && e.style.display !== 'none' && e.offsetParent !== null) return true;
+    }
+    return false;
+  }
+
+  // one back control: the floating pill only when the page has no back of its own
+  function sync() {
+    var pb = q('keroBack'), pill = q('keroBackPill'), r = readOpen();
+    if (pb && r && pb.style.display !== 'none') { pb.setAttribute('data-q86', '1'); pb.style.display = 'none'; }
+    else if (pb && pb.getAttribute('data-q86') === '1' && !r) { pb.style.display = 'block'; pb.removeAttribute('data-q86'); }
+    if (pill) {
+      var hide = r || overlayOpen() || pageBackVisible();
+      if (hide) { if (pill.style.display !== 'none') { pill.setAttribute('data-q86', '1'); pill.style.display = 'none'; } }
+      else if (pill.getAttribute('data-q86') === '1') { pill.style.display = 'block'; pill.removeAttribute('data-q86'); }
+    }
+    var lib = q('lib');
+    var libOn = !!lib && !lib.classList.contains('hidden') && lib.style.display !== 'none';
+    if (pb && libOn && pb.style.display === 'none') pb.style.display = 'block';
+    // home order is fixed: greeting, picker, خطة النهاردة, تحدي اليوم
+    if (document.body.classList.contains('keroHome')) {
+      var app0 = q('app');
+      var pick0 = q('subjBtn');
+      var seq0 = [q('hello'), pick0 ? pick0.closest('.card') : null, q('keroPlanCard'), q('keroDaily')].filter(Boolean);
+      if (app0 && seq0.length) {
+        var ok0 = true;
+        for (var i0 = 0; i0 < seq0.length; i0++) if (app0.children[i0] !== seq0[i0]) { ok0 = false; break; }
+        if (!ok0) for (var j0 = seq0.length - 1; j0 >= 0; j0--) app0.insertBefore(seq0[j0], app0.firstElementChild);
+      }
+    }
+    var pc = q('keroPlanCard');
+    if (pc && pc.className.indexOf('kero86Skel') >= 0 && (q('keroPlanAi') || q('keroPlanInput'))) pc.className = pc.className.replace('kero86Skel', '');
+    if (pb && pb.style.display !== 'none' && pb.parentNode && pb.parentNode.id === 'app' && pb.parentNode.firstElementChild !== pb) {
+      pb.parentNode.insertBefore(pb, pb.parentNode.firstElementChild);
+    }
+  }
+
+  // خطة النهاردة arrives 3-4s late; reserve its space so the home page does not jump
+  function planSkel() {
+    if (q('keroPlanCard')) return;
+    var c = document.createElement('div');
+    c.id = 'keroPlanCard';
+    c.className = 'kero86Skel';
+    c.style.cssText = 'background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.4);border-radius:14px;padding:12px;margin:0 0 12px;direction:rtl';
+    c.innerHTML = '<div style="font-size:13px;color:#3fb950;font-weight:bold;margin-bottom:8px">📋 خطة النهاردة</div>' +
+      '<div class="kero86Sk"></div><div class="kero86Sk" style="width:72%"></div><div class="kero86Sk" style="width:48%"></div>';
+    var st = q('keroStudyCard'), app = q('app');
+    if (st && st.parentNode) st.parentNode.insertBefore(c, st.nextSibling);
+    else if (app) app.appendChild(c);
+  }
+
+  function bindBack() {
+    var b = q('keroBack');
+    if (!b || b.__q86) return;
+    b.__q86 = 1;
+    b.onclick = function (ev) {
+      ev.preventDefault();
+      try { if (window.__KERO_NAV && window.__KERO_NAV.home) window.__KERO_NAV.home(true); } catch (e) {}
+      b.style.display = 'none';
+    };
+  }
+
+  function boot() {
+    style('kero86Css', CSS);
+    planSkel();
+    bindBack();
+    sync();
+    setInterval(function () { try { sync(); } catch (e) {} try { bindBack(); } catch (e) {} }, 300);
+    setTimeout(function () {
+      var c = q('keroPlanCard');
+      if (c && c.querySelector('.kero86Sk')) { try { c.parentNode.removeChild(c); } catch (e) {} }
+    }, 15000);
+    // the reader yields to anything that navigates
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#keroMenuBtn') || t.closest('#keroDrawer button.dr') || t.closest('#keroBackPill') ||
+          t.closest('#keroBack') || t.closest('#app nav button') || t.closest('#keroChatFab')) {
+        closeReader();
+      }
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+// build 87: essay answers are judged by meaning, not by the exact words of the rubric, and the
+// daily challenge now says which lesson each question comes from, prefers lessons he has taken,
+// and ends with the same review the lesson quiz has.
+(function () {
+  if (typeof document === 'undefined') return;
+
+  // ---------- Arabic words: normalise, strip affixes, compare skeletons ----------
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[^\u0621-\u064A0-9A-Za-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+      .trim();
+  }
+  var PRE = ['وال', 'بال', 'كال', 'فال', 'ال', 'و', 'ف', 'ب', 'ك', 'ل'];
+  var SUF = ['ات', 'ون', 'ين', 'ان', 'ها', 'هم', 'هن', 'نا', 'كم', 'كن', 'ه', 'ي', 'ا', 'ت', 'ك'];
+  function strip(w) {
+    w = norm(w);
+    for (var pass = 0; pass < 2; pass++) {
+      var cut = false;
+      for (var i = 0; i < PRE.length; i++) {
+        if (w.length > PRE[i].length + 2 && w.indexOf(PRE[i]) === 0) { w = w.slice(PRE[i].length); cut = true; break; }
+      }
+      if (!cut) break;
+    }
+    for (var j = 0; j < SUF.length; j++) {
+      if (w.length > SUF[j].length + 2 && w.slice(-SUF[j].length) === SUF[j]) { w = w.slice(0, -SUF[j].length); break; }
+    }
+    return w;
+  }
+  // مطروح -> طرح، بنطرح -> طرح، مجموع -> جمع، بنجمع -> جمع
+  function skel(w) { return strip(w).replace(/[اوي]/g, ''); }
+
+  function tokens(txt) {
+    var out = [], ws = norm(txt).split(' ').filter(Boolean);
+    ws.forEach(function (w) {
+      if (w.length < 3) return;
+      out.push(w);
+      var s = strip(w); if (s.length >= 3) out.push(s);
+      var k = skel(w); if (k.length >= 3) out.push(k);
+    });
+    return out;
+  }
+  function same(a, b) {
+    if (a === b) return true;
+    if (a.length >= 3 && b.length >= 3 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true;
+    return false;
+  }
+  function pointHit(toks, point) {
+    var ws = norm(point).split(' ').filter(function (w) { return w.length > 2; });
+    if (!ws.length) return false;
+    var found = 0;
+    ws.forEach(function (w) {
+      var forms = [w, strip(w), skel(w)].filter(function (x) { return x.length >= 3; });
+      for (var i = 0; i < forms.length; i++) {
+        for (var j = 0; j < toks.length; j++) { if (same(forms[i], toks[j])) { found++; return; } }
+      }
+    });
+    var need = ws.length === 1 ? 1 : Math.max(2, Math.ceil(ws.length * 0.5));
+    return found >= need;
+  }
+  function check(mine, pts) {
+    var toks = tokens(mine || ''), hit = [], miss = [];
+    (pts || []).forEach(function (pt) { if (pointHit(toks, pt)) hit.push(pt); else miss.push(pt); });
+    return { hit: hit, miss: miss };
+  }
+
+  // ---------- which lessons has he actually taken ----------
+  function taken() {
+    var m = {};
+    try {
+      var list = (window.__KERO_HIST && window.__KERO_HIST.list ? window.__KERO_HIST.list() : []) || [];
+      list.forEach(function (e) {
+        if (!e) return;
+        var lt = e.lt || e.lesson || '';
+        if (lt) m[skel(lt)] = 1;
+      });
+    } catch (e) {}
+    return m;
+  }
+  function isTaken(map, title) { var k = skel(title || ''); return !!(k && (map[k] || map[strip(title || '')])); }
+
+  window.__KERO_AR = { norm: norm, strip: strip, skel: skel, check: check, pointHit: pointHit, taken: taken, isTaken: isTaken };
+
+  // ---------- readable placeholders ----------
+  var CSS = '' +
+    'textarea::placeholder,input::placeholder{color:#a9a2a0!important;opacity:1!important}' +
+    'body[data-theme=paper] textarea::placeholder,body[data-theme=paper] input::placeholder{color:#6b6d78!important}' +
+    '.keroChalRev{max-height:46vh;overflow:auto;text-align:right;margin:12px 0;padding:0 2px}' +
+    '.keroChalRev .r{border:1px solid #2f2a29;border-radius:12px;padding:10px;margin:0 0 8px;background:#141212}' +
+    '.keroChalRev .q{font-size:13.5px;color:#eee;margin-bottom:6px;line-height:1.8}' +
+    '.keroChalRev .mine{font-size:13px;color:#ff9a7a;margin-bottom:4px}' +
+    '.keroChalRev .mine.ok{color:#3ddc84}' +
+    '.keroChalRev .right{font-size:13px;color:#3ddc84;margin-bottom:4px}' +
+    '.keroChalRev .why{font-size:12.5px;color:#c9bfc0;line-height:1.8}' +
+    '.keroChalRev .src{font-size:11.5px;color:#8d8481;margin-top:4px}' +
+    '.keroChalNote{border:1px solid #6b5320;background:rgba(240,178,50,.08);border-radius:12px;padding:10px;margin:10px 0;font-size:13px;color:#f0b232;line-height:1.9}';
+  // ---------- a lesson you can keep: print/save as PDF, or download an .html copy ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function lessonDoc(o) {
+    var t = o.querySelector('.keroReadT');
+    var art = o.querySelector('.keroReadArt');
+    var title = (t && t.textContent || 'الدرس').trim();
+    return '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
+      '<style>body{font-family:"Cairo","Noto Kufi Arabic",Tahoma,sans-serif;line-height:1.95;padding:18px;max-width:760px;margin:auto;color:#15161a;background:#fff}' +
+      'h1{font-size:20px;margin:0 0 14px}img,table{max-width:100%}details{margin:8px 0}summary{font-weight:bold}' +
+      '.keroReadActs,.keroReadTop{display:none}</style></head><body><h1>' + esc(title) + '</h1>' +
+      (art ? art.innerHTML : '') + '</body></html>';
+  }
+  function saveFile(name, html) {
+    try {
+      var b = new Blob([html], { type: 'text/html;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      return true;
+    } catch (e) { return false; }
+  }
+  function printDoc(html) {
+    try {
+      var f = document.createElement('iframe');
+      f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:fixed;left:-9999px;top:0;width:820px;height:1000px;border:0';
+      document.body.appendChild(f);
+      f.onload = function () {
+        setTimeout(function () {
+          try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
+          setTimeout(function () { try { f.remove(); } catch (e) {} }, 2000);
+        }, 120);
+      };
+      f.srcdoc = html;
+      return true;
+    } catch (e) { return false; }
+  }
+  function dlSheet(o) {
+    var old = document.getElementById('keroDlSheet');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'keroDlSheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="background:var(--panel,#16151a);border:1px solid var(--border,#2f2a29);border-radius:18px 18px 0 0;width:100%;max-width:480px;padding:16px 14px 22px;direction:rtl">' +
+      '<div style="font-size:15px;font-weight:bold;color:var(--text,#eee);margin:0 0 4px">تنزيل الدرس</div>' +
+      '<div style="font-size:12.5px;color:var(--muted,#a9a2a0);line-height:1.9;margin:0 0 12px">الملف بيطلع بكل اللي في الدرس، وتقدر تفتحه من غير نت.</div>' +
+      '<button type="button" id="keroDlPdf" style="display:block;width:100%;background:var(--accent,#f5b83d);color:#1a1616;border:0;border-radius:12px;padding:13px;font-family:inherit;font-size:14.5px;font-weight:bold;margin:0 0 8px;cursor:pointer">طباعة / حفظ PDF</button>' +
+      '<button type="button" id="keroDlHtml" style="display:block;width:100%;background:transparent;color:var(--text,#eee);border:1px solid var(--border,#2f2a29);border-radius:12px;padding:13px;font-family:inherit;font-size:14.5px;margin:0 0 8px;cursor:pointer">حفظ نسخة HTML</button>' +
+      '<button type="button" id="keroDlX" style="display:block;width:100%;background:transparent;color:var(--muted,#a9a2a0);border:0;padding:10px;font-family:inherit;font-size:13.5px;cursor:pointer">إلغاء</button>' +
+      '</div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target === d) d.remove(); });
+    d.querySelector('#keroDlX').onclick = function () { d.remove(); };
+    d.querySelector('#keroDlPdf').onclick = function () { var h = lessonDoc(o); d.remove(); printDoc(h); };
+    d.querySelector('#keroDlHtml').onclick = function () {
+      var h = lessonDoc(o);
+      var t = (o.querySelector('.keroReadT') || {}).textContent || 'lesson';
+      var name = String(t).trim().replace(/[^\u0600-\u06FFA-Za-z0-9]+/g, '-').slice(0, 40) || 'lesson';
+      var ok = saveFile(name + '.html', h);
+      d.remove();
+      if (!ok) alert('مش قادر أنزّل الملف على الجهاز ده.');
+    };
+  }
+  function addDlBtn() {
+    var o = document.getElementById('keroRead');
+    if (!o) return;
+    var top = o.querySelector('.keroReadTop');
+    if (!top || top.querySelector('#keroDlBtn')) return;
+    var b = document.createElement('button');
+    b.id = 'keroDlBtn'; b.type = 'button'; b.textContent = '⤓ تنزيل';
+    b.style.cssText = 'flex:none;background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:11px;padding:8px 12px;font-family:inherit;font-size:12.5px;font-weight:bold;cursor:pointer';
+    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); dlSheet(o); };
+    top.appendChild(b);
+  }
+  setInterval(function () { try { addDlBtn(); } catch (e) {} }, 600);
+
+  var st = document.createElement('style');
+  st.id = 'kero87Css'; st.textContent = CSS;
+  (document.head || document.documentElement).appendChild(st);
 })();
 
 (function () {
