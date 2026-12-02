@@ -134,8 +134,12 @@ module.exports = async (req, res) => {
 
   const FRIENDLY = 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.';
   const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite';
+  const firstUserText = String(((contents[contents.length - 1].parts || []).find(p => p && typeof p.text === 'string') || {}).text || '').trim();
+  const INTERNAL_CALL = subject === 'غلطاتي' || subject === 'تقييمي'
+    || /^(اكتب نفس الإجابة دي|قيّم إجابة الطالب|قيّم إجاب|قيّم|لخّص|استخرج|حلّل)/.test(firstUserText);
+  const isFirstTurn = contents.length === 1 && !INTERNAL_CALL;
   const reqBody = JSON.stringify({
-    systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, (typeof track === 'string' ? track.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : ''), contents.length === 1) }] },
+    systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, (typeof track === 'string' ? track.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : ''), isFirstTurn) }] },
     contents,
     generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 2048, temperature: 0.6 },
   });
@@ -170,6 +174,11 @@ module.exports = async (req, res) => {
   const cand = (data.candidates || [])[0] || {};
   const parts = (cand.content || {}).parts || [];
   let text = parts.map(p => p.text || '').join('').trim();
+  // Never let the opening greeting leak into an internal call (grading, Egyptian-Arabic rewrite, etc).
+  if (!isFirstTurn && text.startsWith('أنا مدرسك الذكي')) {
+    const dot = text.indexOf('.');
+    if (dot > -1 && dot < 120) text = text.slice(dot + 1).trim();
+  }
   // Output cut off by the token limit: drop the unfinished last sentence instead of showing it.
   if (!isExtract && cand.finishReason === 'MAX_TOKENS' && text) {
     const cut = Math.max(text.lastIndexOf('.'), text.lastIndexOf('؟'), text.lastIndexOf('!'), text.lastIndexOf('\n'), text.lastIndexOf('؛'));
