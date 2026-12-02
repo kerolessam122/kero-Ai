@@ -23075,7 +23075,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (hard) { HELD.forEach(detach); try { window.scrollTo(0, 0); } catch (e) {} }
   }
 
-  function unlock() {
+  function unlock(hard) {
     if (!signed()) return;
     root().classList.remove('keroGate');
     HELD.forEach(reattach);
@@ -23088,16 +23088,17 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
       OVL.forEach(restore);
       var dr = document.getElementById('keroDrawer');
-      if (dr) { dr.classList.add('off'); dr.classList.remove('on'); }
+      if (dr && hard) { dr.classList.add('off'); dr.classList.remove('on'); }
     } catch (e) {}
   }
 
   var t0 = Date.now(), lastSigned = null, booted = false;
   function sync(force) {
     var s = signed();
-    if (s === lastSigned && !force) return;
+    var changed = (s !== lastSigned);
+    if (!changed && !force) return;
     lastSigned = s;
-    if (s) unlock(); else lock(Date.now() - t0 > 700);
+    if (s) unlock(changed); else lock(Date.now() - t0 > 700);
   }
 
   function boot() {
