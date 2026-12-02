@@ -22593,6 +22593,52 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
 
   // ---------- صفحة حسابي: the four tools as buttons, each opening its own page ----------
+  var HIST = [], CUR = null, SUPPRESS = false;
+  function lab(b) { return (b.textContent || '').trim().replace(/\s+/g, ' '); }
+  function drawerBtnByLabel(label) {
+    var d = q('keroDrawer');
+    if (!d) return null;
+    var bs = [].slice.call(d.querySelectorAll('button.dr'));
+    for (var i = 0; i < bs.length; i++) if (lab(bs[i]) === label) return bs[i];
+    return null;
+  }
+  function openLabel(label) {
+    var b = drawerBtnByLabel(label);
+    if (!b) return false;
+    SUPPRESS = true;
+    try { b.click(); } finally { setTimeout(function () { SUPPRESS = false; }, 60); }
+    return true;
+  }
+  function goHome() {
+    try { closeTools(); } catch (e) {}
+    try { closeTimer(); } catch (e) {}
+    var bk = q('keroBack');
+    if (bk) { SUPPRESS = true; try { bk.click(); } catch (e) {} setTimeout(function () { SUPPRESS = false; }, 60); }
+    try { window.__KERO_NAV.home(true); } catch (e) {}
+  }
+  function backPill() {
+    var b = q('keroBackPill');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'keroBackPill';
+      b.type = 'button';
+      b.textContent = '→ رجوع';
+      b.style.cssText = 'position:fixed;bottom:22px;left:16px;z-index:85;background:#16161c;border:1px solid var(--border);color:var(--accent);border-radius:14px;padding:12px 18px;font-family:inherit;font-size:13.5px;font-weight:bold;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.45)';
+      b.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        if (HIST.length) { var to = HIST.pop(); CUR = to; if (to === '__home') goHome(); else openLabel(to); }
+        else { CUR = null; goHome(); }
+        paintPill();
+      };
+      document.body.appendChild(b);
+    }
+    return b;
+  }
+  function paintPill() {
+    var b = backPill();
+    b.style.display = HIST.length > 0 ? 'block' : 'none';
+  }
+
   function stashClick(re) {
     var t = q('keroDrawerStash');
     if (!t) return false;
@@ -22619,7 +22665,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
         var bt = document.createElement('button');
         bt.type = 'button';
         bt.className = 'keroToolDoor';
-        bt.style.cssText = 'display:flex;align-items:center;gap:11px;width:100%;text-align:right;background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:12px 14px;margin:0 0 9px;font-family:inherit;cursor:pointer';
+        bt.style.cssText = 'display:flex;align-items:center;gap:11px;width:100%;text-align:right;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:0 0 9px;font-family:inherit;cursor:pointer';
         var ic = document.createElement('span');
         ic.style.cssText = 'flex:0 0 38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:11px;background:rgba(240,178,50,.14);border:1px solid rgba(240,178,50,.32);font-size:18px;line-height:1';
         ic.textContent = r[0];
@@ -22656,7 +22702,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (q('keroHomeCss')) return;
     var st = document.createElement('style');
     st.id = 'keroHomeCss';
-    st.textContent = 'body:not(.keroHome):not(.keroLibOn) #keroDaily,body:not(.keroHome):not(.keroLibOn) #keroPlanCard';
+    st.textContent = 'body:not(.keroHome):not(.keroLibOn) #keroDaily,body:not(.keroHome):not(.keroLibOn) #keroPlanCard'+
+      'body.keroLibOn #keroPlanCard,body.keroLibOn #keroDaily{display:none!important}';
     document.head.appendChild(st);
   }
 
@@ -22685,7 +22732,15 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     }
     try {
       var on = !!lib && !lib.classList.contains('hidden') && lib.style.display !== 'none';
+      var was = document.body.classList.contains('keroLibOn');
       document.body.classList.toggle('keroLibOn', on);
+      var pc = q('keroPlanCard'), dl = q('keroDaily');
+      if (pc) pc.style.display = on ? 'none' : '';
+      if (dl) dl.style.display = on ? 'none' : '';
+      if (on && !was && lib) {
+        setTimeout(function () { try { window.scrollTo(0, lib.getBoundingClientRect().top + window.pageYOffset - 6); } catch (e) {} }, 120);
+        setTimeout(function () { try { window.scrollTo(0, lib.getBoundingClientRect().top + window.pageYOffset - 6); } catch (e) {} }, 500);
+      }
     } catch (e) {}
   }
 
@@ -22695,7 +22750,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     if (!ac || q('keroAcctSugg')) return;
     var b = document.createElement('button');
     b.id = 'keroAcctSugg'; b.type = 'button'; b.textContent = '📝 مقترحات';
-    b.style.cssText = 'display:block;width:100%;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:12px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
+    b.style.cssText = 'display:block;width:100%;background:var(--panel);border:1px solid var(--border);color:var(--accent);border-radius:16px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer';
     b.onclick = function (e) {
       e.preventDefault();
       var t = q('keroDrawerStash');
@@ -22718,6 +22773,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   }
 
   function tick() {
+    if (CUR === null) CUR = '__home';
+    try { paintPill(); } catch (e) {}
     try { parkTimer(); } catch (e) {}
     try { trimMenu(); } catch (e) {}
     try { moveCards(); } catch (e) {}
@@ -22750,6 +22807,15 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       var t = ev.target;
       if (!t || !t.closest) return;
       if (t.closest('#keroDrawer button.dr') && !t.closest('#keroDrawerTimer')) leaveHome();
+      if (!SUPPRESS) {
+        var dr = t.closest('#keroDrawer button.dr');
+        if (dr && !/تسجيل الخروج/.test(lab(dr))) {
+          var l2 = lab(dr);
+          if (CUR && CUR !== l2) HIST.push(CUR);
+          CUR = l2;
+          try { paintPill(); } catch (e) {}
+        }
+      }
       if (t.closest('#keroLibBtns button')) leaveHome();
       if (t.closest('#app nav button')) leaveHome();
       if (t.closest('#keroBack')) { homeMode = true; }
@@ -22938,7 +23004,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       b.id = 'keroAcctEditBtn';
       b.type = 'button';
       b.textContent = '✏️ تعديل بياناتي';
-      b.style.cssText = 'display:block;width:100%;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:12px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14.5px;font-weight:bold;cursor:pointer';
+      b.style.cssText = 'display:block;width:100%;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:16px;padding:13px;margin:14px 0 0;font-family:inherit;font-size:14.5px;font-weight:bold;cursor:pointer';
       b.onclick = function (e) { e.preventDefault(); open(); };
       ac.appendChild(b);
     }
@@ -23137,6 +23203,42 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
   else boot();
   setTimeout(boot, 1000);
   setTimeout(boot, 2600);
+})();
+
+// build 79: the page must never yank him back to the top.
+// During the late bank load several chunks rebuild cards above the fold; when the document
+// gets momentarily shorter the browser clamps scrollY to 0 and he loses his place. This keeps
+// the last position the user actually scrolled to and puts it back, but only when the reset
+// did not come from his own finger.
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  var y = 0, lastInput = 0, ready = false;
+  function now() { return Date.now(); }
+  function cur() { return window.pageYOffset || document.documentElement.scrollTop || 0; }
+  function input() { lastInput = now(); }
+  ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown', 'mousedown'].forEach(function (ev) {
+    try { window.addEventListener(ev, input, { passive: true, capture: true }); } catch (e) {}
+  });
+  try {
+    window.addEventListener('scroll', function () {
+      if (now() - lastInput < 900) y = cur();
+    }, { passive: true });
+  } catch (e) {}
+  function restore() {
+    var c = cur();
+    if (y > 120 && c < 12 && now() - lastInput > 900) {
+      var tall = (document.documentElement.scrollHeight || 0) > y + (window.innerHeight || 0) * 0.6;
+      if (tall) { try { window.scrollTo(0, y); } catch (e) {} }
+    }
+  }
+  function boot() {
+    if (ready) return; ready = true;
+    y = cur();
+    setInterval(restore, 140);
+    try { window.addEventListener('pageshow', function () { setTimeout(restore, 60); }); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
 
 (function () {
