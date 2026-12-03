@@ -1195,6 +1195,41 @@ window.__KERO_APP_READY = false;
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 0); });
 })();
 </script>
+<script>
+// build 99: a lesson name in the summaries list looks like a plain heading, so students did not
+// know it can be tapped. A small chip next to the name says so, and only on lessons that really
+// have a summary (the lesson group under it holds a "الملخص" button). Tapping is unchanged.
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#sums .revExamBtn .keroSumChip{display:inline-block;margin-inline-start:8px;font-size:11px;line-height:1.6;padding:1px 9px;border-radius:999px;background:rgba(240,180,41,.18);border:1px solid rgba(240,180,41,.55);color:#f0b429;white-space:nowrap;vertical-align:middle}';
+  document.head.appendChild(st);
+  function decorate() {
+    var box = document.getElementById('sums');
+    if (!box) return;
+    var btns = box.querySelectorAll('button.revExamBtn');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b.getAttribute('data-sumchip') === '1') continue;
+      if ((b.textContent || '').trim().indexOf('📖') !== 0) continue;
+      var grp = b.nextElementSibling, has = false;
+      if (grp && String(grp.className || '').indexOf('keroExamGrp') > -1) {
+        var inner = grp.querySelectorAll('button');
+        for (var j = 0; j < inner.length; j++) {
+          if ((inner[j].textContent || '').indexOf('الملخص') > -1) { has = true; break; }
+        }
+      }
+      if (!has) continue;
+      var chip = document.createElement('span');
+      chip.className = 'keroSumChip'; chip.textContent = 'الملخص 👆';
+      b.appendChild(chip);
+      b.setAttribute('data-sumchip', '1');
+    }
+  }
+  setInterval(decorate, 700);
+  try { new MutationObserver(decorate).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  decorate();
+})();
+</script>
 </body>
 </html>
 <script>
