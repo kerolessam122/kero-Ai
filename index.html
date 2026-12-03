@@ -58,8 +58,8 @@ button.chip.on { background: var(--accent); border-color: var(--accent); color: 
 button.primary { width: 100%; padding: 14px; font-size: 16px; font-weight: bold; margin-top: 10px; }
 button.picks { display: block; width: 100%; text-align: right; background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 14px; font-size: 16px; margin: 0; }
 button.picks::after { content: ' ▾'; color: var(--accent2); }
-.sheetWrap { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
-.sheet { background: var(--panel); border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto; padding: 14px 14px 24px; }
+.sheetWrap { position: fixed; inset: 0; background: var(--overlay); display: flex; align-items: flex-end; justify-content: center; z-index: 10000; }
+.sheet { background: var(--panel); border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; width: 100%; max-width: 480px; max-height: 70vh; overflow-y: auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 30px rgba(0,0,0,.55); position: relative; z-index: 10001; }
 .sheet h3 { margin: 2px 0 8px; font-size: 16px; color: var(--accent2); }
 .sheet button.opt { display: block; width: 100%; text-align: right; background: none; border: none; border-bottom: 1px solid var(--border-soft); border-radius: 0; color: var(--text); padding: 13px 6px; font-size: 15px; }
 .sheet button.opt.on { color: var(--accent2); font-weight: bold; }
@@ -261,7 +261,38 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
 </div>
 
 <script>
+// build 100: القايمة كانت مكتوبة بإيد، فمادة زي «المحاسبة» كانت موجودة في البيانات ومش في
+// القايمة فمحدش يقدر يختارها. بقت تتاخد من نفس مصدر البيانات (__KB.REV) وأي مادة جديدة تظهر لوحدها.
 var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية'];
+(function () {
+  function sync() {
+    try {
+      var REV = (window.__KB || {}).REV;
+      if (!REV) return false;
+      var keys = Object.keys(REV);
+      if (!keys.length) return false;
+      var out = [];
+      SUBJECTS.forEach(function (x) { if (REV[x] && out.indexOf(x) < 0) out.push(x); });
+      keys.forEach(function (x) {
+        var R = REV[x];
+        if (!R || !R.lessons || !R.lessons.length) return;
+        if (out.indexOf(x) < 0) out.push(x);
+      });
+      if (out.join('|') === SUBJECTS.join('|')) return true;
+      SUBJECTS.length = 0;
+      out.forEach(function (x) { SUBJECTS.push(x); });
+      try {
+        if (window.state && !REV[state.subject]) state.subject = SUBJECTS[0];
+        if (typeof drawSubjectBtn === 'function') drawSubjectBtn();
+        if (typeof applyScope === 'function') applyScope();
+      } catch (e) {}
+      return true;
+    } catch (e) { return true; }
+  }
+  var tries = 0;
+  var t = setInterval(function () { tries++; if (sync() || tries > 60) clearInterval(t); }, 250);
+  setTimeout(sync, 0);
+})();
 var TRACKS = ['الطب وعلوم الحياة', 'الهندسة وعلوم الحاسب', 'الأعمال', 'الآداب والفنون'];
 var BASE = 'https://egyptianbaccalaureate.blob.core.windows.net/egyptianbaccalaureate/';
 var HUB = 'https://ellibrary.moe.gov.eg/EgyptianBaccalaureate/';
