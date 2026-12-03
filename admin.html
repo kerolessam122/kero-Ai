@@ -255,10 +255,11 @@
   }
   function go(t) { TAB = t; render(); }
   function codeOf(r) { return r ? ' (كود ' + r.status + ')' : ' (مفيش اتصال)'; }
-  function flash(el, text, bad) {
+  function flash(el, text, bad, keep) {
     if (!el) return;
     el.textContent = text;
     el.className = 'msg' + (bad ? ' bad' : '');
+    if (keep) return;                              // an error the user has to read and send back stays on screen
     setTimeout(function () { if (el.textContent === text) el.textContent = ''; }, 3500);
   }
 
@@ -682,26 +683,38 @@
   // dropped connection or a closed page continues where it stopped instead of restarting.
   var B2_MAX = 20 * 1024 * 1024;
   var B2_PART = 8 * 1024 * 1024;
+  // build 102: a big book goes up in 8MB parts, three at a time. The saved state holds ONLY the
+  // parts the storage provider confirmed for this exact file (name, size, lastModified), so a
+  // resumed run skips exactly those and nothing else. A state that claims nothing, or points at
+  // parts that cannot belong to this file, is thrown away and the upload starts clean.
   function b2Key(f) { return 'kero_b2_' + f.name + '|' + f.size + '|' + (f.lastModified || 0); }
   function b2Load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function b2Save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b2Drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  // a book that stopped mid-upload, so the panel can say so and the button can start the resume
+  // the panel says a book stopped mid-upload only when real confirmed parts are sitting there
   function b2Pending() {
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (!k || k.indexOf('kero_b2_') !== 0) continue;
         var v = b2Load(k);
-        if (!v || !v.fileId) continue;
+        if (!v || !v.fileId || !v.parts) { b2Drop(k); continue; }
         if (v.at && Date.now() - v.at > 7 * 864e5) { b2Drop(k); continue; }
         var bits = k.slice(8).split('|');
         var name = bits[0] || 'كتاب', size = parseInt(bits[1], 10) || 0, sent = 0, n;
-        for (n in (v.parts || {})) sent += Math.min(B2_PART, Math.max(0, size - (parseInt(n, 10) - 1) * B2_PART));
-        return { key: k, name: name, size: size, pct: size ? sent / size : 0, fileId: v.fileId, fileName: v.fileName };
+        for (n in v.parts) sent += Math.min(B2_PART, Math.max(0, size - (parseInt(n, 10) - 1) * B2_PART));
+        if (!sent || !size) { b2Drop(k); continue; }        // claims no confirmed part: nothing to resume
+        return { key: k, name: name, size: size, pct: Math.min(1, sent / size), fileId: v.fileId, fileName: v.fileName };
       }
     } catch (e) {}
     return null;
+  }
+  function b2WipeOld() {
+    try {
+      var ks = [], i;
+      for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kero_b2') === 0) ks.push(k); }
+      for (i = 0; i < ks.length; i++) localStorage.removeItem(ks[i]);
+    } catch (e) {}
   }
   async function b2Api(op, body, t, ms) {
     var ctlA = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -769,34 +782,40 @@
   }
   async function b2ChunkedRun(f, t, onProg, onNote) {
     var key = b2Key(f);
+    var total = Math.ceil(f.size / B2_PART);
     var st = b2Load(key) || null;
-    if (st && st.fileId && st.parts && Object.keys(st.parts).length) {
-      // the saved parts only help if the B2 large file behind them still exists
+    if (st) {                                    // the saved state may only skip parts the provider confirmed
+      var cnt = 0, badState = false, kk, n1;
+      if (!st.fileId || !st.parts) badState = true;
+      else for (kk in st.parts) {
+        n1 = parseInt(kk, 10);
+        if (!(n1 >= 1 && n1 <= total) || typeof st.parts[kk] !== 'string' || !st.parts[kk]) { badState = true; break; }
+        cnt++;
+      }
+      if (badState || cnt === 0) { b2Drop(key); st = null; }   // inconsistent or empty: start clean, never half-resume
+    }
+    if (st) {
       try { await b2Api('parturl', { fileId: st.fileId }, t, 30000); }
       catch (e) {
-        if (e && (e.status === 400 || e.status === 404 || e.status === 401)) {
-          b2Drop(key); st = null;
-          if (onNote) onNote(0, 'stale');
-        } else { throw e; }
+        if (e && (e.status === 400 || e.status === 404 || e.status === 401)) { b2Drop(key); st = null; if (onNote) onNote(0, 'stale'); }
+        else throw e;
       }
     }
-    if (!st || !st.fileId) {
+    if (!st) {
       var s = await b2Api('start', { name: f.name }, t);
       if (!s || !s.fileId) { var ne = new Error('storage not set up'); ne.code = 'not_configured'; throw ne; }
       st = { fileId: s.fileId, fileName: s.fileName, parts: {}, at: Date.now() };
-      b2Save(key, st);
+      // nothing is written to localStorage here: a state is only worth resuming once a part is confirmed
     }
-    var parts = st.parts || {};
-    var total = Math.ceil(f.size / B2_PART);
+    var parts = st.parts;                       // confirmed parts only, and only for this file
     function sizeOf(n) { return Math.min(B2_PART, f.size - (n - 1) * B2_PART); }
     var doneBytes = 0;
     for (var n0 = 1; n0 <= total; n0++) if (parts[n0]) doneBytes += sizeOf(n0);
     var live = {}, shown = 0;
     function report() {
-      var sum = doneBytes, k;
-      for (k in live) sum += live[k];
-      var p = Math.max(0, Math.min(1, sum / f.size));
-      if (p > shown) shown = p;                  // the bar never walks backwards when a part is retried
+      // one source of truth: bytes of parts the storage server has confirmed. Nothing else moves the bar.
+      var p = Math.max(0, Math.min(1, doneBytes / f.size));
+      if (p > shown) shown = p;
       if (onProg) onProg(shown);
     }
     if (doneBytes > 0 && onNote) onNote(doneBytes / f.size);
@@ -818,7 +837,7 @@
           delete live[n];
           lastDoneAt = Date.now(); lastByteAt = Date.now();
           parts[n] = sha; doneBytes += (to - from);
-          st.parts = parts; st.at = Date.now(); b2Save(key, st);
+          st.parts = parts; st.at = Date.now(); b2Save(key, st);   // only after the provider confirmed this part
           report();
           return;
         } catch (e) {
@@ -828,7 +847,9 @@
           await new Promise(function (r) { setTimeout(r, 1200 * (a + 1)); });
         }
       }
-      throw last || new Error('part ' + n);
+      var pe = last || new Error('part ' + n);
+      pe.part = n;
+      throw pe;
     }
     var idx = 0;
     async function worker() {
@@ -860,29 +881,21 @@
     var arr = [];
     for (var m = 1; m <= total; m++) arr.push(parts[m]);
     // every part is up now: the finish call is cheap, so a failure here retries instead of losing the book
-    var fkey = 'kero_b2f_' + key, fcount = 0;
-    try { fcount = parseInt(localStorage.getItem(fkey) || '0', 10) || 0; } catch (e) {}
-    var triesFin = fcount >= 1 ? 1 : 3;             // failed once before: one try, then stop and say so
     var fin = null, finErr = null;
-    for (var fa = 0; fa < triesFin && !fin; fa++) {
+    for (var fa = 0; fa < 2 && !fin; fa++) {         // one retry, then stop: never a loop
       try {
         fin = await b2Api('finish', { fileId: st.fileId, parts: arr }, t, 120000);
       } catch (e) {
         finErr = e;
-        st.parts = parts; st.at = Date.now(); b2Save(key, st);   // keep the state so nothing has to be re-sent
-        try { localStorage.setItem(fkey, String(fcount + 1)); } catch (e2) {}
         if (onProg) onProg(1);
-        if (onNote) onNote(1);
-        if (fa < triesFin - 1) await new Promise(function (r) { setTimeout(r, 2000 * (fa + 1)); });
+        if (fa === 0) await new Promise(function (r) { setTimeout(r, 2500); });
       }
     }
     if (!fin) {
       var fe = new Error(String((finErr && finErr.message) || 'فشل'));
       fe.code = 'finish_failed'; fe.status = finErr && finErr.status;
-      fe.twice = (fcount + 1) >= 2;
       throw fe;
     }
-    try { localStorage.removeItem(fkey); } catch (e3) {}
     b2Drop(key);
     return fin.fileName || st.fileName;
   }
@@ -925,6 +938,8 @@
         var m = document.getElementById('ebMsg'), up = document.getElementById('ebUp');
         var f = _ebF && _ebF.files && _ebF.files[0];
         if (!f) { flash(m, 'اختار ملف الكتاب الأول.', true); return; }
+        if (window.__b2running) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص.', false); return; }
+        window.__b2running = 1;                    // one upload at a time, from any button on the panel
         up.disabled = true; flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
         try {
           var pub;
@@ -934,6 +949,7 @@
           var u = document.getElementById('ebUrl'); if (u) u.value = pub;
           flash(m, 'اترفع ✓ دوس حفظ التعديل.', false);
         } catch (e) { flash(m, 'الرفع وقف (' + String((e && e.message) || e) + ').', true); }
+        window.__b2running = 0;
         up.disabled = false;
       };
       document.getElementById('ebSave').onclick = async function () {
@@ -956,13 +972,14 @@
       };
     }
 
+    if (!window.__b2wiped) { window.__b2wiped = 1; b2WipeOld(); }
     var _pend = b2Pending();
-    if (_pend) {
+    if (_pend && _pend.pct > 0) {
       var _lbl0 = document.getElementById('bkFileLbl');
       var _line = document.createElement('p');
       _line.className = 'note'; _line.id = 'bkResume';
       _line.style.color = 'var(--accent)';
-      _line.textContent = 'فيه رفع ناقص لـ «' + _pend.name + '» — اترفع منه ' + Math.round(_pend.pct * 100) + '٪. دوس «ضيف الكتاب» واختار نفس الملف وهو بيكمل من نفس المكان.';
+      _line.textContent = 'فيه رفع ناقص لـ «' + _pend.name + '» — اترفع منه ' + Math.round(_pend.pct * 100) + '٪. اختار نفس الملف وهو بيكمل من غير ما يرفع الجزء اللي اترفع تاني.';
       if (_lbl0 && _lbl0.parentNode) _lbl0.parentNode.insertBefore(_line, _lbl0);
     }
     var _url = document.getElementById('bkUrl');
@@ -994,41 +1011,44 @@
       var ti = document.getElementById('bkTitle');
       if (ti && !ti.value.trim()) ti.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
       BK_PICK = f;
-      if (f.size > B2_MAX) {                        // big book -> Backblaze B2 in 8MB parts, resumes where it stopped
-        flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
-        prog(0, '٠٪');
+      if (f.size > B2_MAX) {                        // big book -> Backblaze B2 in 8MB parts, one clean run
         if (window.__b2running) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص.', false); return; }
         window.__b2running = 1;
+        flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
+        prog(0, '٠٪ من ' + mb(f.size) + ' ميجا');
         try {
-          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); }, function (p, kind) {
-            if (kind === 'stale') { prog(0, 'الحالة القديمة مش صالحة — بدأنا رفع جديد'); flash(m, 'الرفع القديم مبقاش ينفع يكمل، فبدأنا من الأول.', false); return; }
-            prog(p, 'بيكمل من ' + Math.round(p * 100) + '٪ اللي اترفع قبل كده…');
-            flash(m, 'بيكمل الرفع من حيث وقف، مش من الأول.', false);
-          });
-          if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); window.__b2running = 0; return; }
+          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); });
+          if (!b2name) {
+            holdRedraw(60000);
+            prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — السيرفر مردّش باسم الملف.');
+            flash(m, 'الملف اترفع كله، بس السيرفر مردّش باسم الملف. جرّب تاني، ولو نفس الحكاية قوللي.', true, true);
+            window.__b2running = 0;
+            return;
+          }
           _url.value = b2name; urlShow();
           holdRedraw(15000);                        // keep the result on screen instead of letting the redraw wipe it
           var _rl = document.getElementById('bkResume'); if (_rl && _rl.parentNode) _rl.parentNode.removeChild(_rl);
           prog(1, 'خلص الرفع ✓ دوس «ضيف الكتاب».');
           flash(m, 'اترفع ✓ دوس «ضيف الكتاب» عشان يظهر في المكتبة.', false);
         } catch (e) {
+          holdRedraw(60000);
+          var why = String((e && e.message) || '');
           if (e && e.code === 'not_configured') {
-            flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
+            prog(0, '');
+            flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true, true);
           } else if (e && e.code === 'finish_failed') {
-            holdRedraw(20000);
-            prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — وقف عند تجميع الملف.');
-            if (e.twice) {
-              flash(m, 'آخر خطوة (تجميع الملف) فشلت مرتين على نفس الملف، فوقفنا. مش هيعيد لوحده. الرسالة من السيرفر: ' + String(e.message || '') + ' — ابعتلنا الرسالة دي زي ما هي.', true);
-            } else {
-              flash(m, 'الأجزاء كلها اترفعت، بس آخر خطوة (تجميع الملف) فشلت: ' + String(e.message || '') + '. اختار نفس الملف تاني وهو بيكمل من غير ما يرفع أي جزء من جديد.', true);
-            }
+            prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — آخر خطوة «تجميع الملف» فشلت. الرفع وقف.');
+            flash(m, 'الملف اترفع كله، بس آخر خطوة (تجميع الملف عند شركة التخزين) فشلت: ' + why + '. الرفع وقف ومش هيعيد لوحده — ابعتلنا الرسالة دي زي ما هي.', true, true);
+          } else if (e && e.part) {
+            prog(0, 'وقف عند الجزء ' + e.part + '.');
+            flash(m, 'الرفع وقف عند الجزء ' + e.part + ': ' + why + '. مش هيعيد لوحده — جرّب تاني بعد شوية.', true, true);
+          } else if (/ 403/.test(why)) {
+            prog(0, '');
+            flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true, true);
           } else {
-            holdRedraw(15000);
-            var why3 = String((e && e.message) || '');
-            if (/ 403/.test(why3)) flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true);
-            else flash(m, 'الرفع وقف (' + why3 + '). اختار نفس الملف تاني وهو بيكمل من نفس المكان.', true);
+            prog(0, '');
+            flash(m, 'الرفع وقف قبل ما يبدأ: ' + why + '. مش هيعيد لوحده.', true, true);
           }
-          prog(0, '');
         }
         window.__b2running = 0;
         return;
@@ -1057,14 +1077,15 @@
       if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
       if (!url) {
         var _p = b2Pending();
-        if (_p) {
-          flash(m, 'اختار نفس الملف «' + _p.name + '» وهو بيكمل من حيث وقف.', false);
+        if (_p && _p.pct > 0 && !window.__b2running) {
+          flash(m, 'اختار نفس الملف «' + _p.name + '» وهو بيكمل من ' + Math.round(_p.pct * 100) + '٪.', false);
           var _fi2 = document.getElementById('bkFile');
           if (_fi2) _fi2.click();
           return;
         }
+        flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true);
+        return;
       }
-      if (!url) { flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true); return; }
       var lk = linkKind(url);
       if (lk !== 'file' && lk !== 'b2') {
         var why2 = linkNote(url).replace(/^(ok|bad):/, '');
