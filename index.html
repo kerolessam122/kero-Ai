@@ -614,6 +614,12 @@ function drawQuiz() {
   s1.textContent = 'أسئلة رسمية من الوزارة:'; box.appendChild(s1);
   var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
+  // build 104: the ministry assessments book belongs on the questions page too, not only in the library card.
+  if (ASSESS[state.subject]) {
+    var ab = document.createElement('a'); ab.className = 'book'; ab.target = '_blank'; ab.rel = 'noopener';
+    ab.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
+    ab.textContent = 'كتاب الأداءات والتقييمات — الجزء الأول'; box.appendChild(ab);
+  }
 
   var s2 = document.createElement('p'); s2.className = 'note'; s2.style.marginTop = '18px';
   s2.textContent = 'تدريب من المدرس:'; box.appendChild(s2);
