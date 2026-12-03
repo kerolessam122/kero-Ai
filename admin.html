@@ -1528,6 +1528,17 @@
       var dd = Math.floor(h / 24); return dd + ' يوم (' + when(new Date(ms).toISOString()) + ')';
     }
 
+    async function rpcJson(name) {
+      try { var r = await rpc(name, t); if (!r.ok) return null; var a = await r.json(); return a; } catch (e) { return null; }
+    }
+    var stRaw = await rpcJson('kero_admin_stats');
+    var acRaw = await rpcJson('kero_admin_active_users');
+    var suRaw = await rpcJson('kero_admin_subject_usage');
+    var st = Array.isArray(stRaw) ? stRaw[0] : stRaw;
+    var ac = Array.isArray(acRaw) ? acRaw[0] : acRaw;
+    var su = Array.isArray(suRaw) ? suRaw : [];
+    var siteHas = !!(st && (st.users !== undefined || st.exams !== undefined)) || !!(ac && ac.today !== undefined) || su.length > 0;
+
     var rows = people.map(function (u) {
       var o = byUser[u.id] || { exams: 0, chats: 0, days: 0, notes: 0, points: 0, last: 0, subj: {}, lesson: {}, sum: { exams: 0, chats: 0, notes: 0 }, score: 0, total: 0 };
       var total = o.exams + o.chats + o.notes + o.days;
@@ -1540,6 +1551,13 @@
     var h = '<h2>الطلاب (' + people.length + ')</h2>' +
       '<div class="row"><div class="b">' + any + ' طالب عنده نشاط مسجل • ' + active + ' نشط في آخر ٧ أيام</div>' +
       '<div class="m">الترتيب بإجمالي النشاط: عدد الامتحانات + رسائل المحادثة + الملاحظات + أيام الدخول.</div></div>';
+    if (siteHas) {
+      h += '<h2>نشاط الموقع كله</h2><div class="row">' +
+        '<div class="b">' + num(st && st.users) + ' حساب • ' + num(st && st.exams) + ' امتحان متسجل</div>' +
+        '<div class="m">نشط النهاردة: ' + num(ac && ac.today) + ' • آخر ٧ أيام: ' + num(ac && ac.week) + ' • آخر ٣٠ يوم: ' + num(ac && ac.month) + '</div>' +
+        (su.length ? '<div class="m">أكتر المواد: ' + su.slice(0, 5).map(function (x) { return esc(x.subject || '—') + ' (' + (x.exams | 0) + ')'; }).join(' • ') + '</div>' : '') +
+        '<div class="m">الأرقام دي إجمالي الموقع من دوال الإدارة، مش لكل طالب.</div></div>';
+    }
     if (missing.length) {
       h += '<div class="row"><div class="b" style="color:#e5484d">مصادر مش متاحة للقراءة من اللوحة</div><div class="m">' +
         missing.map(function (m) { return esc(m.label) + ' (كود ' + esc(String(m.code || 'مفيش اتصال')) + ')'; }).join(' • ') +
