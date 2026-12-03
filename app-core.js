@@ -1058,7 +1058,7 @@ function kmW(ctx, pp, font, sFont) {
 }
 function kmDraw(ctx, pp, rx, y, LH, font) {
   var sFont = kmSmall(font), bs = kmSize(font), ss = kmSize(sFont);
-  var rowH = ss * 1.25, gap = 8, fh = 2 * rowH + gap;
+  var rowH = ss * 1.15, gap = 2, fh = 2 * rowH + gap;
   var nY = y + (LH - 56) / 2;
   var fmC = nY + bs * 0.42;
   var cur = rx;
@@ -1087,13 +1087,14 @@ function kmDraw(ctx, pp, rx, y, LH, font) {
       ctx.fillRect(cx - w / 2 + 3, fmC - 1.5, w - 6, 2.5);
     } else if (p.k === 'bin') {
       var cx2 = cur - w / 2;
-      var parF = (fh * 1.02).toFixed(1) + 'px Tahoma, Arial, sans-serif';
+      var parF = (fh * 0.9).toFixed(1) + 'px Tahoma, Arial, sans-serif';
       ctx.font = sFont; ctx.textAlign = 'center';
       ctx.fillText('n', cx2, fmC - fh / 2);
       ctx.fillText(kmFlat(p.p), cx2, fmC - fh / 2 + rowH + gap);
-      ctx.font = parF;
-      ctx.fillText('(', cx2 - w / 2 + kmSize(font) * 0.22, fmC - fh / 2 - rowH * 0.28);
-      ctx.fillText(')', cx2 + w / 2 - kmSize(font) * 0.22, fmC - fh / 2 - rowH * 0.28);
+      ctx.font = parF; ctx.textBaseline = 'middle';
+      ctx.fillText('(', cx2 - w / 2 + kmSize(font) * 0.22, fmC);
+      ctx.fillText(')', cx2 + w / 2 - kmSize(font) * 0.22, fmC);
+      ctx.textBaseline = 'top';
     }
     cur -= w;
   });
