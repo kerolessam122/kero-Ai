@@ -5990,7 +5990,14 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (a) {
           var v = (a && a[0] && a[0].value) || {};
-          if (v && VALID.indexOf(v.theme) >= 0) apply(v.theme);
+          if (v && VALID.indexOf(v.theme) >= 0) {
+            // the site-wide theme is a default: it is applied to new visitors, or when the admin changes it.
+            // it never overwrites a colour the student already picked (it used to reset everyone to red on every load).
+            var last = null; try { last = localStorage.getItem('keroAdminTheme'); } catch (e) {}
+            var take = last === null ? !window.__keroThemeWasStored : (v.theme !== last);
+            try { localStorage.setItem('keroAdminTheme', v.theme); } catch (e) {}
+            if (take) apply(v.theme);
+          }
           var c = custom();
           if (c) applyCustom(c);
           mark();
@@ -7433,6 +7440,18 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     };
   }
   function dailyKey() { try { return window.keroKey ? window.keroKey('keroDailyPick') : 'keroDailyPick'; } catch (e) { return 'keroDailyPick'; } }
+  function dailyNorm(x) { return String(x == null ? '' : x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[^\u0600-\u06FFa-z0-9]+/g, ''); }
+  function dailyHasRepeat(list) {
+    var qs = {}, ls = {};
+    for (var i = 0; i < list.length; i++) {
+      var nq = dailyNorm(list[i].q), lk = (list[i].s || '') + '|' + dailyNorm(list[i].t);
+      if (qs[nq]) return true;
+      qs[nq] = 1;
+      if (ls[lk]) return 'lesson';
+      ls[lk] = 1;
+    }
+    return false;
+  }
   function pickDaily() {
     var all = pool();
     if (!all.length) return [];
@@ -7441,7 +7460,7 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     var find = function (txt) { for (var i = 0; i < all.length; i++) if (all[i].q === txt) return all[i]; return null; };
     if (saved && saved.day === day && Array.isArray(saved.q) && saved.q.length === 5) {
       var keep = saved.q.map(find);
-      if (keep.length === 5 && keep.every(Boolean)) return keep;
+      if (keep.length === 5 && keep.every(Boolean) && (!dailyHasRepeat(keep) || (dailyHasRepeat(keep) === 'lesson' && all.length < 12))) return keep;
     }
     var prev = (saved && Array.isArray(saved.prev)) ? saved.prev : [];
     var prev2 = (saved && Array.isArray(saved.q) && saved.day !== day) ? saved.q : [];
@@ -7455,12 +7474,19 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
       var j = Math.floor(r() * (i + 1));
       var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
     }
-    var out = [], seen = {};
-    for (var k = 0; k < idx.length && out.length < 5; k++) {
-      var o = cand[idx[k]];
-      if (!o || seen[o.q]) continue;
-      seen[o.q] = 1;
-      out.push(o);
+    // build 110: five different lessons, and never the same question twice (matched on a normalised stem,
+    // not the raw text, so a stem that differs only by spacing or punctuation is the same question).
+    var out = [], seen = {}, usedL = {};
+    for (var pass = 0; pass < 2 && out.length < 5; pass++) {
+      for (var k = 0; k < idx.length && out.length < 5; k++) {
+        var o = cand[idx[k]];
+        if (!o) continue;
+        var nq = dailyNorm(o.q), lk = (o.s || '') + '|' + dailyNorm(o.t);
+        if (seen[nq] || seen[o.q]) continue;
+        if (pass === 0 && usedL[lk]) continue;
+        seen[nq] = 1; seen[o.q] = 1; usedL[lk] = 1;
+        out.push(o);
+      }
     }
     try {
       localStorage.setItem(KEY, JSON.stringify({ day: day, q: out.map(function (o) { return o.q; }),
@@ -7487,13 +7513,29 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     }
     return st;
   }
+  function activityRun() {
+    try {
+      var raw = localStorage.getItem(window.keroKey ? keroKey('keroStreak') : 'keroStreak');
+      if (!raw) { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^keroStreak:/.test(k)) { raw = localStorage.getItem(k); break; } } }
+      var j = JSON.parse(raw || 'null');
+      if (!j || !j.days) return 0;
+      var key = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+      var n = 1, d = new Date();            // today counts: he just passed the challenge
+      d.setDate(d.getDate() - 1);
+      while (j.days[key(d)]) { n++; d.setDate(d.getDate() - 1); }
+      return n;
+    } catch (e) { return 0; }
+  }
   function finishStreak(passed) {
     var st = streak(), t = today();
     var y = new Date(Date.now() - 86400000);
     var yst = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
     if (st.last === t) { /* already counted today */ }
     else if (passed) {
-      st.n = (st.last === yst) ? (st.n | 0) + 1 : 1;
+      // build 110: when there is no challenge chain yet (last is empty), keep the run he was already shown
+      // (days he studied in a row, counting today) instead of dropping to 1.
+      var base = (st.last === yst) ? (st.n | 0) + 1 : Math.max(1, activityRun());
+      st.n = base;
       st.last = t;
     } else if (st.last !== t) { st.n = 0; st.last = t; }
     st.best = Math.max(st.best | 0, st.n | 0);
@@ -10038,7 +10080,9 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     'color:var(--accent)!important;border-radius:999px!important;padding:7px 13px!important;' +
     'font-size:11.5px!important;font-weight:700!important;min-height:36px}' +
   '.src69{font-size:11px!important;color:var(--muted)!important;line-height:1.7!important;' +
-    'margin:6px 0 0!important}' +
+    'margin:6px 0 12px!important;padding:0!important;display:flex!important;flex-wrap:wrap!important;' +
+    'align-items:center!important;gap:8px 10px!important;overflow:visible!important}' +
+  '.src69 .swap69{margin:0!important;flex:0 0 auto!important;position:static!important;line-height:1.6!important;padding:6px 12px!important}' +
 
   // ---------- home widgets ----------
   '@media (max-width:520px){#app{padding-top:0!important}}' +
