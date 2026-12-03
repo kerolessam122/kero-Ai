@@ -64343,5 +64343,16 @@ if (document.getElementById('quiz')) window.drawQuiz();
   });
 
   try { window.__KERO_FIX = FIXERR; } catch (e) {}
+  // build 99 hook: lets the lessons list mark only the lessons whose summary opens by tapping
+  // the name (text summary, no uploaded PDF). Read-only, touches no content.
+  try { window.__keroHasSum = function (subj, t) {
+    var R = REV[subj]; if (!R || !R.lessons) return false;
+    for (var i = 0; i < R.lessons.length; i++) {
+      var l = R.lessons[i];
+      if (!l || l.t !== t) continue;
+      return !!(l.sum && l.sum.length);
+    }
+    return false;
+  }; } catch (e) {}
 })();
 })();

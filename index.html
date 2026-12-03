@@ -1211,14 +1211,17 @@ window.__KERO_APP_READY = false;
       var b = btns[i];
       if (b.getAttribute('data-sumchip') === '1') continue;
       if ((b.textContent || '').trim().indexOf('📖') !== 0) continue;
-      var grp = b.nextElementSibling, has = false;
+      // lessons with an uploaded PDF already show the file, so they need no hint.
+      var grp = b.nextElementSibling, hasPdf = false;
       if (grp && String(grp.className || '').indexOf('keroExamGrp') > -1) {
         var inner = grp.querySelectorAll('button');
         for (var j = 0; j < inner.length; j++) {
-          if ((inner[j].textContent || '').indexOf('الملخص') > -1) { has = true; break; }
+          if ((inner[j].textContent || '').indexOf('الملخص') > -1) { hasPdf = true; break; }
         }
       }
-      if (!has) continue;
+      if (hasPdf) continue;
+      var title = (b.textContent || '').replace('📖', '').trim();
+      if (!window.__keroHasSum || !window.__keroHasSum((window.state && state.subject) || '', title)) continue;
       var chip = document.createElement('span');
       chip.className = 'keroSumChip'; chip.textContent = 'الملخص 👆';
       b.appendChild(chip);
