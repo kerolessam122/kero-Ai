@@ -623,17 +623,23 @@
     if (m) return m[1];
     return '';
   }
-  // google drive links are stored in their open form, which works in a new tab for any shared file
+  function isOneDrive(url) {
+    return /^https?:\/\/(1drv\.ms|onedrive\.live\.com|.*\.sharepoint\.com)\//i.test(String(url || '').trim());
+  }
+  // google drive links are stored in their open form, which works in a new tab for any shared file;
+  // onedrive share links are stored as embed links, which open in a tab and in a frame alike
   function normUrl(url) {
     var u = String(url || '').trim();
     var id = driveId(u);
     if (id) return 'https://drive.google.com/file/d/' + id + '/view';
+    if (isOneDrive(u) && u.indexOf('redir?') >= 0) return u.replace('redir?', 'embed?');
     return u;
   }
   function linkKind(url) {
     var u = String(url || '').trim();
     if (/^books\/[^\/]+$/.test(u)) return 'b2';   // a file on the big storage, opened through /api/book-file
     if (driveId(u)) return 'drive';                // a google drive file, opened in a new tab
+    if (isOneDrive(u)) return 'onedrive';          // a onedrive share link, opened in a new tab
     if (!/^https?:\/\/\S+$/i.test(u)) return 'bad';
     var low = u.toLowerCase(), path = low.split('#')[0].split('?')[0];
     if (/\/releases\/download\//.test(low)) return 'file';
@@ -645,7 +651,7 @@
     if (!url) return '';
     var k = linkKind(url);
     if (k === 'b2') return 'ok:كتاب على التخزين الكبير ✓ بيتفتح للطلبة من خلال لينك محمي';
-    if (k === 'drive') return 'ok:لينك جوجل درايف ✓ — لازم الملف يكون مشارك «أي شخص عنده اللينك»';
+    if (k === 'drive' || k === 'onedrive') return 'ok:لينك سحابة ✓ — لازم الملف يكون مشارك: أي شخص عنده اللينك (Google Drive أو OneDrive)';
     if (/drive\.google\.com\/drive\/folders/i.test(String(url || ''))) return 'bad:ده لينك مجلد مش ملف. افتح الملف نفسه جوه المجلد وانسخ لينكه';
     if (k === 'file') return 'ok:شكله لينك ملف مباشر ✓';
     if (k === 'ghpage') return 'bad:ده لينك صفحة مش لينك ملف. افتح الملف نفسه وانسخ لينكه، لازم يبقى فيه /releases/download/ أو ينتهي بـ .pdf';
@@ -944,7 +950,7 @@
       '</div>' +
       '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده — أي حجم، مفيش حد.</p>' +
       '<label class="f">لينك الملف (بيتحط لوحده بعد الرفع — أو الصق لينك جوجل درايف)</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
-      '<p class="note" style="margin:-2px 0 8px">لو هتلصق لينك درايف: لازم الملف يكون مشارك «أي شخص عنده اللينك»، لأن الملف الخاص الطالب بيشوف مكانه صفحة «اطلب الصلاحية».</p>' +
+      '<p class="note" style="margin:-2px 0 8px">لو هتلصق لينك سحابة (Google Drive أو OneDrive): لازم الملف يكون مشارك «أي شخص عنده اللينك»، لأن الملف الخاص الطالب بيشوف مكانه صفحة «اطلب الصلاحية».</p>' +
       '<p class="msg" id="bkUrlMsg"></p>' +
       '<button class="btn" id="bkAdd">ضيف الكتاب</button><p class="msg" id="bkMsg"></p></div>';
     h += '<h2>الكتب (' + (rows ? rows.length : 0) + ')</h2>';
@@ -995,7 +1001,7 @@
         if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
         if (!subj) { flash(m, 'اختار المادة.', true); return; }
         var lk = linkKind(url);
-        if (lk !== 'file' && lk !== 'b2' && lk !== 'drive') { flash(m, 'لينك الملف مش مقبول: ' + linkNote(url).replace(/^(ok|bad):/, ''), true); return; }
+        if (lk !== 'file' && lk !== 'b2' && lk !== 'drive' && lk !== 'onedrive') { flash(m, 'لينك الملف مش مقبول: ' + linkNote(url).replace(/^(ok|bad):/, ''), true); return; }
         sv.disabled = true; flash(m, 'بيحفظ…', false);
         try {
           var r = await api('books?id=eq.' + encodeURIComponent(EDIT.bk), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ title: title, subject: subj, url: normUrl(url) }) });
@@ -1124,7 +1130,7 @@
         return;
       }
       var lk = linkKind(url);
-      if (lk !== 'file' && lk !== 'b2' && lk !== 'drive') {
+      if (lk !== 'file' && lk !== 'b2' && lk !== 'drive' && lk !== 'onedrive') {
         var why2 = linkNote(url).replace(/^(ok|bad):/, '');
         flash(m, 'مش هينفع أحفظ اللينك ده: ' + why2, true);
         return;
