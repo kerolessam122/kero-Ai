@@ -21240,26 +21240,20 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     s2 = s2.replace(/\s+(نص معلوماتي|نص ادبي|نص شعري|نص نثري|نص قراني)\s+/g, ' ');
     return s2.replace(/\s+/g, ' ').trim();
   }
+  // build 99: exact only. The old matcher also accepted a shared first two words or a substring,
+  // so a lesson with no file borrowed its neighbour's ("دور مصر في دعم السلام العالمي" took the
+  // file of "دور مصر في دعم حركات التحرر الوطني"). A lesson either has its own row or none.
   function rowFor(list, t) {
     var key = nrm(t); if (!key) return null;
     var ckey = coreTitle(key);
-    var best = null, bestScore = 0;
+    var exact = null, core = null;
     (list || []).forEach(function (row) {
       if (!goodRow(row)) return;
       var k = nrm(row.lesson); if (!k) return;
-      var ck = coreTitle(k);
-      var score = 0;
-      if (ck && ckey && ck === ckey) score = 2e9;
-      else if (k === key) score = 1e9;
-      else if (k.indexOf(key) !== -1 || key.indexOf(k) !== -1) score = Math.min(k.length, key.length) + 100;
-      else {
-        var a = key.split(' '), b = k.split(' '), n = 0;
-        while (n < a.length && n < b.length && a[n] === b[n]) n++;
-        if (n >= 2) score = n * 10;
-      }
-      if (score > bestScore) { bestScore = score; best = row; }
+      if (k === key) { if (!exact) exact = row; return; }
+      if (ckey && coreTitle(k) === ckey) { if (!core) core = row; }
     });
-    return best;
+    return exact || core;
   }
   function pdfCard(row, label) {
     var b = el('button', 'revExamBtn'); b.type = 'button';
@@ -21347,7 +21341,14 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       var host = document.getElementById('keroRead') || document.getElementById('sums');
       if (!host) return false;
       var body = host.querySelector('.revBody') || host;
-      var pool = (ADD.sums || []).filter(function (row) { return row.subject === subj && goodRow(row); });
+      // build 99: only rows of this lesson's own unit, so a lesson can never borrow another unit's file
+      var lu = String((li && li.u) || '').trim();
+      var pool = (ADD.sums || []).filter(function (row) {
+        if (row.subject !== subj || !goodRow(row)) return false;
+        if (!lu) return true;
+        var ru = String(row.unit || '').trim();
+        return !ru || nrm(ru) === nrm(lu);
+      });
       var hit = rowFor(pool, lt);
       var old = body.querySelector('.keroAdminSum');
       if (!hit) { if (old && old.parentNode) old.parentNode.removeChild(old); return false; }
@@ -21373,7 +21374,14 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       try {
         var bx = document.getElementById('sums'); if (!bx) return r;
         var lt = String((li && li.t) || '').trim();
-        var pool = (ADD.sums || []).filter(function (row) { return row.subject === subj && goodRow(row); });
+        // build 99: only rows of this lesson's own unit, so a lesson can never borrow another unit's file
+        var lu = String((li && li.u) || '').trim();
+        var pool = (ADD.sums || []).filter(function (row) {
+          if (row.subject !== subj || !goodRow(row)) return false;
+          if (!lu) return true;
+          var ru = String(row.unit || '').trim();
+          return !ru || nrm(ru) === nrm(lu);
+        });
         if (!rowFor(pool, lt)) return r;
         // اخفي خيارات شكل الملخص القديمة — الملخص المرفوع هو اللي يظهر
         var __pn = bx.querySelectorAll('p.revNote');
