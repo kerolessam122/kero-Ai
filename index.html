@@ -278,13 +278,25 @@ function ensureSubject(s, cb) {
   var f = __KERO_SUBJ_FILES[s];
   if (!f) return Promise.resolve();
   __KERO_PENDING[s] = new Promise(function (res, rej) {
-    var sc = document.createElement('script');
-    sc.src = f; sc.async = true;
-    sc.onload = function () { __KERO_LOADED[s] = 1; res(); if (cb) cb(); };
-    sc.onerror = function () { try { delete __KERO_PENDING[s]; } catch (e) {}
-      try { var L = document.getElementById('lib'); if (L) L.innerHTML = '<p class="revNote">⚠️ تعذّر تحميل مادة ' + s + ' — اتأكد من الإنترنت واضغط على المادة تاني.</p>'; } catch (e) {}
-      rej(new Error('fail ' + f)); };
-    document.body.appendChild(sc);
+    // build 105: the subject file must not run before app-core has defined window.__KERO_APPLY -
+    // otherwise the file throws and the subject stays empty with nothing on screen to show it.
+    var waited = 0, tried = 0;
+    function inject() {
+      if (typeof window.__KERO_APPLY !== 'function' && waited < 300) { waited++; setTimeout(inject, 50); return; }
+      var sc = document.createElement('script');
+      sc.src = f + (tried ? '?r=' + tried : ''); sc.async = true;
+      sc.onload = function () {
+        var ok = false;
+        try { var R = (window.__KB || {}).REV; ok = !!(R && R[s] && R[s].lessons && R[s].lessons.length); } catch (e) {}
+        if (!ok && tried < 2) { tried++; setTimeout(inject, 300); return; }
+        __KERO_LOADED[s] = 1; res(); if (cb) cb();
+      };
+      sc.onerror = function () { try { delete __KERO_PENDING[s]; } catch (e) {}
+        try { var L = document.getElementById('lib'); if (L) L.innerHTML = '<p class="revNote">⚠️ تعذّر تحميل مادة ' + s + ' — اتأكد من الإنترنت واضغط على المادة تاني.</p>'; } catch (e) {}
+        rej(new Error('fail ' + f)); };
+      document.body.appendChild(sc);
+    }
+    inject();
   });
   return __KERO_PENDING[s];
 }
