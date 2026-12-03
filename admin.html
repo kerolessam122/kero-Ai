@@ -677,29 +677,90 @@
   function mb(n) { return Math.round(n / 1024 / 1024 * 10) / 10; }
   // build 98: a book bigger than the Supabase ceiling goes straight from the browser to
   // Backblaze B2. The keys stay in Vercel env vars; this page only ever sees one upload URL.
-  async function b2Sign(name, t) {
-    try {
-      var r = await fetch('/api/book-sign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ name: name }) });
-      if (!r.ok) return { configured: false, status: r.status };
-      return await r.json();
-    } catch (e) { return { configured: false, status: 0 }; }
+  // build 99: a big book goes up in 8MB parts, straight from the browser to B2. Every part
+  // retries on its own, and the parts already sent are remembered in localStorage, so a
+  // dropped connection or a closed page continues where it stopped instead of restarting.
+  var B2_MAX = 20 * 1024 * 1024;
+  var B2_PART = 8 * 1024 * 1024;
+  function b2Key(f) { return 'kero_b2_' + f.name + '|' + f.size + '|' + (f.lastModified || 0); }
+  function b2Load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function b2Save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function b2Drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  async function b2Api(op, body, t) {
+    var r = await fetch('/api/book-large?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body || {}) });
+    var j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) { var err = new Error(op + ' ' + r.status + (j && j.error ? ' ' + j.error : '')); err.status = r.status; throw err; }
+    return j || {};
   }
-  function b2Put(s, file, onProg) {
+  function sha1hex(buf) {
+    return crypto.subtle.digest('SHA-1', buf).then(function (d) {
+      var b = new Uint8Array(d), s = '';
+      for (var i = 0; i < b.length; i++) s += ('0' + b[i].toString(16)).slice(-2);
+      return s;
+    });
+  }
+  function b2Part(up, n, sha, blob, onBytes) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
-      x.open('POST', s.uploadUrl, true);
-      x.setRequestHeader('Authorization', s.token);
-      x.setRequestHeader('X-Bz-File-Name', String(s.fileName).split('/').map(encodeURIComponent).join('/'));
-      x.setRequestHeader('Content-Type', bkMime(file.name));
-      x.setRequestHeader('X-Bz-Content-Sha1', 'do_not_verify');
-      if (x.upload && onProg) x.upload.onprogress = function (e) { if (e.lengthComputable) onProg(e.loaded / e.total); };
+      x.open('POST', up.uploadUrl, true);
+      x.setRequestHeader('Authorization', up.token);
+      x.setRequestHeader('X-Bz-Part-Number', String(n));
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      x.setRequestHeader('X-Bz-Content-Sha1', sha);
+      if (x.upload && onBytes) x.upload.onprogress = function (e) { if (e.lengthComputable) onBytes(e.loaded); };
       x.onload = function () {
-        if (x.status >= 200 && x.status < 300) resolve(String(s.fileName || ''));
-        else reject(new Error('b2 ' + x.status + ' ' + String(x.responseText || '').slice(0, 90)));
+        if (x.status >= 200 && x.status < 300) { resolve(true); return; }
+        var e = new Error('part ' + n + ' ' + x.status + ' ' + String(x.responseText || '').slice(0, 80));
+        e.status = x.status; reject(e);
       };
-      x.onerror = function () { reject(new Error('b2 network')); };
-      x.send(file);
+      x.onerror = function () { var e = new Error('part ' + n + ' network'); e.status = 0; reject(e); };
+      x.send(blob);
     });
+  }
+  async function b2Chunked(f, t, onProg, onNote) {
+    var key = b2Key(f);
+    var st = b2Load(key) || null;
+    if (!st || !st.fileId) {
+      var s = await b2Api('start', { name: f.name }, t);
+      if (!s || !s.fileId) { var ne = new Error('storage not set up'); ne.code = 'not_configured'; throw ne; }
+      st = { fileId: s.fileId, fileName: s.fileName, parts: {} };
+      b2Save(key, st);
+    }
+    var parts = st.parts || {};
+    var total = Math.ceil(f.size / B2_PART);
+    var sent = 0;
+    for (var n0 = 1; n0 <= total; n0++) if (parts[n0]) sent += Math.min(B2_PART, f.size - (n0 - 1) * B2_PART);
+    if (sent > 0 && onNote) onNote(sent / f.size);
+    var up = await b2Api('parturl', { fileId: st.fileId }, t);
+    for (var i = 1; i <= total; i++) {
+      if (parts[i]) continue;
+      var from = (i - 1) * B2_PART, to = Math.min(from + B2_PART, f.size);
+      var blob = f.slice(from, to);
+      var buf = await blob.arrayBuffer();
+      var sha = await sha1hex(buf);
+      var ok = false, last = null;
+      for (var a = 0; a < 4 && !ok; a++) {
+        try {
+          await b2Part(up, i, sha, blob, function (loaded) { if (onProg) onProg((sent + Math.min(loaded, blob.size)) / f.size); });
+          ok = true;
+        } catch (e) {
+          last = e;
+          if (e && e.status === 401) { try { up = await b2Api('parturl', { fileId: st.fileId }, t); } catch (e2) {} }
+          await new Promise(function (r) { setTimeout(r, 1200 * (a + 1)); });
+        }
+      }
+      if (!ok) throw last || new Error('part ' + i);
+      parts[i] = sha;
+      sent += (to - from);
+      st.parts = parts;
+      b2Save(key, st);
+      if (onProg) onProg(sent / f.size);
+    }
+    var arr = [];
+    for (var m = 1; m <= total; m++) arr.push(parts[m]);
+    var fin = await b2Api('finish', { fileId: st.fileId, parts: arr }, t);
+    b2Drop(key);
+    return fin.fileName || st.fileName;
   }
 
   async function tabBooks(t) {
@@ -758,23 +819,26 @@
       var ti = document.getElementById('bkTitle');
       if (ti && !ti.value.trim()) ti.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
       BK_PICK = f;
-      if (f.size > BK_MAX) {                        // big book -> Backblaze B2, browser straight to storage
+      if (f.size > B2_MAX) {                        // big book -> Backblaze B2 in 8MB parts, resumes where it stopped
         flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
         prog(0, '٠٪');
         try {
-          var s = await b2Sign(f.name, t);
-          if (!s || !s.configured) {
-            flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
-            prog(0, ''); if (_wrap) _wrap.style.display = 'none';
-            return;
-          }
-          var b2name = await b2Put(s, f, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); });
+          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); }, function (p) {
+            prog(p, 'بيكمل من ' + Math.round(p * 100) + '٪ اللي اترفع قبل كده…');
+            flash(m, 'بيكمل الرفع من حيث وقف، مش من الأول.', false);
+          });
           if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); return; }
           _url.value = b2name; urlShow();
           prog(1, 'خلص الرفع ✓ دوس «ضيف الكتاب».');
           flash(m, 'اترفع ✓ دوس «ضيف الكتاب» عشان يظهر في المكتبة.', false);
         } catch (e) {
-          flash(m, 'الرفع وقف (' + String((e && e.message) || '') + '). جرّب تاني، ولو نفس الحكاية قوللي.', true);
+          if (e && e.code === 'not_configured') {
+            flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
+          } else {
+            var why3 = String((e && e.message) || '');
+            if (/ 403/.test(why3)) flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true);
+            else flash(m, 'الرفع وقف (' + why3 + '). اختار نفس الملف تاني وهو بيكمل من نفس المكان.', true);
+          }
           prog(0, '');
         }
         return;
