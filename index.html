@@ -352,6 +352,21 @@ var LESSONS = {
 };
 
 var state = { name: '', track: '', electives: [], subject: SUBJECTS[0], history: [], busy: false, lesson: '' };
+// build 105: the subject's file is requested the moment the subject changes, so no screen can render a
+// subject before its content is on its way. Screens that draw before it lands show "بنجهّز المادة…".
+(function () {
+  try {
+    var _v = state.subject;
+    Object.defineProperty(state, 'subject', {
+      configurable: true,
+      get: function () { return _v; },
+      set: function (nv) {
+        _v = nv;
+        try { if (nv && window.ensureSubject && window.__KERO_SUBJ_FILES && window.__KERO_SUBJ_FILES[nv]) window.ensureSubject(nv); } catch (e) {}
+      }
+    });
+  } catch (e) {}
+})();
 var pending = [];
 var pendingAudio = null, pendingFile = null;
 var rec = null, recChunks = [], recTimer = null, recStart = 0;
@@ -592,9 +607,9 @@ function drawLib() {
   var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع الوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
 }
 function closeSheet() { var w = $('sheetWrap'); if (w) w.remove(); }
-// build 104: several screens change the subject (the picker, the review view, a saved profile) and each
-// one redraws the library. The subject's file is requested here, so no screen can show a subject
-// without its content. The redraw runs again as soon as the file lands.
+// build 105: every screen that changes the subject redraws the library through drawLib, so the
+// subject's content is guaranteed here: if it is not in yet, the card says so and redraws itself when
+// the file lands. Nothing renders a subject it has no content for.
 (function () {
   var _dl = window.drawLib;
   if (typeof _dl !== 'function') return;
@@ -606,20 +621,55 @@ function closeSheet() { var w = $('sheetWrap'); if (w) w.remove(); }
         window.ensureSubject(s, function () {
           try { _dl(); } catch (e) {}
           try { window.drawQuiz && window.drawQuiz(); } catch (e) {}
+          try { window.__keroFillAssess && window.__keroFillAssess(); } catch (e) {}
           try { if (window.renderRevLib) renderRevLib(); } catch (e) {}
           try { if (window.renderRevQuiz) renderRevQuiz(); } catch (e) {}
         });
       } catch (e) {}
-    }
-    var r = _dl.apply(this, arguments);
-    if (need) {
       try {
         var box = document.getElementById('lib');
-        if (box) { var n = document.createElement('p'); n.className = 'revNote'; n.textContent = '⏳ بنجهّز مادة ' + s + '…'; box.appendChild(n); }
+        if (box) box.innerHTML = '<p class="revNote">\u23f3 \u0628\u0646\u062c\u0647\u0651\u0632 \u0645\u0627\u062f\u0629 ' + s + '\u2026</p>';
       } catch (e) {}
+      return;
     }
+    var r = _dl.apply(this, arguments);
+    try { window.__keroFillAssess && window.__keroFillAssess(); } catch (e) {}
     return r;
   };
+})();
+// build 105: the ministry assessments book belongs on the books page too, for the current subject.
+(function () {
+  function fill() {
+    var box = document.getElementById('keroAssessBook');
+    if (!box) return;
+    var s = (window.state || {}).subject || '';
+    var a = (window.ASSESS || {})[s];
+    var key = s + '|' + (a || '');
+    if (box.getAttribute('data-k') === key) return;
+    box.innerHTML = a
+      ? '<a class="bk" target="_blank" rel="noopener" href="' + BASE + 'EB-Assessments/' + a + '.pdf"><b>\u0643\u062a\u0627\u0628 \u0627\u0644\u0623\u062f\u0627\u0621\u0627\u062a \u0648\u0627\u0644\u062a\u0642\u064a\u064a\u0645\u0627\u062a \u2014 \u0627\u0644\u062c\u0632\u0621 \u0627\u0644\u0623\u0648\u0644</b><span>PDF \u2014 ' + s + '</span></a>'
+      : '<p class="note" style="margin:0">\u0645\u0641\u064a\u0634 \u0643\u062a\u0627\u0628 \u062a\u0642\u064a\u064a\u0645\u0627\u062a \u0644\u0644\u0645\u0627\u062f\u0629 \u062f\u064a.</p>';
+    box.setAttribute('data-k', key);
+  }
+  function ensure() {
+    var c = document.getElementById('booksCard');
+    if (!c) return;
+    if (!document.getElementById('keroAssessBook')) {
+      var g = document.createElement('div'); g.className = 'bgrp'; g.textContent = '\u0643\u062a\u0627\u0628 \u0627\u0644\u0623\u062f\u0627\u0621\u0627\u062a \u0648\u0627\u0644\u062a\u0642\u064a\u064a\u0645\u0627\u062a';
+      var d = document.createElement('div'); d.id = 'keroAssessBook';
+      // sits with the ministry books, above the external-books group
+      var ext = document.getElementById('keroExtBooks'), ref = null;
+      if (ext) ref = (ext.previousElementSibling && String(ext.previousElementSibling.className || '').indexOf('bgrp') >= 0) ? ext.previousElementSibling : ext;
+      if (ref) { c.insertBefore(g, ref); c.insertBefore(d, ref); }
+      else { c.appendChild(g); c.appendChild(d); }
+    }
+    fill();
+  }
+  window.__keroFillAssess = function () { try { ensure(); } catch (e) {} };
+  try {
+    new MutationObserver(function () { if (document.getElementById('booksCard')) ensure(); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
 })();
 function openSheet(title, items, current, onPick) {
   closeSheet();
@@ -2116,6 +2166,9 @@ async function updatePassword(pw) {
 // exam history mirror: a server-side copy so the history shows up on any device (RLS keeps each user to their own rows)
 async function saveExamRow(rec) {
   var u = uid(); if (!u || !rec || !rec.id) return false;
+  // build 105: only write when there is a real session - an anon write is refused by RLS and only
+  // fills the console with 401s.
+  try { var _s0 = await session(); if (!_s0 || !_s0.access_token) return false; } catch (e) { return false; }
   try {
     var r = await client().from('exam_history').upsert({
       user_id: u, client_id: String(rec.id), kind: rec.kind === 'essay' ? 'essay' : 'mcq',
@@ -2127,6 +2180,8 @@ async function saveExamRow(rec) {
 }
 async function loadExamRows() {
   var u = uid(); if (!u) return [];
+  // build 105: no session, no request. The rows are per-user under RLS, so asking as anon is a 401.
+  try { var _s1 = await session(); if (!_s1 || !_s1.access_token) return []; } catch (e) { return []; }
   try {
     var r = await client().from('exam_history').select('client_id,kind,subject,title,score,total,taken_at,payload').eq('user_id', u).order('taken_at', { ascending: false }).limit(300);
     if (r.error) return [];
@@ -2135,6 +2190,7 @@ async function loadExamRows() {
 }
 async function deleteExamRow(clientId) {
   var u = uid(); if (!u || !clientId) return false;
+  try { var _s2 = await session(); if (!_s2 || !_s2.access_token) return false; } catch (e) { return false; }
   try { var r = await client().from('exam_history').delete().eq('user_id', u).eq('client_id', String(clientId)); return !r.error; } catch (e) { return false; }
 }
 window.keroAuth = { client: client, updateProfile: updateProfile, updatePassword: updatePassword, signUp: signUp, signIn: signIn, signOut: signOut, session: session, uid: uid, getProfile: getProfile, saveChat: saveChat, loadChats: loadChats, syncSubject: syncSubject, syncAll: syncAll, normEmail: normEmail, saveExamRow: saveExamRow, loadExamRows: loadExamRows, deleteExamRow: deleteExamRow };

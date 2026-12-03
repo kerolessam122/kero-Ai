@@ -5429,10 +5429,12 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
   // ---------- notices: a personal message from the admin ----------
   var NK = 'keroNoticeSeen';
   async function notices() {
+    // build 105: no session means the row would be fetched with the anon key and RLS answers 401 -
+    // so ask nothing at all until there is a real access token.
     var u = uid(); if (!u) return [];
-    var t = await token();
+    var t = await token(); if (!t) return [];
     try {
-      var r = await fetch(base() + 'notices?select=id,body,created_at&user_id=eq.' + encodeURIComponent(u) + '&seen=eq.false&order=created_at.desc&limit=5', { headers: { apikey: SB().key, Authorization: 'Bearer ' + (t || SB().key || '') } });
+      var r = await fetch(base() + 'notices?select=id,body,created_at&user_id=eq.' + encodeURIComponent(u) + '&seen=eq.false&order=created_at.desc&limit=5', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
       if (!r.ok) return [];
       var a = await r.json();
       return Array.isArray(a) ? a : [];
@@ -6923,18 +6925,21 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     } catch (e) { return null; }
   }
   async function notices() {
-    var u = uid(), t = await tok(); if (!u) return [];
+    // build 105: same rule - a signed-out page asks nothing, so no 401 from notices.
+    var u = uid(), t = await tok(); if (!u || !t) return [];
     try {
-      var r = await fetch(base() + 'notices?select=id,body,created_at,seen&user_id=eq.' + encodeURIComponent(u) + '&order=created_at.desc&limit=20', { headers: { apikey: SB().key, Authorization: 'Bearer ' + (t || SB().key || '') } });
+      var r = await fetch(base() + 'notices?select=id,body,created_at,seen&user_id=eq.' + encodeURIComponent(u) + '&order=created_at.desc&limit=20', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
       if (!r.ok) return [];
       var a = await r.json();
       return (Array.isArray(a) ? a : []).map(function (x) { return { id: 'nt:' + x.id, raw: x.id, icon: '🔔', title: 'تنبيه من الإدارة', body: x.body, ts: x.created_at, kind: 'notice' }; });
     } catch (e) { return []; }
   }
   async function replies() {
+    // build 105: this one had no Authorization header at all, so it always went out as anon and 401'd.
     var u = uid(); if (!u) return [];
+    var t = await tok(); if (!t) return [];
     try {
-      var r = await fetch(base() + 'suggestions?select=id,body,reply,replied_at&user_id=eq.' + encodeURIComponent(u) + '&reply=not.is.null&order=replied_at.desc&limit=10', { headers: { apikey: SB().key } });
+      var r = await fetch(base() + 'suggestions?select=id,body,reply,replied_at&user_id=eq.' + encodeURIComponent(u) + '&reply=not.is.null&order=replied_at.desc&limit=10', { headers: { apikey: SB().key, Authorization: 'Bearer ' + t } });
       if (!r.ok) return [];
       var a = await r.json();
       return (Array.isArray(a) ? a : []).map(function (x) { return { id: 'rp:' + x.id + ':' + (x.replied_at || ''), icon: '💬', title: 'رد على مقترحك', body: x.reply, ts: x.replied_at, kind: 'reply' }; });
