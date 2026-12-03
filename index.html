@@ -38,6 +38,7 @@ header { position: relative; }
 #topacct { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; z-index: 5; }
 #topacct button { background: var(--card); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-family: inherit; cursor: pointer; line-height: 1.5; }
 #topacct button:hover { color: var(--text); border-color: var(--accent2); }
+#lib .bgrp { font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
 @media (max-width: 520px) { #topacct button span { display: none; } #topacct button { padding: 6px 10px; font-size: 14px; } }
 #themeMenu { position: absolute; top: 46px; left: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px; z-index: 6; min-width: 150px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 #themeMenu p { margin: 2px 6px 8px; font-size: 12px; color: var(--muted); }
@@ -552,6 +553,7 @@ function drawLib() {
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
   var p = document.createElement('p'); p.textContent = 'كتاب الأداءات والتقييمات للصف التاني بكالوريا، PDF.'; box.appendChild(p);
   if (ASSESS[state.subject]) {
+    var grp = document.createElement('div'); grp.className = 'bgrp'; grp.textContent = 'كتاب التقييمات'; box.appendChild(grp);
     var a = document.createElement('a'); a.className = 'book'; a.target = '_blank'; a.rel = 'noopener';
     a.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf'; a.textContent = 'كتاب الأداءات والتقييمات — الجزء الأول'; box.appendChild(a);
   }
