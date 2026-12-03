@@ -6635,16 +6635,42 @@ ADDE(S, T13, [
     try { if (window.__KERO_EXSYNC) window.__KERO_EXSYNC.sync(); } catch (e) {}
     try { window.scrollTo(0, 0); } catch (e) {}
   }
-  // Ministry books follow the student's subjects: hide the books of any subject that is off for him.
+  // build 100: كتاب الوزارة بيتبع المادة المختارة، زي الكتب الخارجية بالظبط.
+  // (كان بيخفي بس مواد الطالب المقفولة، فكان بيعرض كتب كل المواد مهما اختار.)
+  var BOOK_SUBJECTS = [
+    ['اللغة العربية', 'اللغة العربية'],
+    ['الرياضيات', 'الرياضيات'],
+    ['الكيمياء', 'الكيمياء'],
+    ['الفيزياء', 'الفيزياء'],
+    ['إدارة الأعمال', 'إدارة الأعمال'],
+    ['التاريخ المصري', 'التاريخ'],
+    ['البرمجة والذكاء الاصطناعي', 'البرمجة'],
+    ['اللغة الفرنسية', 'اللغة الفرنسية'],
+    ['اللغة الإنجليزية', 'اللغة الإنجليزية'],
+    ['المحاسبة', 'المحاسبة'],
+    ['علم النفس', 'علم النفس']
+  ];
+  function bookSubject(t) {
+    var s2 = String(t || '');
+    for (var i = 0; i < BOOK_SUBJECTS.length; i++) {
+      if (s2.indexOf(BOOK_SUBJECTS[i][0]) === 0) return BOOK_SUBJECTS[i][1];
+    }
+    return '';
+  }
+  // Ministry books follow the student's subjects: hide the books of any subject that is off for him,
+  // and — when a subject is chosen — every subject except the chosen one. No subject chosen = show all.
   function filterBooks(c) {
     try {
       var off = (Array.isArray(window.__KERO_DISABLED) ? window.__KERO_DISABLED : []).concat(Array.isArray(window.__KERO_STUDENT_HIDDEN) ? window.__KERO_STUDENT_HIDDEN : []);
+      var cur = '';
+      try { cur = (window.state && window.state.subject) || ''; } catch (e2) { cur = ''; }
       var kids = c.querySelectorAll('a.bk');
       Array.prototype.forEach.call(kids, function (a) {
         var t = (a.querySelector('b') || a).textContent || '', hide = false;
         off.forEach(function (sj) { if (sj && t.indexOf(sj) === 0) hide = true; });
         if (!hide && off.indexOf('التاريخ') >= 0 && t.indexOf('التاريخ المصري') === 0) hide = true;
         if (!hide && off.indexOf('البرمجة') >= 0 && t.indexOf('البرمجة') === 0) hide = true;
+        if (!hide && cur) { var bs = bookSubject(t); if (bs && bs !== cur) hide = true; }
         a.style.display = hide ? 'none' : '';
       });
     } catch (e) {}
