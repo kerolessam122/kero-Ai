@@ -1261,6 +1261,24 @@ window.__KERO_APP_READY = false;
   decorate();
 })();
 </script>
+<script>
+// build 101: «رجوع للرئيسية» left the open section card on the page and hid the four home
+// buttons, because the newer nav only switched home mode without restoring the page chrome.
+(function () {
+  function bind() {
+    var b = document.getElementById('keroBack');
+    if (!b || b.__keroHomeFix) return;
+    b.__keroHomeFix = 1;
+    b.addEventListener('click', function () {
+      try { if (window.__KERO_PAGES && window.__KERO_PAGES.show) window.__KERO_PAGES.show('lib'); } catch (e) {}
+      try { if (window.__KERO_NAV && window.__KERO_NAV.home) window.__KERO_NAV.home(true); } catch (e) {}
+      try { window.scrollTo(0, 0); } catch (e) {}
+    });
+  }
+  setInterval(bind, 400);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
+</script>
 </body>
 </html>
 <script>
