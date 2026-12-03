@@ -1497,6 +1497,87 @@ window.__KERO_APP_READY = false;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule); else schedule();
 })();
 </script>
+<script>
+// build 108b: canvas/PDF summaries draw powers as unicode superscripts (keeps bidi intact),
+// and a small symbol legend sits above the summary in the maths-heavy subjects only.
+(function () {
+  if (window.__KERO_MATHX) return;
+  window.__KERO_MATHX = 1;
+  var SUPSUBJ = ['الرياضيات', 'الفيزياء', 'الكيمياء'];
+  var MAP = { '0': '\u2070', '1': '\u00b9', '2': '\u00b2', '3': '\u00b3', '4': '\u2074', '5': '\u2075', '6': '\u2076', '7': '\u2077', '8': '\u2078', '9': '\u2079',
+    '\u0660': '\u2070', '\u0661': '\u00b9', '\u0662': '\u00b2', '\u0663': '\u00b3', '\u0664': '\u2074', '\u0665': '\u2075', '\u0666': '\u2076', '\u0667': '\u2077', '\u0668': '\u2078', '\u0669': '\u2079',
+    '-': '\u207b', '\u2212': '\u207b', '+': '\u207a',
+    'a': '\u1d43', 'b': '\u1d47', 'c': '\u1d9c', 'd': '\u1d48', 'e': '\u1d49', 'f': '\u1da0', 'g': '\u1d4d', 'h': '\u02b0', 'i': '\u2071', 'j': '\u02b2', 'k': '\u1d4f', 'l': '\u02e1', 'm': '\u1d50',
+    'n': '\u207f', 'o': '\u1d52', 'p': '\u1d56', 'r': '\u02b3', 's': '\u02e2', 't': '\u1d57', 'u': '\u1d58', 'v': '\u1d5b', 'w': '\u02b7', 'x': '\u02e3', 'y': '\u02b8', 'z': '\u1dbb' };
+  function up(t) {
+    var out = '';
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i);
+      if (!MAP[c]) return null;
+      out += MAP[c];
+    }
+    return out;
+  }
+  var RE = /(\^\{[^{}]*\}|\^\([^()]*\)|\^[\u2212\-]?[\d\u0660-\u0669]+|\^[\u0621-\u064Aa-zA-Z])/g;
+  function uniSup(s) {
+    return String(s).replace(RE, function (tok) {
+      var body = tok.slice(1).replace(/^\{|\}$/g, '').replace(/^\(|\)$/g, '');
+      var u = up(body);
+      return u === null ? tok : u;
+    });
+  }
+  try {
+    var proto = CanvasRenderingContext2D.prototype;
+    var _fill = proto.fillText;
+    proto.fillText = function (text, x, y, mw) {
+      var s = String(text == null ? '' : text);
+      if (s.indexOf('^') < 0) return _fill.call(this, text, x, y, mw);
+      return _fill.call(this, uniSup(s), x, y, mw);
+    };
+  } catch (e) {}
+
+  // ---------- the legend ----------
+  var CSS = '#keroLegend{background:#211b1c;border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.9;color:#cfc7c2}' +
+    '#keroLegend b{color:var(--accent);font-size:13.5px;display:block;margin-bottom:4px}' +
+    '#keroLegend .lg{display:inline-block;margin:0 0 0 12px;white-space:nowrap}' +
+    '#keroLegend .sym{color:#f7f0f0;font-weight:bold;margin-left:3px}';
+  function legendEl() {
+    var d = document.createElement('div');
+    d.id = 'keroLegend';
+    d.innerHTML = '<b>دليل الرموز في المادة دي</b>' +
+      '<span class="lg"><span class="sym">x<sup class="kms">n</sup></span> أس: العدد مرفوع لأس</span>' +
+      '<span class="lg"><span class="sym">a/b</span> كسر أو قسمة</span>' +
+      '<span class="lg"><span class="sym">nCr</span> التوافيق: عدد طرق اختيار r من n</span>' +
+      '<span class="lg"><span class="sym">Σ</span> مجموع</span>' +
+      '<span class="lg"><span class="sym">√</span> جذر</span>' +
+      '<span class="lg"><span class="sym">≤ ≥</span> أصغر/أكبر من أو يساوي</span>' +
+      '<span class="lg"><span class="sym">× ÷</span> ضرب وقسمة</span>';
+    return d;
+  }
+  function style() {
+    if (document.getElementById('keroLegendCss')) return;
+    var st = document.createElement('style'); st.id = 'keroLegendCss'; st.textContent = CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function subjNow() { try { return (window.state && window.state.subject) || ''; } catch (e) { return ''; } }
+  function place() {
+    var on = SUPSUBJ.indexOf(subjNow()) >= 0;
+    var box = document.getElementById('sums');
+    var old = document.getElementById('keroLegend');
+    if (!on) { if (old && old.parentNode) old.parentNode.removeChild(old); return; }
+    if (!box || !box.children.length) return;
+    if (old && old.parentNode === box && box.firstElementChild === old) return;
+    style();
+    var el = old || legendEl();
+    if (el.parentNode && el.parentNode !== box) el.parentNode.removeChild(el);
+    box.insertBefore(el, box.firstChild);
+  }
+  window.__keroLegend = place;
+  try { new MutationObserver(function () { place(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  setInterval(function () { try { place(); } catch (e) {} }, 1500);
+  setTimeout(function () { try { place(); } catch (e) {} }, 300);
+})();
+</script>
 </body>
 </html>
 <script>
