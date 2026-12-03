@@ -1620,7 +1620,7 @@ window.__KERO_APP_READY = false;
       if (last < s.length) parts.push({ t: s.slice(last), sup: false });
       // keep unicode-superscript path for pieces that prev can handle: only pieces without ^ are drawn here
       var font = this.font, mm = /(\d+(?:\.\d+)?)px/.exec(font), size = mm ? parseFloat(mm[1]) : 34;
-      var supFont = font.replace(/(\d+(?:\.\d+)?)px/, (size * 0.66).toFixed(1) + 'px');
+      var supFont = font.replace(/(\d+(?:\.\d+)?)px/, (size * 0.75).toFixed(1) + 'px');
       var base = this.textBaseline;
       var supY = base === 'top' ? y - size * 0.06 : y - size * 0.38;
       var self = this, cur = x, sign = rtl ? -1 : 1;
