@@ -1424,7 +1424,7 @@ window.__KERO_APP_READY = false;
     '.kmr>.kmrv{display:inline-block;border-top:1.3px solid currentColor;padding:0 2px;margin-top:1px}';
   var SUP = { '\u2070': '0', '\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9', '\u207b': '\u2212', '\u207a': '+' };
   var RE_SRC =
-    '(\\^\\{[^{}]*\\}|\\^\\([^()]*\\)|\\^[−-]?[\\d\u0660-\u0669]+|\\^[\\u0621-\\u064Aa-zA-Z])' +
+    '(\\^\\{[^{}]*\\}|\\^\\(((?:[^()]|\\([^()]*\\))*)\\)|\\^[−-]?[\\d\u0660-\u0669]+|\\^[\\u0621-\\u064Aa-zA-Z])' +
     '|(\u221a\\s*(?:\\([^()]*\\)|[A-Za-z0-9\u0660-\u0669\\.]+))' +
     '|(\\bnC(?:\\(\\s*(?:[^()]|\\([^()]*\\))*\\s*\\)|[\\d\u0660-\u0669]+|[A-Za-z]))' +
     '|([\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207b\u207a]+)' +
@@ -1441,17 +1441,17 @@ window.__KERO_APP_READY = false;
       if (m[1]) {
         var body = tok.slice(1).replace(/^\{|\}$/g, '').replace(/^\(|\)$/g, '');
         rep = '<sup class="kms">' + inner(body) + '</sup>';
-      } else if (m[2]) {
+      } else if (m[3]) {
         var inside = tok.replace(/^\u221a\s*/, '').replace(/^\(|\)$/g, '');
         rep = '<span class="kmr">\u221a<span class="kmrv">' + inner(inside) + '</span></span>';
-      } else if (m[3]) {
+      } else if (m[4]) {
         var rest = tok.slice(2);
         var bot = rest.charAt(0) === '(' ? rest.slice(1, -1) : rest;
         rep = '<span class="kmb"><span class="kmt">n</span><span class="kmb2">' + inner(bot) + '</span></span>';
-      } else if (m[4]) {
+      } else if (m[5]) {
         rep = '<sup class="kms">' + tok.split('').map(function (c) { return SUP[c] || c; }).join('') + '</sup>';
-      } else if (m[5] && m[6]) {
-        var num = m[5], den = m[6].slice(1, -1);
+      } else if (m[6] && m[7]) {
+        var num = m[6], den = m[7].slice(1, -1);
         if (den.indexOf('\u00b0') >= 0 || isUnit(num.replace(/\^.*$/, '')) || /^[\u0621-\u064A\s]+$/.test(den)) rep = null;
         else rep = '<span class="kmf"><span class="kmn">' + inner(num) + '</span><span class="kmd">' + inner(den) + '</span></span>';
       }
