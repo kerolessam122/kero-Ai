@@ -703,8 +703,17 @@
     } catch (e) {}
     return null;
   }
-  async function b2Api(op, body, t) {
-    var r = await fetch('/api/book-large?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body || {}) });
+  async function b2Api(op, body, t, ms) {
+    var ctlA = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctlA) { try { ctlA.abort(); } catch (e) {} } }, ms || 30000);
+    var r;
+    try {
+      r = await fetch('/api/book-large?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body || {}), signal: ctlA ? ctlA.signal : undefined });
+    } catch (e) {
+      clearTimeout(to);
+      var ne = new Error(op + ' مفيش رد من السيرفر'); ne.status = 0; throw ne;
+    }
+    clearTimeout(to);
     var j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok) { var err = new Error(op + ' ' + r.status + (j && j.error ? ' ' + j.error : '')); err.status = r.status; throw err; }
     return j || {};
@@ -840,7 +849,24 @@
     }
     var arr = [];
     for (var m = 1; m <= total; m++) arr.push(parts[m]);
-    var fin = await b2Api('finish', { fileId: st.fileId, parts: arr }, t);
+    // every part is up now: the finish call is cheap, so a failure here retries instead of losing the book
+    var fin = null, finErr = null;
+    for (var fa = 0; fa < 3 && !fin; fa++) {
+      try {
+        fin = await b2Api('finish', { fileId: st.fileId, parts: arr }, t, 120000);
+      } catch (e) {
+        finErr = e;
+        st.parts = parts; st.at = Date.now(); b2Save(key, st);   // keep the state so nothing has to be re-sent
+        if (onProg) onProg(1);
+        if (onNote) onNote(1);
+        if (fa < 2) await new Promise(function (r) { setTimeout(r, 2000 * (fa + 1)); });
+      }
+    }
+    if (!fin) {
+      var fe = new Error('تجميع الملف: ' + String((finErr && finErr.message) || 'فشل'));
+      fe.code = 'finish_failed'; fe.status = finErr && finErr.status;
+      throw fe;
+    }
     b2Drop(key);
     return fin.fileName || st.fileName;
   }
@@ -962,12 +988,19 @@
           });
           if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); return; }
           _url.value = b2name; urlShow();
+          holdRedraw(15000);                        // keep the result on screen instead of letting the redraw wipe it
+          var _rl = document.getElementById('bkResume'); if (_rl && _rl.parentNode) _rl.parentNode.removeChild(_rl);
           prog(1, 'خلص الرفع ✓ دوس «ضيف الكتاب».');
           flash(m, 'اترفع ✓ دوس «ضيف الكتاب» عشان يظهر في المكتبة.', false);
         } catch (e) {
           if (e && e.code === 'not_configured') {
             flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
+          } else if (e && e.code === 'finish_failed') {
+            holdRedraw(15000);
+            prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — وقف عند تجميع الملف.');
+            flash(m, 'الأجزاء كلها اترفعت، بس آخر خطوة (تجميع الملف على التخزين) فشلت: ' + String(e.message || '').replace(/^تجميع الملف: /, '') + '. اختار نفس الملف تاني وهو بيكمل من غير ما يرفع أي جزء من جديد.', true);
           } else {
+            holdRedraw(15000);
             var why3 = String((e && e.message) || '');
             if (/ 403/.test(why3)) flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true);
             else flash(m, 'الرفع وقف (' + why3 + '). اختار نفس الملف تاني وهو بيكمل من نفس المكان.', true);
@@ -1813,6 +1846,10 @@
     }
   }
   render();
+  function holdRedraw(ms) {
+    window.__b2busy = (window.__b2busy || 0) + 1;
+    setTimeout(function () { window.__b2busy = Math.max(0, (window.__b2busy || 1) - 1); }, ms || 12000);
+  }
   function redrawOnce() {
     if (LIVE_REDRAWN) return;
     if (window.__b2busy) { setTimeout(redrawOnce, 3000); return; }   // a book is uploading: do not wipe its progress bar
