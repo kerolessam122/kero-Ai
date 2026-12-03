@@ -1210,6 +1210,8 @@ function canvasToPdf(c, name) {
   var scale = 595.0 / c.width;
   var pageHpx = Math.max(400, Math.floor(842 / scale));
   var n = Math.max(1, Math.ceil(c.height / pageHpx));
+  // a last slice that is only a thin sliver makes a nearly-empty trailing PDF page; spread over one page fewer instead
+  if (n > 1 && c.height - (n - 1) * pageHpx < pageHpx * 0.15) { n--; pageHpx = Math.ceil(c.height / n); }
   var imgs = [];
   for (var i = 0; i < n; i++) {
     var h = Math.min(pageHpx, c.height - i * pageHpx);
