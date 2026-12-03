@@ -515,7 +515,8 @@ function addImageFile(file) {
   img.onerror = function () { URL.revokeObjectURL(url); $('chatErr').textContent = 'الصورة دي مش شغالة. جرب صورة تانية.'; };
   img.src = url;
 }
-function greet() { add('model', 'أهلاً! أنا مدرسك في ' + state.subject + '. اسألني أي حاجة أو اختار زرار من فوق.'); }
+// build 98: no subject in the greeting - he teaches every subject now, not one.
+function greet() { add('model', 'أهلاً! اسألني أي حاجة أو اختار زرار من فوق.'); }
 function drawLib() {
   var box = $('lib'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
