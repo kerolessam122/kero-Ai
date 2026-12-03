@@ -1458,12 +1458,20 @@
   async function tabStudents(t) {
     var users = await loadUsers(t);
     var people = (users.list || []).filter(function (u) { return !u.is_admin; });
+    async function rpcJson(name) {
+      try { var r = await rpc(name, t); if (!r.ok) return null; var a = await r.json(); return a; } catch (e) { return null; }
+    }
+    // الأدمن بيقرا التجميع من دالة واحدة لو موجودة؛ غير كده بيحاول يقرا الجداول مباشرة
+    var aggRaw = await rpcJson('kero_admin_student_activity');
+    var agg = Array.isArray(aggRaw) ? aggRaw : null;
     var src = [];
-    src.push(await probeTable(t, 'exam_history?select=user_id,subject,title,kind,score,total,taken_at&order=taken_at.desc&limit=5000', 'الامتحانات'));
-    src.push(await probeTable(t, 'chats?select=user_id,subject,role,created_at&order=created_at.desc&limit=5000', 'محادثات الذكاء الاصطناعي'));
-    src.push(await probeTable(t, 'daily?select=user_id,day&limit=5000', 'أيام الدخول'));
-    src.push(await probeTable(t, 'student_notes?select=user_id,subject,created_at&order=created_at.desc&limit=5000', 'الملاحظات'));
-    src.push(await probeTable(t, 'leaderboard?select=user_id,points,visible&limit=1000', 'نقاط المتصدرين'));
+    if (!agg) {
+      src.push(await probeTable(t, 'exam_history?select=user_id,subject,title,kind,score,total,taken_at&order=taken_at.desc&limit=5000', 'الامتحانات'));
+      src.push(await probeTable(t, 'chats?select=user_id,subject,role,created_at&order=created_at.desc&limit=5000', 'محادثات الذكاء الاصطناعي'));
+      src.push(await probeTable(t, 'daily?select=user_id,day&limit=5000', 'أيام الدخول'));
+      src.push(await probeTable(t, 'student_notes?select=user_id,subject,created_at&order=created_at.desc&limit=5000', 'الملاحظات'));
+      src.push(await probeTable(t, 'leaderboard?select=user_id,points,visible&limit=1000', 'نقاط المتصدرين'));
+    }
 
     var byUser = {};
     function row(u) {
@@ -1474,6 +1482,21 @@
     var missing = [];
     src.forEach(function (s) { if (!s.ok) missing.push(s); });
 
+    if (agg) {
+      agg.forEach(function (r) {
+        if (!r || !r.student_id) return;
+        var o = row(r.student_id);
+        o.exams = r.exams | 0; o.sum.exams = o.exams;
+        o.chats = r.chat_msgs | 0; o.sum.chats = o.chats;
+        o.notes = r.notes | 0; o.sum.notes = o.notes;
+        o.days = r.login_days | 0;
+        o.points = r.points | 0;
+        o.last = tsOf(r.last_active);
+        o.avg = (r.avg_score === null || r.avg_score === undefined) ? null : (r.avg_score | 0);
+        if (r.top_subject) o.topS = { k: r.top_subject, n: 0 };
+        if (r.top_lesson) o.topL = { k: r.top_lesson, n: 0 };
+      });
+    } else {
     var ex = src[0].rows || [];
     ex.forEach(function (r) {
       if (!r.user_id) return;
@@ -1509,6 +1532,7 @@
       var o = row(r.user_id);
       o.points = r.points | 0;
     });
+    }
 
     function top(obj) {
       var best = '', n = 0;
@@ -1528,9 +1552,6 @@
       var dd = Math.floor(h / 24); return dd + ' يوم (' + when(new Date(ms).toISOString()) + ')';
     }
 
-    async function rpcJson(name) {
-      try { var r = await rpc(name, t); if (!r.ok) return null; var a = await r.json(); return a; } catch (e) { return null; }
-    }
     var stRaw = await rpcJson('kero_admin_stats');
     var acRaw = await rpcJson('kero_admin_active_users');
     var suRaw = await rpcJson('kero_admin_subject_usage');
@@ -1540,9 +1561,11 @@
     var siteHas = !!(st && (st.users !== undefined || st.exams !== undefined)) || !!(ac && ac.today !== undefined) || su.length > 0;
 
     var rows = people.map(function (u) {
-      var o = byUser[u.id] || { exams: 0, chats: 0, days: 0, notes: 0, points: 0, last: 0, subj: {}, lesson: {}, sum: { exams: 0, chats: 0, notes: 0 }, score: 0, total: 0 };
+      var o = byUser[u.id] || { exams: 0, chats: 0, days: 0, notes: 0, points: 0, last: 0, subj: {}, lesson: {}, sum: { exams: 0, chats: 0, notes: 0 }, score: 0, total: 0, avg: null };
       var total = o.exams + o.chats + o.notes + o.days;
-      return { u: u, o: o, total: total, topS: top(o.subj), topL: top(o.lesson), feat: feature(o) };
+      var topS = o.topS || top(o.subj), topL = o.topL || top(o.lesson);
+      var avgPct = (o.avg === 0 || o.avg) ? o.avg : (o.total ? Math.round(o.score / Math.max(1, o.total) * 100) : null);
+      return { u: u, o: o, total: total, topS: topS, topL: topL, feat: feature(o), avg: avgPct };
     });
     rows.sort(function (a, b) { return (b.total - a.total) || (b.o.last - a.o.last); });
 
@@ -1572,10 +1595,10 @@
         return '<div class="row" data-stu="1"><div class="b">' + esc(x.u.name || 'من غير اسم') + ' — ' + x.total + ' نشاط</div>' +
           '<div class="m">' + esc(x.u.track || '—') + ' • آخر نشاط: ' + esc(ago(o.last)) + '</div>' +
           '<div class="m">امتحانات ' + o.exams + ' • محادثة ' + o.chats + ' • ملاحظات ' + o.notes + ' • أيام دخول ' + o.days +
-          (o.total ? ' • متوسط الدرجة ' + Math.round(o.score / Math.max(1, o.total) * 100) + '٪' : '') +
+          ((x.avg === 0 || x.avg) ? ' • متوسط الدرجة ' + x.avg + '٪' : '') +
           (o.points ? ' • نقاط ' + o.points : '') + '</div>' +
-          '<div class="m">أكتر مادة: ' + (x.topS ? esc(x.topS.k) + ' (' + x.topS.n + ')' : '—') +
-          ' • أكتر درس: ' + (x.topL ? esc(x.topL.k) + ' (' + x.topL.n + ')' : '—') +
+          '<div class="m">أكتر مادة: ' + (x.topS ? esc(x.topS.k) + (x.topS.n ? ' (' + x.topS.n + ')' : '') : '—') +
+          ' • أكتر درس: ' + (x.topL ? esc(x.topL.k) + (x.topL.n ? ' (' + x.topL.n + ')' : '') : '—') +
           ' • أكتر ميزة: ' + (x.feat ? esc(x.feat[0]) + ' (' + x.feat[1] + ')' : '—') + '</div></div>';
       }).join('');
       var rest = rows.filter(function (x) { return x.total > 0; }).length - 80;
