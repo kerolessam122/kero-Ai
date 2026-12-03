@@ -550,11 +550,11 @@ function greet() { add('model', 'أهلاً! أنا مساعدك الذكي. ا�
 function drawLib() {
   var box = $('lib'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
-  var p = document.createElement('p'); p.textContent = 'كتب الوزارة للصف التاني بكالوريا، PDF.'; box.appendChild(p);
-  [1, 2].forEach(function (n) {
+  var p = document.createElement('p'); p.textContent = 'كتاب الأداءات والتقييمات للصف التاني بكالوريا، PDF.'; box.appendChild(p);
+  if (ASSESS[state.subject]) {
     var a = document.createElement('a'); a.className = 'book'; a.target = '_blank'; a.rel = 'noopener';
-    a.href = BASE + FILES[state.subject] + n + '.pdf'; a.textContent = n === 1 ? 'الجزء الأول' : 'الجزء التاني'; box.appendChild(a);
-  });
+    a.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf'; a.textContent = 'كتاب الأداءات والتقييمات — الجزء الأول'; box.appendChild(a);
+  }
   var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
   var n = document.createElement('p'); n.className = 'note'; n.textContent = 'موقع الوزارة ممكن ميفتحش من برة مصر.'; box.appendChild(n);
@@ -580,11 +580,6 @@ function drawQuiz() {
 
   var s1 = document.createElement('p'); s1.className = 'note'; s1.style.marginTop = '0';
   s1.textContent = 'أسئلة رسمية من الوزارة:'; box.appendChild(s1);
-  if (ASSESS[state.subject]) {
-    var a1 = document.createElement('a'); a1.className = 'book'; a1.target = '_blank'; a1.rel = 'noopener';
-    a1.href = BASE + 'EB-Assessments/' + ASSESS[state.subject] + '.pdf';
-    a1.textContent = 'كتاب الأداءات والتقييمات (PDF)'; box.appendChild(a1);
-  }
   var a2 = document.createElement('a'); a2.className = 'book'; a2.target = '_blank'; a2.rel = 'noopener';
   a2.href = HUB; a2.textContent = 'المكتبة الإلكترونية للوزارة'; box.appendChild(a2);
 
