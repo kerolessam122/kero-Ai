@@ -27,10 +27,14 @@ async function getAccount() {
   const r = await fetch(AUTH_URL, { headers: { Authorization: 'Basic ' + basic } });
   if (!r.ok) throw new Error('authorize ' + r.status);
   const a = await r.json();
+  // v3 nests the storage fields under apiInfo.storageApi, older shapes keep them at the top
+  const S = (a.apiInfo && a.apiInfo.storageApi) || a;
+  if (!S.apiUrl) throw new Error('authorize shape ' + Object.keys(a).join(','));
   account = {
     token: a.authorizationToken,
-    apiUrl: a.apiUrl,
-    downloadUrl: a.downloadUrl,
+    apiUrl: S.apiUrl,
+    downloadUrl: S.downloadUrl || a.downloadUrl,
+    bucketName: S.bucketName || (a.allowed && a.allowed.bucketName) || '',
     until: Date.now() + 20 * 60 * 60 * 1000
   };
   return account;
@@ -75,6 +79,7 @@ module.exports = async (req, res) => {
     if (!d || !d.authorizationToken) { res.status(502).json({ error: 'token' }); return; }
 
     const host = B2_DOWNLOAD_HOST || A.downloadUrl;
+    if (!host) { res.status(502).json({ error: 'no_download_url' }); return; }
     const path = name.split('/').map(encodeURIComponent).join('/');
     const url = String(host).replace(/\/+$/, '') + '/file/' + encodeURIComponent(B2_BUCKET_NAME) + '/' + path +
       '?Authorization=' + encodeURIComponent(d.authorizationToken);

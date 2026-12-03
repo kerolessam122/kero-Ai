@@ -71,8 +71,11 @@ module.exports = async (req, res) => {
     const az = await fetch(B2_AUTH, { headers: { Authorization: 'Basic ' + b64(B2_KEY_ID + ':' + B2_APP_KEY) } });
     if (!az.ok) { res.status(502).json({ error: 'authorize', status: az.status }); return; }
     const A = await az.json();
+    // v3 nests the storage fields under apiInfo.storageApi, older shapes keep them at the top
+    const S = (A.apiInfo && A.apiInfo.storageApi) || A;
+    if (!S.apiUrl) { res.status(502).json({ error: 'authorize', shape: Object.keys(A) }); return; }
 
-    const up = await fetch(A.apiUrl + '/b2api/v3/b2_get_upload_url', {
+    const up = await fetch(String(S.apiUrl).replace(/\/+$/, '') + '/b2api/v3/b2_get_upload_url', {
       method: 'POST',
       headers: { Authorization: A.authorizationToken, 'Content-Type': 'application/json' },
       body: JSON.stringify({ bucketId: B2_BUCKET_ID })
@@ -81,10 +84,10 @@ module.exports = async (req, res) => {
     const U = await up.json();
 
     const key = 'books/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6) + '-' + name;
-    const bucketName = B2_BUCKET_NAME || (A.allowed && A.allowed.bucketName) || '';
+    const bucketName = B2_BUCKET_NAME || S.bucketName || (A.allowed && A.allowed.bucketName) || '';
     let publicUrl = '';
     if (B2_PUBLIC_BASE) publicUrl = B2_PUBLIC_BASE + '/' + encPath(key);
-    else if (bucketName && A.downloadUrl) publicUrl = String(A.downloadUrl).replace(/\/+$/, '') + '/file/' + encodeURIComponent(bucketName) + '/' + encPath(key);
+    else if (bucketName && (S.downloadUrl || A.downloadUrl)) publicUrl = String(S.downloadUrl || A.downloadUrl).replace(/\/+$/, '') + '/file/' + encodeURIComponent(bucketName) + '/' + encPath(key);
 
     res.status(200).json({ configured: true, uploadUrl: U.uploadUrl, token: U.authorizationToken, fileName: key, publicUrl: publicUrl });
   } catch (e) {
