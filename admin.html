@@ -259,7 +259,7 @@
     if (!el) return;
     el.textContent = text;
     el.className = 'msg' + (bad ? ' bad' : '');
-    if (keep) return;                              // an error the user has to read and send back stays on screen
+    if (keep) { try { holdRedraw(60000); } catch (e) {} return; }   // an error the user has to read stays, even through a redraw
     setTimeout(function () { if (el.textContent === text) el.textContent = ''; }, 3500);
   }
 
@@ -709,6 +709,17 @@
     } catch (e) {}
     return null;
   }
+  // one upload at a time across the whole panel, but never forever: a guard older than the longest
+  // plausible run is stale and gets cleared, and it is cleared on every page load.
+  var B2_LOCK_MS = 20 * 60000;
+  function b2Locked() {
+    var at = Number(window.__b2runAt) || 0;
+    if (window.__b2running && at && Date.now() - at < B2_LOCK_MS) return true;
+    if (window.__b2running) { window.__b2running = 0; window.__b2runAt = 0; }   // stale guard: let go
+    return false;
+  }
+  function b2Lock() { window.__b2running = 1; window.__b2runAt = Date.now(); }
+  function b2Unlock() { window.__b2running = 0; window.__b2runAt = 0; }
   function b2WipeOld() {
     try {
       var ks = [], i;
@@ -938,8 +949,12 @@
         var m = document.getElementById('ebMsg'), up = document.getElementById('ebUp');
         var f = _ebF && _ebF.files && _ebF.files[0];
         if (!f) { flash(m, 'اختار ملف الكتاب الأول.', true); return; }
-        if (window.__b2running) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص.', false); return; }
-        window.__b2running = 1;                    // one upload at a time, from any button on the panel
+        if (b2Locked()) {
+          flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص. لو مفيش حاجة بترفع، اعمل تحديث للصفحة (F5).', true, true);
+          prog(0, 'الرفع متوقف — فيه رفع شغال بالفعل. لو مفيش حاجة بترفع، اعمل تحديث للصفحة (F5).');
+          return;
+        }
+        b2Lock();                                  // one upload at a time, from any button on the panel
         up.disabled = true; flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
         try {
           var pub;
@@ -948,8 +963,8 @@
           if (!pub) throw new Error('no file name');
           var u = document.getElementById('ebUrl'); if (u) u.value = pub;
           flash(m, 'اترفع ✓ دوس حفظ التعديل.', false);
-        } catch (e) { flash(m, 'الرفع وقف (' + String((e && e.message) || e) + ').', true); }
-        window.__b2running = 0;
+        } catch (e) { flash(m, 'الرفع وقف (' + String((e && e.message) || e) + ').', true, true); }
+        b2Unlock();
         up.disabled = false;
       };
       document.getElementById('ebSave').onclick = async function () {
@@ -973,6 +988,7 @@
     }
 
     if (!window.__b2wiped) { window.__b2wiped = 1; b2WipeOld(); }
+    if (!window.__b2init) { window.__b2init = 1; b2Unlock(); }   // a fresh page never starts blocked
     var _pend = b2Pending();
     if (_pend && _pend.pct > 0) {
       var _lbl0 = document.getElementById('bkFileLbl');
@@ -1012,17 +1028,19 @@
       if (ti && !ti.value.trim()) ti.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
       BK_PICK = f;
       if (f.size > B2_MAX) {                        // big book -> Backblaze B2 in 8MB parts, one clean run
-        if (window.__b2running) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص.', false); return; }
-        window.__b2running = 1;
+        if (b2Locked()) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص. لو مفيش حاجة بترفع، اعمل تحديث للصفحة (F5).', true, true); return; }
+        b2Lock();
         flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
         prog(0, '٠٪ من ' + mb(f.size) + ' ميجا');
         try {
-          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); });
+          var b2name = await b2Chunked(f, t, function (p) {
+            prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا' + (p <= 0 ? ' — بيبعت أول جزء، الملف كبير فسيب الصفحة مفتوحة' : ''));
+          });
           if (!b2name) {
             holdRedraw(60000);
             prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — السيرفر مردّش باسم الملف.');
             flash(m, 'الملف اترفع كله، بس السيرفر مردّش باسم الملف. جرّب تاني، ولو نفس الحكاية قوللي.', true, true);
-            window.__b2running = 0;
+            b2Unlock();
             return;
           }
           _url.value = b2name; urlShow();
@@ -1044,13 +1062,13 @@
             flash(m, 'الرفع وقف عند الجزء ' + e.part + ': ' + why + '. مش هيعيد لوحده — جرّب تاني بعد شوية.', true, true);
           } else if (/ 403/.test(why)) {
             prog(0, '');
-            flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true, true);
+            flash(m, 'مش مسجل دخول أدمن على السيرفر: ' + why + ' — اعمل خروج ودخول تاني وجرب.', true, true);
           } else {
             prog(0, '');
             flash(m, 'الرفع وقف قبل ما يبدأ: ' + why + '. مش هيعيد لوحده.', true, true);
           }
         }
-        window.__b2running = 0;
+        b2Unlock();
         return;
       }
       flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
@@ -1077,7 +1095,7 @@
       if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
       if (!url) {
         var _p = b2Pending();
-        if (_p && _p.pct > 0 && !window.__b2running) {
+        if (_p && _p.pct > 0 && !b2Locked()) {
           flash(m, 'اختار نفس الملف «' + _p.name + '» وهو بيكمل من ' + Math.round(_p.pct * 100) + '٪.', false);
           var _fi2 = document.getElementById('bkFile');
           if (_fi2) _fi2.click();
