@@ -686,6 +686,23 @@
   function b2Load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function b2Save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function b2Drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  // a book that stopped mid-upload, so the panel can say so and the button can start the resume
+  function b2Pending() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('kero_b2_') !== 0) continue;
+        var v = b2Load(k);
+        if (!v || !v.fileId) continue;
+        if (v.at && Date.now() - v.at > 7 * 864e5) { b2Drop(k); continue; }
+        var bits = k.slice(8).split('|');
+        var name = bits[0] || 'كتاب', size = parseInt(bits[1], 10) || 0, sent = 0, n;
+        for (n in (v.parts || {})) sent += Math.min(B2_PART, Math.max(0, size - (parseInt(n, 10) - 1) * B2_PART));
+        return { key: k, name: name, size: size, pct: size ? sent / size : 0, fileId: v.fileId, fileName: v.fileName };
+      }
+    } catch (e) {}
+    return null;
+  }
   async function b2Api(op, body, t) {
     var r = await fetch('/api/book-large?op=' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body || {}) });
     var j = null; try { j = await r.json(); } catch (e) {}
@@ -723,7 +740,7 @@
     if (!st || !st.fileId) {
       var s = await b2Api('start', { name: f.name }, t);
       if (!s || !s.fileId) { var ne = new Error('storage not set up'); ne.code = 'not_configured'; throw ne; }
-      st = { fileId: s.fileId, fileName: s.fileName, parts: {} };
+      st = { fileId: s.fileId, fileName: s.fileName, parts: {}, at: Date.now() };
       b2Save(key, st);
     }
     var parts = st.parts || {};
@@ -753,6 +770,7 @@
       parts[i] = sha;
       sent += (to - from);
       st.parts = parts;
+      st.at = Date.now();
       b2Save(key, st);
       if (onProg) onProg(sent / f.size);
     }
@@ -790,6 +808,15 @@
     }).join('');
     shell(h);
 
+    var _pend = b2Pending();
+    if (_pend) {
+      var _lbl0 = document.getElementById('bkFileLbl');
+      var _line = document.createElement('p');
+      _line.className = 'note'; _line.id = 'bkResume';
+      _line.style.color = 'var(--accent)';
+      _line.textContent = 'فيه رفع ناقص لـ «' + _pend.name + '» — اترفع منه ' + Math.round(_pend.pct * 100) + '٪. دوس «ضيف الكتاب» واختار نفس الملف وهو بيكمل من نفس المكان.';
+      if (_lbl0 && _lbl0.parentNode) _lbl0.parentNode.insertBefore(_line, _lbl0);
+    }
     var _url = document.getElementById('bkUrl');
     var _lbl = document.getElementById('bkFileLbl');
     var _fi = document.getElementById('bkFile');
@@ -865,6 +892,15 @@
       var url = (_url.value || '').trim();
       var m = document.getElementById('bkMsg');
       if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
+      if (!url) {
+        var _p = b2Pending();
+        if (_p) {
+          flash(m, 'اختار نفس الملف «' + _p.name + '» وهو بيكمل من حيث وقف.', false);
+          var _fi2 = document.getElementById('bkFile');
+          if (_fi2) _fi2.click();
+          return;
+        }
+      }
       if (!url) { flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true); return; }
       var lk = linkKind(url);
       if (lk !== 'file' && lk !== 'b2') {
