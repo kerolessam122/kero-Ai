@@ -15091,7 +15091,7 @@ if (document.getElementById('quiz')) window.drawQuiz();
 
   step(14, function () {
   // ترقيم الكتاب: «الدرس-الفصل» (1-2 = الدرس الأول من الفصل الثاني) في العنوان وسطر المصدر والملخص
-  ['الرياضيات', 'الفيزياء', 'الكيمياء', 'البرمجة'].forEach(function (subj) {
+  ['الرياضيات', 'الفيزياء', 'الكيمياء'].forEach   /* programming data is already lesson-chapter, so it is not swapped */(function (subj) {
     ((REV[subj] || {}).lessons || []).forEach(function (l) {
       var m = /^الدرس\s*([0-9]+)-([0-9]+)(\s*:.*)$/.exec(String(l.t));
       if (!m) return;
