@@ -917,14 +917,14 @@
     var h = '<h2>إضافة كتاب</h2><div class="row">' +
       '<label class="f">اسم الكتاب</label><input id="bkTitle" placeholder="اسم الكتاب">' +
       '<label class="f">المادة</label><select id="bkSubj">' + SUBS.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
-      '<label class="f">ملف الكتاب (PDF لحد ٥٠ ميجا)</label>' +
+      '<label class="f">ملف الكتاب (PDF — أي حجم)</label>' +
       '<input id="bkFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
       '<label class="btn ghost" for="bkFile" id="bkFileLbl" style="display:block;text-align:center;margin-bottom:8px">📱 اختار ملف الكتاب من الموبايل</label>' +
       '<div id="bkProgWrap" style="display:none;margin-bottom:8px">' +
         '<div style="height:8px;background:#241f1e;border-radius:6px;overflow:hidden"><div id="bkProgBar" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>' +
         '<p class="note" id="bkProgTxt" style="margin:5px 0 0"></p>' +
       '</div>' +
-      '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده. الكتب لحد ٥٠ ميجا بتروح على Supabase، والأكبر من كده بتروح لوحدها على التخزين الكبير.</p>' +
+      '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده — أي حجم، مفيش حد.</p>' +
       '<label class="f">لينك الملف (بيتحط لوحده بعد الرفع)</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
       '<p class="msg" id="bkUrlMsg"></p>' +
       '<button class="btn" id="bkAdd">ضيف الكتاب</button><p class="msg" id="bkMsg"></p></div>';
