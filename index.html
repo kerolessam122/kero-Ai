@@ -1272,6 +1272,9 @@ window.__KERO_APP_READY = false;
     b.addEventListener('click', function () {
       try { if (window.__KERO_PAGES && window.__KERO_PAGES.show) window.__KERO_PAGES.show('lib'); } catch (e) {}
       try { if (window.__KERO_NAV && window.__KERO_NAV.home) window.__KERO_NAV.home(true); } catch (e) {}
+      // the floating «→ رجوع» pill belongs to the drawer pages; on the home page it only sits
+      // on top of the chat button, so it goes away with them.
+      try { var pill = document.getElementById('keroBackPill'); if (pill) pill.style.display = 'none'; } catch (e) {}
       try { window.scrollTo(0, 0); } catch (e) {}
     });
   }
