@@ -1424,7 +1424,7 @@ window.__KERO_APP_READY = false;
     '.kmr>.kmrv{display:inline-block;border-top:1.3px solid currentColor;padding:0 2px;margin-top:1px}';
   var SUP = { '\u2070': '0', '\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9', '\u207b': '\u2212', '\u207a': '+' };
   var RE_SRC =
-    '(\\^\\{[^{}]*\\}|\\^\\([^()]*\\)|\\^-?\\d+|\\^[A-Za-z])' +
+    '(\\^\\{[^{}]*\\}|\\^\\([^()]*\\)|\\^[−-]?[\\d\u0660-\u0669]+|\\^[\\u0621-\\u064Aa-zA-Z])' +
     '|(\u221a\\s*(?:\\([^()]*\\)|[A-Za-z0-9\u0660-\u0669\\.]+))' +
     '|(\\bnC(?:\\(\\s*(?:[^()]|\\([^()]*\\))*\\s*\\)|[\\d\u0660-\u0669]+|[A-Za-z]))' +
     '|([\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207b\u207a]+)' +
@@ -1455,7 +1455,7 @@ window.__KERO_APP_READY = false;
         if (den.indexOf('\u00b0') >= 0 || isUnit(num.replace(/\^.*$/, '')) || /^[\u0621-\u064A\s]+$/.test(den)) rep = null;
         else rep = '<span class="kmf"><span class="kmn">' + inner(num) + '</span><span class="kmd">' + inner(den) + '</span></span>';
       }
-      if (rep === null) continue;
+      if (rep === null) { RE.lastIndex = m.index + 1; continue; }
       out += esc(s.slice(last, m.index)) + rep;
       last = m.index + tok.length;
       changed = true;
