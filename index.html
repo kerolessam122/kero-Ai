@@ -1540,14 +1540,18 @@ window.__KERO_APP_READY = false;
   var CSS = '#keroLegend{background:#211b1c;border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.9;color:#cfc7c2}' +
     '#keroLegend b{color:var(--accent);font-size:13.5px;display:block;margin-bottom:4px}' +
     '#keroLegend .lg{display:inline-block;margin:0 0 0 12px;white-space:nowrap}' +
-    '#keroLegend .sym{color:#f7f0f0;font-weight:bold;margin-left:3px}';
+    '#keroLegend .sym{color:#f7f0f0;font-weight:bold;margin-left:3px}' +
+    '#keroLegend .kbin{display:inline-flex;align-items:center;line-height:1;vertical-align:-3px}' +
+    '#keroLegend .kbin .par{font-size:19px;line-height:1;color:#f7f0f0;font-weight:bold}' +
+    '#keroLegend .kbin .kcol{display:inline-flex;flex-direction:column;align-items:center;font-size:10px;line-height:1.05;padding:0 1px;color:#f7f0f0;font-weight:bold}' +
+    '#keroLegend sup{font-size:.72em;line-height:0;vertical-align:super}';
   function legendEl() {
     var d = document.createElement('div');
     d.id = 'keroLegend';
     d.innerHTML = '<b>دليل الرموز في المادة دي</b>' +
-      '<span class="lg"><span class="sym">x<sup class="kms">n</sup></span> أس: العدد مرفوع لأس</span>' +
-      '<span class="lg"><span class="sym">a/b</span> كسر أو قسمة</span>' +
-      '<span class="lg"><span class="sym">nCr</span> التوافيق: عدد طرق اختيار r من n</span>' +
+      '<span class="lg"><span class="sym">س<sup>ن</sup></span> أس: العدد مرفوع لأس</span>' +
+      '<span class="lg"><span class="sym">أ/ب</span> كسر أو قسمة</span>' +
+      '<span class="lg"><span class="sym kbin"><span class="par">(</span><span class="kcol"><span>ن</span><span>ر</span></span><span class="par">)</span></span> التوافيق: عدد طرق اختيار ر من ن</span>' +
       '<span class="lg"><span class="sym">Σ</span> مجموع</span>' +
       '<span class="lg"><span class="sym">√</span> جذر</span>' +
       '<span class="lg"><span class="sym">≤ ≥</span> أصغر/أكبر من أو يساوي</span>' +
