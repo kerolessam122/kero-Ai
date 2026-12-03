@@ -14502,6 +14502,7 @@ var P = {
  }
 };
 var APPLY = function () {
+if (1) return;   // build 110: disabled, see the note at the call site
 Object.keys(P).forEach(function (S) {
   var R = (typeof REVQ !== 'undefined' && REVQ[S]) ? REVQ[S] : null;
   if (!R) { return; }
@@ -14554,6 +14555,7 @@ var AP = {'التاريخ':1,'اللغة الإنجليزية':1,'الفيزيا
 var SUFAR = [' في الدولة الحديثة',' وفق الدستور',' في القانون الدولي',' بصورة عامة',' في ذلك الوقت',' على المستوى الرسمي',' في النظام السياسي',' بشكل واضح',' في العصر الحديث',' من الناحية العملية',' في هذه الحالة',' بصيغة أخرى'];
 var SUFEN = [' in general',' at that time',' in practice',' as a rule',' for most people',' overall',' in this case',' for example'];
 var AUTOPAD = function () {
+if (1) return;   // build 110: disabled, see the note at the call site
 Object.keys(AP).forEach(function (S) {
   var R = (typeof REVQ !== 'undefined' && REVQ[S]) ? REVQ[S] : null;
   if (!R) return;
@@ -14584,7 +14586,7 @@ Object.keys(AP).forEach(function (S) {
   });
 });
 };
-APPLY(); setTimeout(function(){APPLY();AUTOPAD();}, 1200); setTimeout(function(){APPLY();AUTOPAD();}, 2600);
+/* build 110: the option-rewrite table and the filler padding are gone — the data is the only source of the options */
 })();
 (function () {
   var moved = 0, dropped = 0;
@@ -15037,7 +15039,7 @@ if (document.getElementById('quiz')) window.drawQuiz();
   ((REV['البرمجة'] || {}).lessons || []).forEach(function (l) {
     var u = l.u || ''; if (prUnits.indexOf(u) < 0) prUnits.push(u);
   });
-  prUnits.forEach(function (u, i) { renumber('البرمجة', u, i + 1); });
+  /* build 110: the programming lessons keep the lesson-chapter numbers that ship in the data */
   // مصدر دروس البرمجة: كلها دروس كتاب الوزارة، ويُبنى السطر من رقم الدرس بعد الترقيم
   ((REV['البرمجة'] || {}).lessons || []).forEach(function (l) {
     var m = /^الدرس\s*([0-9]+)-([0-9]+):/.exec(String(l.t));
