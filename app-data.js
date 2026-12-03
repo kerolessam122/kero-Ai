@@ -21205,14 +21205,26 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     s = s.replace(/[^\u0621-\u064A0-9A-Za-z]+/g, ' ').replace(/\s+/g, ' ').trim();
     return s;
   }
+  // build 99: الأدمن بيكتب اسم الدرس بصيغة مختلفة عن عنوان الدرس (بادئة زي «النصوص:» أو
+  // زيادة زي «(نص معلوماتي)»)، فبنقارن العنوان الأساسي بعد شيلهم من الطرفين.
+  function coreTitle(x) {
+    var s2 = nrm(x);
+    s2 = s2.replace(/^(النصوص|نصوص|روائع الادب|الادب|النحو|البلاغه|القصه|الشعر|القراءه|نص|مقال)\s+/, '');
+    s2 = s2.replace(/\s+(نص معلوماتي|نص ادبي|نص شعري|نص نثري|نص قراني|نص)\s*$/, '');
+    s2 = s2.replace(/\s+(نص معلوماتي|نص ادبي|نص شعري|نص نثري|نص قراني)\s+/g, ' ');
+    return s2.replace(/\s+/g, ' ').trim();
+  }
   function rowFor(list, t) {
     var key = nrm(t); if (!key) return null;
+    var ckey = coreTitle(key);
     var best = null, bestScore = 0;
     (list || []).forEach(function (row) {
       if (!goodRow(row)) return;
       var k = nrm(row.lesson); if (!k) return;
+      var ck = coreTitle(k);
       var score = 0;
-      if (k === key) score = 1e9;
+      if (ck && ckey && ck === ckey) score = 2e9;
+      else if (k === key) score = 1e9;
       else if (k.indexOf(key) !== -1 || key.indexOf(k) !== -1) score = Math.min(k.length, key.length) + 100;
       else {
         var a = key.split(' '), b = k.split(' '), n = 0;
@@ -21247,9 +21259,17 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
     var n = (ADD.sums || []).length;
     var sig = v.kind + '|' + v.subj + '|' + (v.kind === 'lesson' ? ((v.li && v.li.t) || '') : (v.u || ''));
     if (window.__keroSig === sig && window.__keroN === n) return;
+    // build 99: الدرس مفتوح في القارئ — مش بنعيد بناء القايمة (عشان مايتكررش)، بس بنحط
+    // كارت الملخص جوه القارئ. build 96 كان بيرجع هنا، فلو الملخصات وصلت بعد فتح الدرس
+    // الكارت مكانش يظهر خالص (وده اللي كسر ملخصات الأدمن). الفحص قبل فحص #sums المخفي،
+    // لأن #sums بيكون مخفي والقارئ هو الظاهر.
+    if (document.getElementById('keroRead')) {
+      window.__keroSig = sig; window.__keroN = n;
+      try { if (v.kind === 'lesson' && v.li) window.__keroAdminSum(v.subj, v.li); } catch (e) {}
+      return;
+    }
     var bx = document.getElementById('sums');
     if (!bx || bx.classList.contains('hidden')) return;
-    if (document.getElementById('keroRead')) return;   // build 96: the lesson is open in the reader, one copy only
     window.__keroSig = sig; window.__keroN = n;
     try {
       if (v.kind === 'lesson' && v.li) openRevLesson(v.subj, v.li);
@@ -21293,6 +21313,30 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       return r;
     };
   }
+  // build 99: كارت «ملخص مرفوع من الأدمن» بقى دالة واحدة بتشتغل مرة واحدة بس في الدرس.
+  // كانت بتترسم في مكانين (وقت فتح الدرس ووقت وصول الملخصات من السيرفر)، فكانت بتتكرر.
+  window.__keroAdminSum = function (subj, li) {
+    try {
+      var lt = String((li && li.t) || '').trim(); if (!lt) return false;
+      var host = document.getElementById('keroRead') || document.getElementById('sums');
+      if (!host) return false;
+      var body = host.querySelector('.revBody') || host;
+      var pool = (ADD.sums || []).filter(function (row) { return row.subject === subj && goodRow(row); });
+      var hit = rowFor(pool, lt);
+      var old = body.querySelector('.keroAdminSum');
+      if (!hit) { if (old && old.parentNode) old.parentNode.removeChild(old); return false; }
+      if (old && old.getAttribute('data-row') === String(hit.id)) return true;   // already there, one copy only
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var wrap = el('div', 'keroAdminSum');
+      wrap.setAttribute('data-row', String(hit.id));
+      wrap.appendChild(el('p', 'revNote', '📌 ملخص مرفوع من الأدمن:'));
+      var pc = pdfCard(hit, '📄 الملخص PDF');
+      pc.style.cssText = 'font-size:13px;margin:6px 0 10px';
+      wrap.appendChild(pc);
+      body.appendChild(wrap);
+      return true;
+    } catch (e) { return false; }
+  };
   // الملخص المرفوع من الأدمن بياخد مكان الملخص القديم، وبيجي تحت زراير الامتحانات
   if (typeof openRevLesson === 'function') {
     var __oOL = openRevLesson;
@@ -21303,10 +21347,8 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
       try {
         var bx = document.getElementById('sums'); if (!bx) return r;
         var lt = String((li && li.t) || '').trim();
-        var pool = ADD.sums.filter(function (row) { return row.subject === subj && goodRow(row); });
-        var hit = rowFor(pool, lt);
-        var rows = hit ? [hit] : [];
-        if (!rows.length) return r;
+        var pool = (ADD.sums || []).filter(function (row) { return row.subject === subj && goodRow(row); });
+        if (!rowFor(pool, lt)) return r;
         // اخفي خيارات شكل الملخص القديمة — الملخص المرفوع هو اللي يظهر
         var __pn = bx.querySelectorAll('p.revNote');
         for (var __k = 0; __k < __pn.length; __k++) {
@@ -21316,13 +21358,7 @@ E.push({ q: "اذكر وصايا أخلاقيات التعامل عبر الإن
             break;
           }
         }
-        var __host = bx.querySelector('.revBody') || bx;
-        __host.appendChild(el('p', 'revNote', '📌 ملخص مرفوع من الأدمن:'));
-        rows.forEach(function (row) {
-          var pc = pdfCard(row, '📄 الملخص PDF');
-          pc.style.cssText = 'font-size:13px;margin:6px 0 10px';
-          __host.appendChild(pc);
-        });
+        window.__keroAdminSum(subj, li);
       } catch (e) {}
       return r;
     };
