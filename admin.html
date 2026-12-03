@@ -802,11 +802,53 @@
     if (rows === null) h += '<p class="empty">مش قادر أقرا الكتب.</p>';
     else if (!rows.length) h += '<p class="empty">مفيش كتب مضافة.</p>';
     else h += rows.map(function (b) {
+      if (EDIT.bk === String(b.id)) { BKCUR = b; return bkEditForm(b); }
       return '<div class="row"><div class="b">' + esc(b.title) + '</div>' +
         '<div class="m">' + esc(b.subject || '—') + ' • ' + esc((b.url || '').slice(0, 48)) + '</div>' +
-        '<div class="acts"><button class="del" data-delbk="' + esc(b.id) + '">حذف</button></div></div>';
+        '<div class="acts"><button class="ok" data-edbk="' + esc(b.id) + '">تعديل</button><button class="del" data-delbk="' + esc(b.id) + '">حذف</button></div></div>';
     }).join('');
     shell(h);
+    root.querySelectorAll('[data-edbk]').forEach(function (b) {
+      b.onclick = function () { EDIT.bk = String(b.getAttribute('data-edbk')); go('books'); };
+    });
+    if (document.getElementById('ebSubj')) {
+      var _ebF = document.getElementById('ebFile');
+      if (_ebF) _ebF.onchange = function () { var l = document.getElementById('ebFileLbl'); if (l && _ebF.files && _ebF.files[0]) l.textContent = '📄 ' + _ebF.files[0].name; };
+      document.getElementById('ebCancel').onclick = function () { EDIT.bk = ''; go('books'); };
+      document.getElementById('ebUp').onclick = async function () {
+        var m = document.getElementById('ebMsg'), up = document.getElementById('ebUp');
+        var f = _ebF && _ebF.files && _ebF.files[0];
+        if (!f) { flash(m, 'اختار ملف الكتاب الأول.', true); return; }
+        up.disabled = true; flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
+        try {
+          var pub;
+          if (f.size > B2_MAX) pub = await b2Chunked(f, t, function (p) { flash(m, 'بيرفع ' + Math.round(p * 100) + '٪', false); });
+          else pub = await uploadBook(f, t, function (p) { flash(m, 'بيرفع ' + Math.round(p * 100) + '٪', false); });
+          if (!pub) throw new Error('no file name');
+          var u = document.getElementById('ebUrl'); if (u) u.value = pub;
+          flash(m, 'اترفع ✓ دوس حفظ التعديل.', false);
+        } catch (e) { flash(m, 'الرفع وقف (' + String((e && e.message) || e) + ').', true); }
+        up.disabled = false;
+      };
+      document.getElementById('ebSave').onclick = async function () {
+        var m = document.getElementById('ebMsg'), sv = document.getElementById('ebSave');
+        var title = (document.getElementById('ebTitle').value || '').trim();
+        var subj = document.getElementById('ebSubj').value || '';
+        var typed = (document.getElementById('ebUrl').value || '').trim();
+        var url = typed || String((BKCUR && BKCUR.url) || '');
+        if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
+        if (!subj) { flash(m, 'اختار المادة.', true); return; }
+        var lk = linkKind(url);
+        if (lk !== 'file' && lk !== 'b2') { flash(m, 'لينك الملف مش مقبول: ' + linkNote(url).replace(/^(ok|bad):/, ''), true); return; }
+        sv.disabled = true; flash(m, 'بيحفظ…', false);
+        try {
+          var r = await api('books?id=eq.' + encodeURIComponent(EDIT.bk), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ title: title, subject: subj, url: url }) });
+          if (r.ok) { EDIT.bk = ''; go('books'); setTimeout(function () { var m2 = document.getElementById('bkMsg'); if (m2) flash(m2, 'اتحفظ التعديل ✓', false); }, 700); return; }
+          flash(m, 'مش اتحفظ' + codeOf(r) + '.', true);
+        } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+        sv.disabled = false;
+      };
+    }
 
     var _pend = b2Pending();
     if (_pend) {
@@ -927,16 +969,99 @@
   }
 
   // ---------- pickers: same subjects / units / lessons the site uses ----------
+  // build 101: the unit and lesson lists are read from the live site itself (same-origin
+  // iframe), so the panel can never offer a lesson name the site no longer has. If the site
+  // cannot be read, the embedded list above is used.
+  var LIVE = null, LIVE_TRY = 0, LIVE_REDRAWN = 0;
+  function liveKB(cb) {
+    if (LIVE) { if (cb) cb(); return; }
+    try {
+      var raw = sessionStorage.getItem('keroLiveKB');
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && o.at && (Date.now() - o.at) < 30 * 60 * 1000 && o.kb && o.kb.subjects) { LIVE = o.kb; try { window.__keroLiveKB = o.kb; } catch (e) {} if (cb) cb(); return; }
+      }
+    } catch (e) {}
+    if (LIVE_TRY) return;
+    LIVE_TRY = 1;
+    var f = document.createElement('iframe');
+    f.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;border:0';
+    var tries = 0;
+    function grab() {
+      var ok = 0;
+      try {
+        var cw = f.contentWindow, X = cw && cw.__KB;
+        if (X && X.REV) {
+          var kb = { subjects: ((cw.SUBJECTS && cw.SUBJECTS.length) ? cw.SUBJECTS : KB.subjects).slice(), units: {}, lessons: {} };
+          Object.keys(X.REV).forEach(function (s) {
+            var ls = (X.REV[s] || {}).lessons || [], us = [], byu = {};
+            ls.forEach(function (l) {
+              var u = l.u || 'المنهج';
+              if (us.indexOf(u) < 0) { us.push(u); byu[u] = []; }
+              byu[u].push(String(l.t));
+            });
+            if (us.length) { kb.units[s] = us; kb.lessons[s] = byu; }
+          });
+          if (Object.keys(kb.lessons).length) {
+            LIVE = kb; ok = 1; try { window.__keroLiveKB = kb; } catch (e) {}
+            try { sessionStorage.setItem('keroLiveKB', JSON.stringify({ at: Date.now(), kb: kb })); } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      if (!ok && tries++ < 40) { setTimeout(grab, 500); return; }   // the site boots after load; keep looking
+      LIVE_TRY = 0;
+      try { if (f.parentNode) f.parentNode.removeChild(f); } catch (e) {}
+      if (ok && cb) cb();
+    }
+    f.onload = function () { setTimeout(grab, 200); };
+    f.onerror = function () { LIVE_TRY = 0; try { if (f.parentNode) f.parentNode.removeChild(f); } catch (e) {} };
+    f.src = '/index.html';
+    document.body.appendChild(f);
+  }
+  function kbNow() { return (LIVE && LIVE.subjects) ? LIVE : KB; }
+  function lessonList(subj, unit) { return ((kbNow().lessons || {})[subj] || {})[unit] || []; }
+  // mirrors how the site itself matches a stored lesson name to a lesson (it is forgiving:
+  // diacritics and alef/ya/ta-marbuta differences are ignored), so the panel only warns
+  // about a row the site would really drop.
+  function nrmL(x) {
+    var s = String(x == null ? '' : x);
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    s = s.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627');
+    s = s.replace(/\u0649/g, '\u064A');
+    s = s.replace(/\u0629/g, '\u0647');
+    s = s.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+    s = s.replace(/[^\u0621-\u064A0-9A-Za-z]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+  function lessonOk(subj, unit, lesson) {
+    if (!lesson) return true;
+    var list = lessonList(subj, unit);
+    if (list.indexOf(lesson) >= 0) return true;
+    var k = nrmL(lesson); if (!k) return true;
+    for (var i = 0; i < list.length; i++) {
+      var t = nrmL(list[i]); if (!t) continue;
+      if (t === k || t.indexOf(k) >= 0 || k.indexOf(t) >= 0) return true;
+      var a = k.split(' '), b = t.split(' '), n = 0;
+      while (n < a.length && n < b.length && a[n] === b[n]) n++;
+      if (n >= 2) return true;
+    }
+    return false;
+  }
+  var EDIT = { sums: '', qs: '', bk: '' }, BKCUR = null;
   function subjOpts(cur) {
-    return KB.subjects.map(function (s) { return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('');
+    return kbNow().subjects.map(function (s) { return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('');
   }
   function unitOpts(subj, cur) {
-    var us = (KB.units && KB.units[subj]) || [];
-    return us.map(function (u) { return '<option value="' + esc(u) + '"' + (u === cur ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('');
+    var us = (kbNow().units && kbNow().units[subj]) || [];
+    var head = (cur && us.indexOf(cur) < 0) ? '<option value="' + esc(cur) + '" selected>⚠ ' + esc(cur) + '</option>' : '';
+    return head + us.map(function (u) { return '<option value="' + esc(u) + '"' + (u === cur ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('');
   }
   function lessonOpts(subj, unit, cur) {
-    var ls = ((KB.lessons || {})[subj] || {})[unit] || [];
-    return '<option value="">كل الوحدة (من غير درس)</option>' + ls.map(function (l) {
+    var ls = lessonList(subj, unit);
+    var head = (cur && ls.indexOf(cur) < 0) ? '<option value="' + esc(cur) + '" selected>⚠ ' + esc(cur) + ' — مش موجود في المنهج</option>' : '';
+    return head + '<option value=""' + (cur ? '' : ' selected') + '>كل الوحدة (من غير درس)</option>' + ls.map(function (l) {
       return '<option value="' + esc(l) + '"' + (l === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
     }).join('');
   }
@@ -950,6 +1075,86 @@
     sEl.onchange = fillU;
     uEl.onchange = function () { if (lId) { var lEl = document.getElementById(lId); if (lEl) lEl.innerHTML = lessonOpts(sEl.value, uEl.value, ''); } };
   }
+  // ---------- تعديل صف: نفس الاختيارات، والحفظ على نفس الصف ----------
+  async function uploadPdfTo(file, dir, t) {
+    var name = String(file.name || 'file.pdf').replace(/[^\w.\-]+/g, '_');
+    var path = dir + '/' + Date.now() + '-' + name;
+    var r = await fetch(SUPA + '/storage/v1/object/books/' + path, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/pdf', 'x-upsert': 'false' },
+      body: file
+    });
+    if (!r.ok) throw new Error('code ' + r.status);
+    return SUPA + '/storage/v1/object/public/books/' + path;
+  }
+  function fileRow(prefix, cur) {
+    var has = /^https?:\/\//i.test(String(cur || ''));
+    return (has ? '<div class="m">الملف الحالي: <a href="' + esc(cur) + '" target="_blank" rel="noopener">افتح الملف</a></div>' : '') +
+      '<input id="' + prefix + 'File" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
+      '<label class="btn ghost" for="' + prefix + 'File" id="' + prefix + 'FileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار PDF جديد (لو عايز تبدله)</label>' +
+      '<button class="btn ghost" id="' + prefix + 'Up">ارفع الملف الجديد وحطّ اللينك</button>' +
+      '<input id="' + prefix + 'Url" dir="ltr" value="' + esc(cur || '') + '" placeholder="https://...">';
+  }
+  function wireFile(prefix, t, msgEl) {
+    var fi = document.getElementById(prefix + 'File');
+    if (fi) fi.onchange = function () {
+      var l = document.getElementById(prefix + 'FileLbl');
+      if (l && fi.files && fi.files[0]) l.textContent = 'الملف: ' + fi.files[0].name;
+    };
+    var up = document.getElementById(prefix + 'Up');
+    if (!up) return;
+    up.onclick = async function () {
+      var f = fi && fi.files && fi.files[0];
+      if (!f) { flash(msgEl, 'اختار ملف PDF الأول.', true); return; }
+      if (f.size > 30 * 1024 * 1024) { flash(msgEl, 'الملف كبير عن ٣٠ ميجا.', true); return; }
+      up.disabled = true; flash(msgEl, 'بيرفع…', false);
+      try {
+        var pub = await uploadPdfTo(f, 'summaries', t);
+        var u = document.getElementById(prefix + 'Url'); if (u) u.value = pub;
+        flash(msgEl, 'اترفع ✓ اللينك اتحط. دوس حفظ.', false);
+      } catch (e) { flash(msgEl, 'مش قادر أرفع الملف (' + String((e && e.message) || e) + ').', true); }
+      up.disabled = false;
+    };
+  }
+  function smEditForm(r) {
+    var subj = r.subject || '', unit = r.unit || '', lesson = r.lesson || '';
+    return '<div class="row" style="border-color:var(--accent)"><div class="b">تعديل الملخص</div>' +
+      '<label class="f">المادة</label><select id="esSubj">' + subjOpts(subj) + '</select>' +
+      '<label class="f">الوحدة</label><select id="esUnit">' + unitOpts(subj, unit) + '</select>' +
+      '<label class="f">الدرس (من دروس المنهج الفعلية)</label><select id="esLesson">' + lessonOpts(subj, unit, lesson) + '</select>' +
+      '<label class="f">عنوان الملخص</label><input id="esTitle" value="' + esc(r.title || '') + '">' +
+      '<label class="f">ملف الـPDF</label>' + fileRow('es', r.url) +
+      '<button class="btn" id="esSave">حفظ التعديل</button>' +
+      '<button class="btn ghost" id="esCancel">إلغاء</button><p class="msg" id="esMsg"></p></div>';
+  }
+  function qEditForm(r) {
+    var subj = r.subject || '', unit = r.unit || '', lesson = r.lesson || '';
+    var cor = String(r.correct == null ? '' : r.correct);
+    return '<div class="row" style="border-color:var(--accent)"><div class="b">تعديل السؤال</div>' +
+      '<label class="f">المادة</label><select id="eqSubj">' + subjOpts(subj) + '</select>' +
+      '<label class="f">الوحدة</label><select id="eqUnit">' + unitOpts(subj, unit) + '</select>' +
+      '<label class="f">الدرس (من دروس المنهج الفعلية)</label><select id="eqLesson">' + lessonOpts(subj, unit, lesson) + '</select>' +
+      '<label class="f">نص السؤال</label><textarea id="eqStem" rows="4">' + esc(r.stem || '') + '</textarea>' +
+      '<label class="f">الاختيار ١</label><input id="eqO1" value="' + esc(r.opt1 || '') + '">' +
+      '<label class="f">الاختيار ٢</label><input id="eqO2" value="' + esc(r.opt2 || '') + '">' +
+      '<label class="f">الاختيار ٣</label><input id="eqO3" value="' + esc(r.opt3 || '') + '">' +
+      '<label class="f">الاختيار ٤</label><input id="eqO4" value="' + esc(r.opt4 || '') + '">' +
+      '<label class="f">الصح</label><select id="eqCor"><option value="">اختار</option>' +
+      [0, 1, 2, 3].map(function (i) { return '<option value="' + i + '"' + (cor === String(i) ? ' selected' : '') + '>' + (i + 1) + '</option>'; }).join('') + '</select>' +
+      '<label class="f">التفسير</label><textarea id="eqWhy" rows="3">' + esc(r.why || '') + '</textarea>' +
+      '<button class="btn" id="eqSave">حفظ التعديل</button>' +
+      '<button class="btn ghost" id="eqCancel">إلغاء</button><p class="msg" id="eqMsg"></p></div>';
+  }
+  function bkEditForm(b) {
+    var subj = b.subject || '', isHttp = /^https?:\/\//i.test(String(b.url || ''));
+    return '<div class="row" style="border-color:var(--accent)"><div class="b">تعديل الكتاب</div>' +
+      '<label class="f">اسم الكتاب</label><input id="ebTitle" value="' + esc(b.title || '') + '">' +
+      '<label class="f">المادة</label><select id="ebSubj">' + subjOpts(subj) + '</select>' +
+      '<label class="f">ملف الكتاب</label>' + fileRow('eb', isHttp ? b.url : '') +
+      (!isHttp && b.url ? '<div class="m">الملف الحالي على التخزين الكبير: ' + esc(b.url) + '</div>' : '') +
+      '<button class="btn" id="ebSave">حفظ التعديل</button>' +
+      '<button class="btn ghost" id="ebCancel">إلغاء</button><p class="msg" id="ebMsg"></p></div>';
+  }
   async function loadSums(t) {
     try {
       var r = await api('summaries?select=*&order=created_at.desc&limit=100', { headers: hdr(t) });
@@ -960,7 +1165,7 @@
   }
   async function loadQs(t) {
     try {
-      var r = await api('questions?select=id,subject,unit,lesson,stem,created_at&order=created_at.desc&limit=100', { headers: hdr(t) });
+      var r = await api('questions?select=*&order=created_at.desc&limit=100', { headers: hdr(t) });
       if (!r.ok) return null;
       var a = await r.json();
       return Array.isArray(a) ? a : null;
@@ -987,13 +1192,42 @@
     if (rows === null) h += '<p class="empty">مش قادر أقرا الملخصات. شغّل ملف الـSQL بتاع الصلاحيات.</p>';
     else if (!rows.length) h += '<p class="empty">مفيش ملخصات مضافة لسه.</p>';
     else h += rows.map(function (r) {
+      if (EDIT.sums === String(r.id)) return smEditForm(r);
+      var bad = r.lesson && !lessonOk(r.subject, r.unit, r.lesson);
       return '<div class="row"><div class="b">' + esc(r.title || 'ملخص') + '</div>' +
         '<div class="m">' + esc(r.subject || '—') + ' • ' + esc(r.unit || '—') + (r.lesson ? ' • ' + esc(r.lesson) : '') + '</div>' +
+        (bad ? '<div class="m" style="color:#e5484d">⚠ اسم الدرس ده مش موجود في المنهج، فالملخص مش بيظهر. دوس «تعديل» واختار الدرس الصح.</div>' : '') +
         (/^https?:\/\//i.test(String(r.url || '')) ? '' : (String(r.body || '').trim().length >= 10 ? '<div class="m">📝 من غير PDF: بيظهر للطلبة كملخص نصي.</div>' : '<div class="m" style="color:#e5484d">⚠ من غير ملف PDF ومن غير نص، مش بيظهر للطلبة. احذفه وضيفه تاني.</div>')) +
-        '<div class="acts"><button class="del" data-delsm="' + esc(r.id) + '">حذف</button></div></div>';
+        '<div class="acts"><button class="ok" data-edsm="' + esc(r.id) + '">تعديل</button><button class="del" data-delsm="' + esc(r.id) + '">حذف</button></div></div>';
     }).join('');
     shell(h);
     wirePickers('smSubj', 'smUnit', 'smLesson');
+    root.querySelectorAll('[data-edsm]').forEach(function (b) {
+      b.onclick = function () { EDIT.sums = String(b.getAttribute('data-edsm')); go('sums'); };
+    });
+    if (document.getElementById('esSubj')) {
+      wirePickers('esSubj', 'esUnit', 'esLesson');
+      wireFile('es', t, document.getElementById('esMsg'));
+      document.getElementById('esCancel').onclick = function () { EDIT.sums = ''; go('sums'); };
+      document.getElementById('esSave').onclick = async function () {
+        var m = document.getElementById('esMsg'), sv = document.getElementById('esSave');
+        var subj = document.getElementById('esSubj').value || '', unit = document.getElementById('esUnit').value || '';
+        var lesson = document.getElementById('esLesson').value || '';
+        var title = (document.getElementById('esTitle').value || '').trim();
+        var url = (document.getElementById('esUrl').value || '').trim();
+        if (!subj || !unit) { flash(m, 'اختار المادة والوحدة.', true); return; }
+        if (title.length < 2) { flash(m, 'اكتب عنوان الملخص.', true); return; }
+        if (lesson && !lessonOk(subj, unit, lesson)) { flash(m, 'الدرس اللي مختاره مش من دروس الوحدة دي.', true); return; }
+        if (url && !/^https?:\/\//i.test(url)) { flash(m, 'اللينك مش صحيح.', true); return; }
+        sv.disabled = true; flash(m, 'بيحفظ…', false);
+        try {
+          var r = await api('summaries?id=eq.' + encodeURIComponent(EDIT.sums), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ subject: subj, unit: unit, lesson: lesson, title: title, url: url }) });
+          if (r.ok) { EDIT.sums = ''; go('sums'); setTimeout(function () { var m2 = document.getElementById('smMsg'); if (m2) flash(m2, 'اتحفظ التعديل ✓', false); }, 700); return; }
+          flash(m, 'مش اتحفظ' + codeOf(r) + '.', true);
+        } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+        sv.disabled = false;
+      };
+    }
     var _sf = document.getElementById('smFile');
     if (_sf) _sf.onchange = function () { var l = document.getElementById('smFileLbl'); if (l && _sf.files[0]) l.textContent = 'الملف: ' + _sf.files[0].name; };
     document.getElementById('smUp').onclick = async function () {
@@ -1089,12 +1323,42 @@
     if (rows === null) h += '<p class="empty">مش قادر أقرا الأسئلة. شغّل ملف الـSQL بتاع الصلاحيات.</p>';
     else if (!rows.length) h += '<p class="empty">مفيش أسئلة مضافة لسه.</p>';
     else h += rows.map(function (r) {
+      if (EDIT.qs === String(r.id)) return qEditForm(r);
+      var badq = r.lesson && !lessonOk(r.subject, r.unit, r.lesson);
       return '<div class="row"><div class="b">' + esc(String(r.stem || '').slice(0, 90)) + '</div>' +
         '<div class="m">' + esc(r.subject || '—') + ' • ' + esc(r.unit || '—') + (r.lesson ? ' • ' + esc(r.lesson) : '') + '</div>' +
-        '<div class="acts"><button class="del" data-delq="' + esc(r.id) + '">حذف</button></div></div>';
+        (badq ? '<div class="m" style="color:#e5484d">⚠ الدرس ده مش موجود في المنهج، فالسؤال مش بيظهر في درسه.</div>' : '') +
+        '<div class="acts"><button class="ok" data-edq="' + esc(r.id) + '">تعديل</button><button class="del" data-delq="' + esc(r.id) + '">حذف</button></div></div>';
     }).join('');
     shell(h);
     wirePickers('qSubj', 'qUnit', 'qLesson');
+    root.querySelectorAll('[data-edq]').forEach(function (b) {
+      b.onclick = function () { EDIT.qs = String(b.getAttribute('data-edq')); go('qs'); };
+    });
+    if (document.getElementById('eqSubj')) {
+      wirePickers('eqSubj', 'eqUnit', 'eqLesson');
+      document.getElementById('eqCancel').onclick = function () { EDIT.qs = ''; go('qs'); };
+      document.getElementById('eqSave').onclick = async function () {
+        var m = document.getElementById('eqMsg'), sv = document.getElementById('eqSave');
+        var subj = document.getElementById('eqSubj').value || '', unit = document.getElementById('eqUnit').value || '';
+        var lesson = document.getElementById('eqLesson').value || '';
+        var stem = (document.getElementById('eqStem').value || '').trim();
+        var o = [1, 2, 3, 4].map(function (i) { return (document.getElementById('eqO' + i).value || '').trim(); });
+        var cor = document.getElementById('eqCor').value;
+        var why = (document.getElementById('eqWhy').value || '').trim();
+        if (stem.length < 5) { flash(m, 'اكتب نص السؤال.', true); return; }
+        if (o.some(function (x) { return x.length < 1; })) { flash(m, 'لازم الأربع اختيارات.', true); return; }
+        if (cor === '') { flash(m, 'اختار الاختيار الصح.', true); return; }
+        if (lesson && !lessonOk(subj, unit, lesson)) { flash(m, 'الدرس اللي مختاره مش من دروس الوحدة دي.', true); return; }
+        sv.disabled = true; flash(m, 'بيحفظ…', false);
+        try {
+          var r = await api('questions?id=eq.' + encodeURIComponent(EDIT.qs), { method: 'PATCH', headers: hdr(t), body: JSON.stringify({ subject: subj, unit: unit, lesson: lesson, stem: stem, opt1: o[0], opt2: o[1], opt3: o[2], opt4: o[3], correct: parseInt(cor, 10) || 0, why: why }) });
+          if (r.ok) { EDIT.qs = ''; go('qs'); setTimeout(function () { var m2 = document.getElementById('qMsg'); if (m2) flash(m2, 'اتحفظ التعديل ✓', false); }, 700); return; }
+          flash(m, 'مش اتحفظ' + codeOf(r) + '.', true);
+        } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
+        sv.disabled = false;
+      };
+    }
     wirePickers('qbSubj', 'qbUnit', 'qbLesson');
     var _qf = document.getElementById('qbFile');
     if (_qf) _qf.onchange = function () { var l = document.getElementById('qbFileLbl'); if (l && _qf.files[0]) l.textContent = 'الملف: ' + _qf.files[0].name; };
@@ -1302,6 +1566,7 @@
     }
   }
   render();
+  liveKB(function () { if (LIVE_REDRAWN) return; LIVE_REDRAWN = 1; try { render(); } catch (e) {} });
 })();
 </script>
 </body>
