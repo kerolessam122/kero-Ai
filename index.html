@@ -516,7 +516,7 @@ function addImageFile(file) {
   img.src = url;
 }
 // build 98: no subject in the greeting - he teaches every subject now, not one.
-function greet() { add('model', 'أهلاً! اسألني أي حاجة أو اختار زرار من فوق.'); }
+function greet() { add('model', 'أهلاً! أنا مساعدك الذكي. اسألني في أي حاجة وهساعدك فيها.'); }
 function drawLib() {
   var box = $('lib'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
@@ -979,7 +979,7 @@ function startLive() {
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
         },
         systemInstruction: { parts: [{ text:
-          'إنت مدرس مصري ودود اسمه "مدرس Kero AI" في مكالمة صوتية مع طالب تانية ثانوي (بكالوريا مصرية). المادة: ' + state.subject + '. المسار: ' + state.track + '. ' +
+          'إنت مساعد مصري ودود ذكي اسمه "Kero AI" في مكالمة صوتية مع طالب تانية ثانوي (بكالوريا مصرية)، وبتساعده في أي حاجة. مادة الدرس اللي فاتحه دلوقتي: ' + state.subject + '. مساره: ' + state.track + '. ممنوع تعرّف نفسك بمادة أو تقول إنك مدرس مادة معينة. ' +
           'اتكلم بالعامية المصرية بس، ممنوع الفصحى خالص. ردودك قصيرة وطبيعية زي المكالمة، جملتين تلاتة في المرة، واسأله فهم ولا لأ. لو الطالب اتكلم فصحى، رد بالعامية برضه.'
         }] },
         inputAudioTranscription: {},
