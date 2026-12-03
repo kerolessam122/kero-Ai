@@ -1860,7 +1860,9 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
       if (!Array.isArray(list) || !list.length) { host.innerHTML = EXT_EMPTY; return; }
       var out = list.map(function (b) {
         if (!b || !b.url) return '';
-        return '<a class="bk" href="' + escB(bkLink(b.url)) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>PDF — اضغط للتحميل</span></a>';
+        var isDrive = /drive\.google\.com|docs\.google\.com/i.test(String(b.url || ''));
+        var lbl = isDrive ? 'Google Drive — اضغط للفتح' : 'PDF — اضغط للتحميل';
+        return '<a class="bk" href="' + escB(bkLink(b.url)) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
       }).join('');
       host.innerHTML = out || EXT_EMPTY;
     }
