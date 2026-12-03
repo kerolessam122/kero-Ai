@@ -1405,6 +1405,98 @@ window.__KERO_APP_READY = false;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
 </script>
+<script>
+// build 107: real math instead of raw ASCII in the maths-heavy subjects (^, a/b, nCr, √).
+(function () {
+  if (window.__KERO_MATH) return;
+  window.__KERO_MATH = 1;
+  var CSS = 'sup.kms{font-size:.72em;line-height:0;vertical-align:super}' +
+    '.kmf{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px;line-height:1.2;font-size:.95em}' +
+    '.kmf>.kmn{display:block;padding:0 3px}' +
+    '.kmf>.kmd{display:block;padding:0 3px;border-top:1.4px solid currentColor}' +
+    '.kmb{display:inline-block;vertical-align:middle;position:relative;padding:0 4px;margin:0 1px}' +
+    '.kmb:before,.kmb:after{content:"";position:absolute;top:0;bottom:0;width:5px;border:1.3px solid currentColor}' +
+    '.kmb:before{left:0;border-right:0;border-radius:6px 0 0 6px}' +
+    '.kmb:after{right:0;border-left:0;border-radius:0 6px 6px 0}' +
+    '.kmb>.kmt{display:block;text-align:center;line-height:1.15;padding:0 1px}' +
+    '.kmb>.kmb2{display:block;text-align:center;line-height:1.15;padding:0 1px}' +
+    '.kmr{display:inline-block;vertical-align:middle;line-height:1.1}' +
+    '.kmr>.kmrv{display:inline-block;border-top:1.3px solid currentColor;padding:0 2px;margin-top:1px}';
+  var SUP = { '\u2070': '0', '\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9', '\u207b': '\u2212', '\u207a': '+' };
+  var RE_SRC =
+    '(\\^\\{[^{}]*\\}|\\^\\([^()]*\\)|\\^-?\\d+|\\^[A-Za-z])' +
+    '|(\u221a\\s*(?:\\([^()]*\\)|[A-Za-z0-9\u0660-\u0669\\.]+))' +
+    '|(\\bnC(?:\\(\\s*(?:[^()]|\\([^()]*\\))*\\s*\\)|[\\d\u0660-\u0669]+|[A-Za-z]))' +
+    '|([\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207b\u207a]+)' +
+    '|([A-Za-z0-9\u0660-\u0669!)\\]]+(?:\\^\\{?[A-Za-z0-9\\-\u0660-\u0669]+\\}?)?)\\s*\\/\\s*(\\((?:[^()]|\\([^()]*\\))*\\))';
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function isUnit(t) { return /^[A-Za-z\u0621-\u064A]{1,4}$/.test(t); }
+  function inner(t) { var h = html(t); return h === null ? esc(t) : h; }
+  function html(text) {
+    var s = String(text || ''), out = '', last = 0, changed = false, m;
+    var RE = new RegExp(RE_SRC, 'g');
+    while ((m = RE.exec(s)) !== null) {
+      var tok = m[0], rep = null;
+      if (!tok) break;
+      if (m[1]) {
+        var body = tok.slice(1).replace(/^\{|\}$/g, '').replace(/^\(|\)$/g, '');
+        rep = '<sup class="kms">' + inner(body) + '</sup>';
+      } else if (m[2]) {
+        var inside = tok.replace(/^\u221a\s*/, '').replace(/^\(|\)$/g, '');
+        rep = '<span class="kmr">\u221a<span class="kmrv">' + inner(inside) + '</span></span>';
+      } else if (m[3]) {
+        var rest = tok.slice(2);
+        var bot = rest.charAt(0) === '(' ? rest.slice(1, -1) : rest;
+        rep = '<span class="kmb"><span class="kmt">n</span><span class="kmb2">' + inner(bot) + '</span></span>';
+      } else if (m[4]) {
+        rep = '<sup class="kms">' + tok.split('').map(function (c) { return SUP[c] || c; }).join('') + '</sup>';
+      } else if (m[5] && m[6]) {
+        var num = m[5], den = m[6].slice(1, -1);
+        if (den.indexOf('\u00b0') >= 0 || isUnit(num.replace(/\^.*$/, '')) || /^[\u0621-\u064A\s]+$/.test(den)) rep = null;
+        else rep = '<span class="kmf"><span class="kmn">' + inner(num) + '</span><span class="kmd">' + inner(den) + '</span></span>';
+      }
+      if (rep === null) continue;
+      out += esc(s.slice(last, m.index)) + rep;
+      last = m.index + tok.length;
+      changed = true;
+    }
+    if (!changed) return null;
+    return out + esc(s.slice(last));
+  }
+  function style() {
+    if (document.getElementById('keroMathCss')) return;
+    var st = document.createElement('style'); st.id = 'keroMathCss'; st.textContent = CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  var SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE)$/;
+  function walk(root) {
+    if (!root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      var p = n.parentNode;
+      if (!p) return NodeFilter.FILTER_REJECT;
+      if (SKIP.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+      if (p.closest && p.closest('[data-km]')) return NodeFilter.FILTER_REJECT;
+      return String(n.nodeValue || '').length > 1 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    } });
+    var nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(function (n) {
+      var h = html(n.nodeValue);
+      if (h === null) return;
+      var span = document.createElement('span');
+      span.setAttribute('data-km', '1');
+      span.innerHTML = h;
+      n.parentNode.replaceChild(span, n);
+    });
+  }
+  window.__keroMath = { html: html, walk: walk };
+  style();
+  var t = null;
+  function schedule() { if (t) return; t = setTimeout(function () { t = null; try { walk(document.body); } catch (e) {} }, 120); }
+  try { new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule); else schedule();
+})();
+</script>
 </body>
 </html>
 <script>
