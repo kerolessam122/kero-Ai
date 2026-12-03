@@ -770,6 +770,16 @@
   async function b2ChunkedRun(f, t, onProg, onNote) {
     var key = b2Key(f);
     var st = b2Load(key) || null;
+    if (st && st.fileId && st.parts && Object.keys(st.parts).length) {
+      // the saved parts only help if the B2 large file behind them still exists
+      try { await b2Api('parturl', { fileId: st.fileId }, t, 30000); }
+      catch (e) {
+        if (e && (e.status === 400 || e.status === 404 || e.status === 401)) {
+          b2Drop(key); st = null;
+          if (onNote) onNote(0, 'stale');
+        } else { throw e; }
+      }
+    }
     if (!st || !st.fileId) {
       var s = await b2Api('start', { name: f.name }, t);
       if (!s || !s.fileId) { var ne = new Error('storage not set up'); ne.code = 'not_configured'; throw ne; }
@@ -850,23 +860,29 @@
     var arr = [];
     for (var m = 1; m <= total; m++) arr.push(parts[m]);
     // every part is up now: the finish call is cheap, so a failure here retries instead of losing the book
+    var fkey = 'kero_b2f_' + key, fcount = 0;
+    try { fcount = parseInt(localStorage.getItem(fkey) || '0', 10) || 0; } catch (e) {}
+    var triesFin = fcount >= 1 ? 1 : 3;             // failed once before: one try, then stop and say so
     var fin = null, finErr = null;
-    for (var fa = 0; fa < 3 && !fin; fa++) {
+    for (var fa = 0; fa < triesFin && !fin; fa++) {
       try {
         fin = await b2Api('finish', { fileId: st.fileId, parts: arr }, t, 120000);
       } catch (e) {
         finErr = e;
         st.parts = parts; st.at = Date.now(); b2Save(key, st);   // keep the state so nothing has to be re-sent
+        try { localStorage.setItem(fkey, String(fcount + 1)); } catch (e2) {}
         if (onProg) onProg(1);
         if (onNote) onNote(1);
-        if (fa < 2) await new Promise(function (r) { setTimeout(r, 2000 * (fa + 1)); });
+        if (fa < triesFin - 1) await new Promise(function (r) { setTimeout(r, 2000 * (fa + 1)); });
       }
     }
     if (!fin) {
-      var fe = new Error('تجميع الملف: ' + String((finErr && finErr.message) || 'فشل'));
+      var fe = new Error(String((finErr && finErr.message) || 'فشل'));
       fe.code = 'finish_failed'; fe.status = finErr && finErr.status;
+      fe.twice = (fcount + 1) >= 2;
       throw fe;
     }
+    try { localStorage.removeItem(fkey); } catch (e3) {}
     b2Drop(key);
     return fin.fileName || st.fileName;
   }
@@ -981,12 +997,15 @@
       if (f.size > B2_MAX) {                        // big book -> Backblaze B2 in 8MB parts, resumes where it stopped
         flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
         prog(0, '٠٪');
+        if (window.__b2running) { flash(m, 'فيه رفع شغال بالفعل — استنى لحد ما يخلص.', false); return; }
+        window.__b2running = 1;
         try {
-          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); }, function (p) {
+          var b2name = await b2Chunked(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); }, function (p, kind) {
+            if (kind === 'stale') { prog(0, 'الحالة القديمة مش صالحة — بدأنا رفع جديد'); flash(m, 'الرفع القديم مبقاش ينفع يكمل، فبدأنا من الأول.', false); return; }
             prog(p, 'بيكمل من ' + Math.round(p * 100) + '٪ اللي اترفع قبل كده…');
             flash(m, 'بيكمل الرفع من حيث وقف، مش من الأول.', false);
           });
-          if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); return; }
+          if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); window.__b2running = 0; return; }
           _url.value = b2name; urlShow();
           holdRedraw(15000);                        // keep the result on screen instead of letting the redraw wipe it
           var _rl = document.getElementById('bkResume'); if (_rl && _rl.parentNode) _rl.parentNode.removeChild(_rl);
@@ -996,9 +1015,13 @@
           if (e && e.code === 'not_configured') {
             flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
           } else if (e && e.code === 'finish_failed') {
-            holdRedraw(15000);
+            holdRedraw(20000);
             prog(1, 'الأجزاء كلها اترفعت ١٠٠٪ — وقف عند تجميع الملف.');
-            flash(m, 'الأجزاء كلها اترفعت، بس آخر خطوة (تجميع الملف على التخزين) فشلت: ' + String(e.message || '').replace(/^تجميع الملف: /, '') + '. اختار نفس الملف تاني وهو بيكمل من غير ما يرفع أي جزء من جديد.', true);
+            if (e.twice) {
+              flash(m, 'آخر خطوة (تجميع الملف) فشلت مرتين على نفس الملف، فوقفنا. مش هيعيد لوحده. الرسالة من السيرفر: ' + String(e.message || '') + ' — ابعتلنا الرسالة دي زي ما هي.', true);
+            } else {
+              flash(m, 'الأجزاء كلها اترفعت، بس آخر خطوة (تجميع الملف) فشلت: ' + String(e.message || '') + '. اختار نفس الملف تاني وهو بيكمل من غير ما يرفع أي جزء من جديد.', true);
+            }
           } else {
             holdRedraw(15000);
             var why3 = String((e && e.message) || '');
@@ -1007,6 +1030,7 @@
           }
           prog(0, '');
         }
+        window.__b2running = 0;
         return;
       }
       flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
