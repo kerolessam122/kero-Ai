@@ -716,21 +716,34 @@
       return s;
     });
   }
-  function b2Part(up, n, sha, blob, onBytes) {
+  function b2Part(up, n, sha, blob, onBytes, reg) {
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
+      var done = false, iv = null, lastAt = Date.now();
+      function clean() { done = true; if (iv) { clearInterval(iv); iv = null; } if (reg) reg(null); }
+      function ok() { if (done) return; clean(); resolve(true); }
+      function fail(e) { if (done) return; clean(); reject(e); }
       x.open('POST', up.uploadUrl, true);
       x.setRequestHeader('Authorization', up.token);
       x.setRequestHeader('X-Bz-Part-Number', String(n));
       x.setRequestHeader('Content-Type', 'application/octet-stream');
       x.setRequestHeader('X-Bz-Content-Sha1', sha);
-      if (x.upload && onBytes) x.upload.onprogress = function (e) { if (e.lengthComputable) onBytes(e.loaded); };
+      if (x.upload && onBytes) x.upload.onprogress = function (e) { if (e.lengthComputable) { lastAt = Date.now(); onBytes(e.loaded); } };
+      if (reg) reg(x);
+      // a part that stops answering would otherwise hang the whole upload forever
+      iv = setInterval(function () {
+        if (done) return;
+        if (Date.now() - lastAt < B2_IDLE_MS) return;
+        try { x.abort(); } catch (e) {}
+        var e = new Error('part ' + n + ' stopped answering'); e.status = 0; e.idle = true; fail(e);
+      }, 2000);
       x.onload = function () {
-        if (x.status >= 200 && x.status < 300) { resolve(true); return; }
+        if (x.status >= 200 && x.status < 300) { ok(); return; }
         var e = new Error('part ' + n + ' ' + x.status + ' ' + String(x.responseText || '').slice(0, 80));
-        e.status = x.status; reject(e);
+        e.status = x.status; fail(e);
       };
-      x.onerror = function () { var e = new Error('part ' + n + ' network'); e.status = 0; reject(e); };
+      x.onerror = function () { var e = new Error('part ' + n + ' network'); e.status = 0; fail(e); };
+      x.onabort = function () { var e = new Error('part ' + n + ' stopped answering'); e.status = 0; e.idle = true; fail(e); };
       x.send(blob);
     });
   }
@@ -738,6 +751,8 @@
   // localStorage, so a closed page resumes where it stopped, and if one part refuses to go the
   // upload falls back to one part at a time for whatever is left instead of losing the whole book.
   var B2_CONC = 3;
+  var B2_IDLE_MS = 45000;    // a part that moves no byte for this long counts as a failed attempt
+  var B2_STALL_MS = 90000;   // nothing finished and no byte moved: stop the parallel path and go one at a time
   async function b2Chunked(f, t, onProg, onNote) {
     window.__b2busy = (window.__b2busy || 0) + 1;
     try { return await b2ChunkedRun(f, t, onProg, onNote); }
@@ -770,16 +785,19 @@
     var queue = [];
     for (var q = 1; q <= total; q++) if (!parts[q]) queue.push(q);
     var failed = null;
+    var act = {}, hard = false, lastDoneAt = Date.now(), lastByteAt = Date.now();
     async function sendPart(n, holder) {
       var from = (n - 1) * B2_PART, to = Math.min(from + B2_PART, f.size);
       var blob = f.slice(from, to);
       var buf = await blob.arrayBuffer();
       var sha = await sha1hex(buf);
-      var last = null;
-      for (var a = 0; a < 4; a++) {
+      var last = null, tries = hard ? 2 : 4;
+      for (var a = 0; a < tries; a++) {
+        if (hard && a > 0) break;
         try {
-          await b2Part(holder.u, n, sha, blob, function (loaded) { live[n] = Math.min(loaded, blob.size); report(); });
+          await b2Part(holder.u, n, sha, blob, function (loaded) { lastByteAt = Date.now(); live[n] = Math.min(loaded, blob.size); report(); }, function (x) { if (x) act[n] = x; else delete act[n]; });
           delete live[n];
+          lastDoneAt = Date.now(); lastByteAt = Date.now();
           parts[n] = sha; doneBytes += (to - from);
           st.parts = parts; st.at = Date.now(); b2Save(key, st);
           report();
@@ -805,8 +823,14 @@
     }
     var workers = Math.max(1, Math.min(B2_CONC, queue.length));
     var running = [];
+    var wd = setInterval(function () {
+      if (Date.now() - lastDoneAt < B2_STALL_MS || Date.now() - lastByteAt < B2_STALL_MS) return;
+      hard = true;                                   // nothing is moving: drop to one at a time
+      var ks = Object.keys(act);
+      for (var wi = 0; wi < ks.length; wi++) { try { act[ks[wi]].abort(); } catch (e) {} }
+    }, 5000);
     for (var w = 0; w < workers; w++) running.push(worker());
-    await Promise.all(running);
+    try { await Promise.all(running); } finally { clearInterval(wd); }
     if (failed) {
       var holder2 = { u: await b2Api('parturl', { fileId: st.fileId }, t) };
       for (var i2 = 1; i2 <= total; i2++) {
