@@ -600,17 +600,96 @@
     };
   }
 
+  // build 97: a big book is uploaded from the panel itself. He picks the file, the panel uploads it
+  // in resumable chunks with a progress bar and fills the library link. No GitHub, no pasting.
+  // Supabase Storage on the free plan takes up to 50 MB per file; that is the hard stop below.
+  var BK_MAX = 50 * 1024 * 1024;
+  var BK_CHUNK = 6 * 1024 * 1024;
+  var BK_PICK = null;
+  function b64u(x) { try { return btoa(unescape(encodeURIComponent(String(x)))); } catch (e) { return ''; } }
+  function bkExt(name) { var m = String(name || '').toLowerCase().match(/\.([a-z0-9]{1,5})$/); return m ? m[1] : 'pdf'; }
+  function bkMime(name) {
+    var map = { pdf: 'application/pdf', epub: 'application/epub+zip', zip: 'application/zip', txt: 'text/plain',
+      doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+    return map[bkExt(name)] || 'application/octet-stream';
+  }
+  function linkKind(url) {
+    var u = String(url || '').trim();
+    if (!/^https?:\/\/\S+$/i.test(u)) return 'bad';
+    var low = u.toLowerCase(), path = low.split('#')[0].split('?')[0];
+    if (/\/releases\/download\//.test(low)) return 'file';
+    if (/^https?:\/\/(www\.)?github\.com\//.test(low)) return 'ghpage';
+    if (/\.(pdf|epub|docx?|pptx?|xlsx?|zip|txt|png|jpe?g|webp)$/.test(path)) return 'file';
+    return 'other';
+  }
+  function linkNote(url) {
+    if (!url) return '';
+    var k = linkKind(url);
+    if (k === 'file') return 'ok:شكله لينك ملف مباشر ✓';
+    if (k === 'ghpage') return 'bad:ده لينك صفحة مش لينك ملف. افتح الملف نفسه وانسخ لينكه، لازم يبقى فيه /releases/download/ أو ينتهي بـ .pdf';
+    if (k === 'bad') return 'bad:اللينك لازم يبدأ بـ https://';
+    return 'bad:اللينك ده مش باين إنه ملف مباشر (مش بينتهي بـ .pdf مثلاً)، ومش هينفع أحفظه';
+  }
+  async function bkTus(file, path, t, onProg) {
+    var meta = 'bucketName ' + b64u('books') + ',objectName ' + b64u(path) + ',contentType ' + b64u(bkMime(file.name)) + ',cacheControl ' + b64u('3600');
+    var c = await fetch(SUPA + '/storage/v1/upload/resumable', {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Tus-Resumable': '1.0.0', 'Upload-Length': String(file.size), 'Upload-Metadata': meta, 'x-upsert': 'false' }
+    });
+    if (!c.ok) throw new Error('tus ' + c.status);
+    var loc = c.headers.get('Location') || c.headers.get('location');
+    if (!loc) throw new Error('tus noloc');
+    if (loc.charAt(0) === '/') loc = SUPA + loc;
+    var off = 0, guard = 0;
+    while (off < file.size && guard++ < 500) {
+      var chunk = file.slice(off, Math.min(off + BK_CHUNK, file.size));
+      var r = await fetch(loc, {
+        method: 'PATCH',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Tus-Resumable': '1.0.0', 'Upload-Offset': String(off), 'Content-Type': 'application/offset+octet-stream' },
+        body: chunk
+      });
+      if (!r.ok) throw new Error('tus chunk ' + r.status);
+      var no = r.headers.get('Upload-Offset') || r.headers.get('upload-offset');
+      off = no ? parseInt(no, 10) : off + chunk.size;
+      if (onProg) onProg(off / file.size);
+    }
+  }
+  async function uploadBook(file, t, onProg) {
+    if (!t) throw new Error('noauth');
+    var path = (uid() || 'x') + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.' + bkExt(file.name);
+    var pub = SUPA + '/storage/v1/object/public/books/' + path;
+    if (file.size > BK_CHUNK) {
+      try { await bkTus(file, path, t, onProg); return pub; }
+      catch (e) { if (onProg) onProg(0); }
+    }
+    var r = await fetch(SUPA + '/storage/v1/object/books/' + path, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': bkMime(file.name), 'x-upsert': 'false' },
+      body: file
+    });
+    if (!r.ok) throw new Error('code ' + r.status);
+    if (onProg) onProg(1);
+    return pub;
+  }
+  function mb(n) { return Math.round(n / 1024 / 1024 * 10) / 10; }
+
   async function tabBooks(t) {
     var rows = await loadBooks();
     var SUBS = KB.subjects;
     var h = '<h2>إضافة كتاب</h2><div class="row">' +
       '<label class="f">اسم الكتاب</label><input id="bkTitle" placeholder="اسم الكتاب">' +
       '<label class="f">المادة</label><select id="bkSubj">' + SUBS.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('') + '</select>' +
-      '<label class="f">اللينك</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
-      '<label class="f">أو ارفع ملف PDF من الموبايل</label>' +
+      '<label class="f">ملف الكتاب (PDF لحد ٥٠ ميجا)</label>' +
       '<input id="bkFile" type="file" accept="application/pdf" style="position:absolute;width:1px;height:1px;opacity:0">' +
-      '<label class="btn ghost" for="bkFile" id="bkFileLbl" style="display:block;text-align:center;margin-bottom:8px">اختار ملف PDF من الموبايل</label>' +
-      '<button class="btn ghost" id="bkUp">ارفع الملف وحطّ اللينك</button>' +
+      '<label class="btn ghost" for="bkFile" id="bkFileLbl" style="display:block;text-align:center;margin-bottom:8px">📱 اختار ملف الكتاب من الموبايل</label>' +
+      '<div id="bkProgWrap" style="display:none;margin-bottom:8px">' +
+        '<div style="height:8px;background:#241f1e;border-radius:6px;overflow:hidden"><div id="bkProgBar" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>' +
+        '<p class="note" id="bkProgTxt" style="margin:5px 0 0"></p>' +
+      '</div>' +
+      '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده. الحد ٥٠ ميجا للكتاب الواحد.</p>' +
+      '<label class="f">لينك الملف (بيتحط لوحده بعد الرفع)</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
+      '<p class="msg" id="bkUrlMsg"></p>' +
       '<button class="btn" id="bkAdd">ضيف الكتاب</button><p class="msg" id="bkMsg"></p></div>';
     h += '<h2>الكتب (' + (rows ? rows.length : 0) + ')</h2>';
     if (rows === null) h += '<p class="empty">مش قادر أقرا الكتب.</p>';
@@ -622,35 +701,71 @@
     }).join('');
     shell(h);
 
-    var _bf = document.getElementById('bkFile');
-    if (_bf) _bf.onchange = function(){ var l=document.getElementById('bkFileLbl'); if(l&&_bf.files[0]) l.textContent = 'الملف: ' + _bf.files[0].name; };
-    document.getElementById('bkUp').onclick = async function () {
-      var fi = document.getElementById('bkFile'), m = document.getElementById('bkMsg');
-      var f = fi && fi.files && fi.files[0];
-      if (!f) { flash(m, 'اختار ملف PDF الأول.', true); return; }
-      if (f.size > 30 * 1024 * 1024) { flash(m, 'الملف كبير عن ٣٠ ميجا.', true); return; }
-      var btn = document.getElementById('bkUp'); btn.disabled = true;
-      flash(m, 'بيرفع…', false);
+    var _url = document.getElementById('bkUrl');
+    var _lbl = document.getElementById('bkFileLbl');
+    var _fi = document.getElementById('bkFile');
+    var _wrap = document.getElementById('bkProgWrap');
+    var _bar = document.getElementById('bkProgBar');
+    var _ptx = document.getElementById('bkProgTxt');
+    function prog(p, txt) {
+      if (!_wrap) return;
+      _wrap.style.display = 'block';
+      if (_bar) _bar.style.width = Math.max(0, Math.min(100, Math.round(p * 100))) + '%';
+      if (_ptx && txt) _ptx.textContent = txt;
+    }
+    function urlShow() {
+      var m = document.getElementById('bkUrlMsg'); if (!m) return;
+      var note = linkNote((_url.value || '').trim());
+      if (!note) { m.textContent = ''; return; }
+      m.style.color = note.indexOf('bad:') === 0 ? '#ff8b8f' : '#3fb950';
+      m.textContent = note.replace(/^(ok|bad):/, '');
+    }
+    _url.oninput = urlShow; _url.onblur = urlShow;
+
+    if (_fi) _fi.onchange = async function () {
+      var f = _fi.files && _fi.files[0];
+      var m = document.getElementById('bkMsg');
+      if (!f) return;
+      if (_lbl) _lbl.textContent = '📄 ' + f.name + ' — ' + mb(f.size) + ' ميجا';
+      if (f.size > BK_MAX) {
+        BK_PICK = null;
+        flash(m, 'الملف ' + mb(f.size) + ' ميجا، والحد ٥٠ ميجا للكتاب الواحد على خطة Supabase المجانية. مش هينفع يترفع من غير ترقية الخطة (مدفوعة) — قوللي قبل أي حاجة تدفع.', true);
+        prog(0, '');
+        _wrap.style.display = 'none';
+        return;
+      }
+      BK_PICK = f;
+      var ti = document.getElementById('bkTitle');
+      if (ti && !ti.value.trim()) ti.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
+      flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
+      prog(0, '٠٪');
       try {
-        var name = (f.name || 'book.pdf').replace(/[^\w.\-]+/g, '_');
-        var path = Date.now() + '-' + name;
-        var r = await fetch(SUPA + '/storage/v1/object/books/' + encodeURIComponent(path), {
-          method: 'POST',
-          headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/pdf', 'x-upsert': 'false' },
-          body: f
-        });
-        if (!r.ok) { flash(m, 'مش قادر أرفع الملف (كود ' + r.status + ').', true); btn.disabled = false; return; }
-        document.getElementById('bkUrl').value = SUPA + '/storage/v1/object/public/books/' + path;
-        flash(m, 'اترفع. اللينك اتحط لوحده، دوس ضيف الكتاب.', false);
-      } catch (e) { flash(m, 'مفيش نت دلوقتي.', true); }
-      btn.disabled = false;
+        var pub = await uploadBook(f, t, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); });
+        _url.value = pub; urlShow();
+        prog(1, 'خلص الرفع ✓ دوس «ضيف الكتاب».');
+        flash(m, 'اترفع ✓ دوس «ضيف الكتاب» عشان يظهر في المكتبة.', false);
+      } catch (e) {
+        var why = String(e && e.message || '');
+        if (why === 'noauth') flash(m, 'مش مسجل دخول. سجل خروج ودخول تاني وجرب.', true);
+        else if (/code 413/.test(why)) flash(m, 'السيرفر رفض حجم الملف (413). اتأكد إن حد الملفات في Supabase مش أقل من ٥٠ ميجا.', true);
+        else flash(m, 'الرفع وقف (' + why + '). جرّب تاني، ولو نفس الحكاية قوللي.', true);
+        prog(0, '');
+      }
     };
+
     document.getElementById('bkAdd').onclick = async function () {
       var title = (document.getElementById('bkTitle').value || '').trim();
       var subj = document.getElementById('bkSubj').value || '';
-      var url = (document.getElementById('bkUrl').value || '').trim();
+      var url = (_url.value || '').trim();
       var m = document.getElementById('bkMsg');
-      if (title.length < 2 || url.length < 6) { flash(m, 'اكتب اسم الكتاب واللينك.', true); return; }
+      if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
+      if (!url) { flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true); return; }
+      var lk = linkKind(url);
+      if (lk !== 'file') {
+        var why2 = linkNote(url).replace(/^(ok|bad):/, '');
+        flash(m, 'مش هينفع أحفظ اللينك ده: ' + why2, true);
+        return;
+      }
       try {
         var r = await api('books', { method: 'POST', headers: hdr(t), body: JSON.stringify([{ subject: subj, title: title, url: url, created_by: uid() || null }]) });
         if (r.ok || r.status === 201) { go('books'); setTimeout(function () { var m2 = document.getElementById('bkMsg'); if (m2) flash(m2, 'اتضاف الكتاب.', false); }, 700); }
