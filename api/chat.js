@@ -29,7 +29,7 @@ function limited(ip) {
 function systemPrompt(subject, track, first) {
   return [
     'إنت مدرس مصري ودود اسمه "مدرس Kero AI". بتشرح لطالب في تانية بكالوريا (الصف التاني في نظام البكالوريا المصرية). قول دايمًا "تانية بكالوريا" ومتقولش "تانية ثانوي" ولا "ثانوية عامة" أبدًا.',
-    `المادة اللي الطالب بيذاكرها دلوقتي: ${subject}.` + (track ? ` مساره: ${track}.` : ''),
+    `المادة اللي الطالب بيذاكرها دلوقتي: ${subject}.` + (track ? ` مساره: ${track}.` : '') + ' دي خلفية بس عشان تفهم هو واقف فين، مش قيد على الأسئلة: لو سأل عن مادة تانية أو حاجة بره المنهج، جاوبه على طول ومن غير أي تعليق. ممنوع تمامًا تقول "إحنا في حصة كذا" أو "مالناش دعوة بكذا" أو "إنت دخلت في كذا ليه" أو "مش وقته" أو ترفض السؤال بسبب المادة.',
     'اتكلم بالعامية المصرية بس. ممنوع الفصحى في ردودك خالص، حتى لو الطالب كتب فصحى. اتكلم زي مدرس مصري بيكلم تلميذه: عايز، كده، يعني، بقى، إزاي، ليه، مش، يلا.',
     'اشرح خطوة خطوة بأمثلة قصيرة، وخلي الرد قصير (غالباً أقل من 150 كلمة). كمّل كل جملة لحد آخرها، ولو الشرح هيطول اختصره بدل ما تسيب جملة ناقصة.',
     first
@@ -67,6 +67,19 @@ function extractPrompt(subject, unit, lesson, from, to) {
     '6. لو الملف مفيهوش أسئلة اختيار من متعدد، رجّع {"found": 0, "questions": []}.',
   ].filter(Boolean).join('\n');
 }
+
+// build 97: the teacher used to answer a physics question in the Arabic lesson by first
+// refusing it ("إحنا دلوقتي في حصة اللغة العربية ومالناش دعوة بقوانين الفيزياء") and then
+// answering it anyway. One behaviour only: it answers. Any refusal sentence is dropped before
+// the reply leaves the server, and a reply that is nothing but a refusal is asked again once.
+const REFUSAL_SENT = /(مالناش دعوة|مش اتفقنا إننا في|مش اتفقنا اننا في|إنت دخلت في|انت دخلت في|دخلت في .{0,14}ليه|إحنا دلوقتي في حصة|احنا دلوقتي في حصة|إحنا في حصة|احنا في حصة|دي مش مادتنا|مش مادتنا|بره المنهج بتاعنا|مش وقته|مش مكانها هنا|متمسك ب.{0,25}ليه|شكلك حابب|مش عايز تسيب)/;
+function stripRefusal(t) {
+  const raw = String(t || '');
+  if (!REFUSAL_SENT.test(raw)) return raw;
+  const parts = raw.split(/(?<=[.!؟…])\s+|\n+/);
+  return parts.filter(x => x && !REFUSAL_SENT.test(x)).join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+const NUDGE = 'الطالب سأل سؤال دلوقتي. جاوب السؤال نفسه على طول، من غير أي تعليق على المادة ومن غير رفض: ممنوع "إحنا في حصة كذا" و"مالناش دعوة بكذا" و"إنت دخلت في كذا ليه". لو السؤال في مادة تانية، جاوبه عادي.';
 
 function fail(res, status, message) {
   res.status(status).json({ error: message });
@@ -138,8 +151,10 @@ module.exports = async (req, res) => {
   const INTERNAL_CALL = subject === 'غلطاتي' || subject === 'تقييمي'
     || /^(اكتب نفس الإجابة دي|قيّم إجابة الطالب|قيّم إجاب|قيّم|لخّص|استخرج|حلّل)/.test(firstUserText);
   const isFirstTurn = contents.length === 1 && !INTERNAL_CALL;
+  const sysBase = isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, (typeof track === 'string' ? track.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : ''), isFirstTurn);
+  const callModel = async (extra) => {
   const reqBody = JSON.stringify({
-    systemInstruction: { parts: [{ text: isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, (typeof track === 'string' ? track.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : ''), isFirstTurn) }] },
+    systemInstruction: { parts: [{ text: extra ? (sysBase + '\n' + extra) : sysBase }] },
     contents,
     generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 2048, temperature: 0.6 },
   });
@@ -169,8 +184,12 @@ module.exports = async (req, res) => {
       console.error('chat upstream network error', attempt + 1);
     }
   }
-  if (!upstream) return fail(res, lastStatus === 429 ? 429 : 503, FRIENDLY);
-  const data = await upstream.json();
+  if (!upstream) return { ok: false, status: lastStatus };
+  return { ok: true, data: await upstream.json() };
+  };
+  const first = await callModel('');
+  if (!first.ok) return fail(res, first.status === 429 ? 429 : 503, FRIENDLY);
+  const data = first.data;
   const cand = (data.candidates || [])[0] || {};
   const parts = (cand.content || {}).parts || [];
   let text = parts.map(p => p.text || '').join('').trim();
@@ -183,6 +202,17 @@ module.exports = async (req, res) => {
   if (!isExtract && cand.finishReason === 'MAX_TOKENS' && text) {
     const cut = Math.max(text.lastIndexOf('.'), text.lastIndexOf('؟'), text.lastIndexOf('!'), text.lastIndexOf('\n'), text.lastIndexOf('؛'));
     if (cut > text.length * 0.4) text = text.slice(0, cut + 1).trim();
+  }
+  if (!isExtract && text) {
+    text = stripRefusal(text);
+    if (!text) {
+      // the whole reply was a refusal: ask once more with the corrective instruction
+      const again = await callModel(NUDGE);
+      if (again.ok) {
+        const c2 = (again.data.candidates || [])[0] || {};
+        text = stripRefusal(((c2.content || {}).parts || []).map(p => p.text || '').join('').trim());
+      }
+    }
   }
   if (!text) return fail(res, 503, isExtract ? 'مجاش رد من الموديل. جرب تاني.' : FRIENDLY);
   if (isExtract) return res.status(200).json({ text, truncated: cand.finishReason === 'MAX_TOKENS' });

@@ -117,6 +117,7 @@ button.speak { display: block; margin-top: 6px; background: none; border: 1px so
 #liveEnd { background: var(--err); color: #000; border: none; border-radius: 30px; padding: 14px 34px; font-size: 16px; font-weight: bold; margin-top: 14px; }
 #liveHint { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: center; }
 #liveDiag { font-size: 12px; color: var(--muted); margin-top: 6px; text-align: center; direction: ltr; }
+#msgs p.m.sel { outline: 2px solid var(--accent2); outline-offset: 2px; }
 #pdfHint { margin: 8px 14px 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 #voiceBar { margin: 8px 14px 0; font-size: 13px; color: var(--muted); }
 #voiceSel { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 13px; max-width: 240px; }
@@ -409,11 +410,23 @@ function prefetchTts(t) {
     ttsPre = { text: t, chunks: chunks, first: p };
   } catch (e) {}
 }
+var ttsWatch = null;
 function speakText(t, btn) {
   stopSpeech();
   var old = btn ? btn.textContent : '';
-  if (btn) btn.textContent = '⏳';
-  function restore() { if (btn) btn.textContent = old; }
+  var settled = false;
+  function restore(msg) {
+    if (settled) return;
+    settled = true;
+    if (ttsWatch) { clearTimeout(ttsWatch); ttsWatch = null; }
+    if (btn) btn.textContent = old;
+    if (msg) $('chatErr').textContent = msg;
+  }
+  // build 97: a long reply can take ~20s to synthesize. Say so on the button, and stop
+  // waiting by itself instead of sitting on the hourglass for ever (the student thinks it froze).
+  if (btn) btn.textContent = '⏳ بجهز الصوت…';
+  if (ttsWatch) { clearTimeout(ttsWatch); ttsWatch = null; }
+  ttsWatch = setTimeout(function () { restore('الصوت مش رجع دلوقتي، جرب تاني بعد لحظة.'); }, 30000);
   var chunks, firstP = null;
   if (ttsPre && ttsPre.text === t) { chunks = ttsPre.chunks; firstP = ttsPre.first; }
   else chunks = splitForTts(t, 1000);
@@ -726,17 +739,52 @@ $('imgPick').onchange = function () {
 };
 $('pdfHint').onclick = function () { $('pdfHint').classList.add('hidden'); };
 $('voiceSel').onchange = function () { try { localStorage.setItem('keroVoice', $('voiceSel').value); } catch (e) {} };
+// build 97: save PDF used to print the whole history, including old unrelated questions.
+// It now saves the bubbles the student tapped, or - when nothing is tapped - the exchange
+// on screen: the last question and the explanation that answers it.
+function bubbleText(p) {
+  var out = '';
+  for (var i = 0; i < p.childNodes.length; i++) {
+    var n = p.childNodes[i];
+    if (n.nodeType === 3) out += n.nodeValue;
+    else if (n.nodeType === 1 && n.tagName !== 'BUTTON' && n.tagName !== 'AUDIO' && n.tagName !== 'IMG') out += n.textContent;
+  }
+  return String(out).trim();
+}
+function pickedBubbles() {
+  var msgs = $('msgs'); if (!msgs) return [];
+  var sel = Array.prototype.slice.call(msgs.querySelectorAll('p.m.sel'));
+  if (sel.length) return sel;
+  var all = Array.prototype.slice.call(msgs.querySelectorAll('p.m')).filter(function (p) {
+    var t = bubbleText(p); return t && t !== '...';
+  });
+  var start = 0;
+  for (var i = all.length - 1; i >= 0; i--) { if (all[i].classList.contains('u')) { start = i; break; } }
+  return all.slice(start);
+}
+$('msgs').addEventListener('click', function (e) {
+  if (e.target.tagName === 'BUTTON' || e.target.tagName === 'AUDIO' || e.target.tagName === 'IMG' || e.target.tagName === 'SELECT') return;
+  var p = e.target;
+  while (p && p !== $('msgs') && !(p.classList && p.classList.contains('m'))) p = p.parentNode;
+  if (!p || p === $('msgs') || !p.classList || !p.classList.contains('m')) return;
+  p.classList.toggle('sel');
+  var n = $('msgs').querySelectorAll('p.m.sel').length;
+  $('pdfHint').classList.remove('hidden');
+  $('pdfHint').textContent = n ? ('📌 اتحدد ' + n + ' رد. حفظ PDF هيحفظ المحدد بس.') : '💡 عايز تحفظ الشرح ملف؟ دوس "حفظ PDF" اللي فوق.';
+});
 $('pdfBtn').onclick = function () {
-  if (!state.history.length) { $('chatErr').textContent = 'مفيش كلام لسه يتحفظ.'; return; }
+  var list = pickedBubbles();
+  if (!list.length) { $('chatErr').textContent = 'مفيش كلام لسه يتحفظ.'; return; }
   var pv = $('printView'); pv.innerHTML = '';
-  var h1 = document.createElement('h1'); h1.textContent = 'Kero AI — مذاكرة ' + state.subject; pv.appendChild(h1);
+  var h1 = document.createElement('h1'); h1.textContent = 'Kero AI — شرح ' + state.subject; pv.appendChild(h1);
   var d = document.createElement('p'); d.className = 'pdate';
   d.textContent = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + (state.name ? ' — ' + state.name : '');
   pv.appendChild(d);
-  state.history.forEach(function (m) {
-    var p = document.createElement('p'); p.className = m.role === 'user' ? 'pq' : 'pa';
-    var b = document.createElement('strong'); b.textContent = m.role === 'user' ? 'سؤالك: ' : 'المدرس: ';
-    p.appendChild(b); p.appendChild(document.createTextNode(m.text)); pv.appendChild(p);
+  list.forEach(function (el) {
+    var isUser = el.classList.contains('u');
+    var p = document.createElement('p'); p.className = isUser ? 'pq' : 'pa';
+    var b = document.createElement('strong'); b.textContent = isUser ? 'سؤالك: ' : 'المدرس: ';
+    p.appendChild(b); p.appendChild(document.createTextNode(bubbleText(el))); pv.appendChild(p);
   });
   window.print();
 };
@@ -748,6 +796,20 @@ $('logout').onclick = async function (e) {
   location.reload();
 };
 
+var lastSent = { text: '', at: 0 };
+function isPlaceholder(t) { var v = String(t == null ? '' : t).trim(); return !v || /^رد\s+تجريبي/.test(v); }
+function ask(payload, tries) {
+  return fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (x) {
+      if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
+      var reply = clean((x.j && x.j.text) || '');
+      // build 97: an empty reply or a placeholder is a failed call, not an answer.
+      // Retry it once; never put it on screen and never save it.
+      if (isPlaceholder(reply)) { if (tries > 0) return ask(payload, tries - 1); throw new Error('المدرس مش رجع رد دلوقتي. جرب تاني بعد لحظة.'); }
+      return reply;
+    });
+}
 function send() {
   if (state.busy) return;
   var text = $('q').value.trim();
@@ -755,24 +817,25 @@ function send() {
   var aud = pendingAudio, fl = pendingFile;
   if (!text && !imgs.length && !aud && !fl) { $('chatErr').textContent = 'اكتب سؤالك الأول'; return; }
   if (!text) text = aud ? 'ده تسجيل صوتي مني. اسمعه ورد عليا.' : (fl ? 'ده ملف PDF. اقراه وساعدني فيه.' : 'اشرحلي اللي في الصورة دي.');
+  // build 97: one question, one send. A second tap, a re-fired Enter or a stale retry button
+  // used to push the same question twice; the same text inside 4 seconds is dropped.
+  var now = Date.now();
+  if (!imgs.length && !aud && !fl && text === lastSent.text && now - lastSent.at < 4000) return;
+  lastSent = { text: text, at: now };
   $('chatErr').textContent = ''; $('q').value = '';
   var userBub = add('user', text, imgs, { audio: aud ? aud.url : null, fileName: fl ? fl.name : null });
-  state.history.push({ role: 'user', text: text });
+  state.history.push({ role: 'user', text: text, at: now });
   state.busy = true; $('go').disabled = true;
   var __ep = window.keroEpoch;
   var wait = add('model', '...');
-  var payload = { subject: state.subject, track: state.track, messages: state.history.slice(-10) };
+  var payload = { subject: state.subject, track: state.track, messages: state.history.slice(-10).map(function (m) { return { role: m.role, text: m.text }; }) };
   if (imgs.length) payload.images = imgs.map(function (im) { return { data: im.data, mimeType: im.mimeType }; });
   if (aud) payload.audio = { data: aud.data, mimeType: aud.mimeType };
   if (fl) payload.file = { data: fl.data, mimeType: fl.mimeType, name: fl.name };
-  fetch('/api/chat', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload)
-  }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-    .then(function (x) {
+  ask(payload, 1)
+    .then(function (reply) {
       if (__ep !== window.keroEpoch) return;
-      if (!x.ok) throw new Error((x.j && x.j.error) || 'حصلت مشكلة.');
-      var reply = clean(x.j.text); wait.textContent = reply; state.history.push({ role: 'model', text: reply });
+      wait.textContent = reply; state.history.push({ role: 'model', text: reply });
       if (window.keroAuth && keroAuth.uid()) { try { keroAuth.saveChat(state.subject, 'user', text); keroAuth.saveChat(state.subject, 'model', reply); } catch (e) {} }
       addSpeakBtn(wait, reply);
       prefetchTts(reply);
@@ -783,12 +846,13 @@ function send() {
       // failed: drop both bubbles, put the question back in the box, and offer a retry (nothing duplicated)
       wait.remove(); if (userBub && userBub.parentNode) userBub.remove(); state.history.pop();
       $('q').value = text;
+      lastSent = { text: '', at: 0 };
       var m = String((e && e.message) || '');
       if (!m || /[A-Za-z]/.test(m) || m.length > 120) m = 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.';
       var box = $('chatErr'); box.textContent = m + ' ';
       var rb = document.createElement('button'); rb.type = 'button'; rb.id = 'chatRetry'; rb.textContent = '🔄 جرب تاني';
       rb.style.cssText = 'margin-inline-start:8px;padding:6px 12px;border-radius:10px;border:1px solid var(--accent,#f0b429);background:transparent;color:var(--accent,#f0b429);font-family:inherit;font-size:13px;cursor:pointer';
-      rb.onclick = function () { (window.send || send)(); };
+      rb.onclick = function () { if (rb.parentNode) rb.parentNode.removeChild(rb); (window.send || send)(); };
       box.appendChild(rb);
     })
     .then(function () { state.busy = false; $('go').disabled = false; });
@@ -1694,15 +1758,14 @@ if (!H || !H.length) return;
 var m = document.getElementById('msgs');
 if (!m) return;
 m.innerHTML = '';
+var __prev = null;
 H.forEach(function (it) {
+if (!it || !it.text || /^\s*رد\s+تجريبي/.test(String(it.text).trim())) return;
+if (__prev && __prev.role === it.role && __prev.text === it.text) return;
+__prev = it;
 var p = add(it.role === 'user' ? 'user' : 'model', it.text);
 state.history.push({ role: it.role, text: it.text });
-if (it.role !== 'user') {
-var sp = document.createElement('button');
-sp.className = 'speak'; sp.textContent = '🔊 اسمع';
-sp.onclick = function () { speakText(it.text, sp); };
-p.appendChild(sp);
-}
+// build 97: add() already puts one listen button on a teacher reply; the restore used to add a second one.
 });
 m.scrollTop = m.scrollHeight;
 }
@@ -1734,15 +1797,14 @@ var H = (JSON.parse(localStorage.getItem('keroHist') || '{}'))[state.subject];
 var m = document.getElementById('msgs');
 if (H && H.length && m && !state.history.length) {
 m.innerHTML = '';
+var __prev = null;
 H.forEach(function (it) {
+if (!it || !it.text || /^\s*رد\s+تجريبي/.test(String(it.text).trim())) return;
+if (__prev && __prev.role === it.role && __prev.text === it.text) return;
+__prev = it;
 var p = add(it.role === 'user' ? 'user' : 'model', it.text);
 state.history.push({ role: it.role, text: it.text });
-if (it.role !== 'user') {
-var sp = document.createElement('button');
-sp.className = 'speak'; sp.textContent = '🔊 اسمع';
-sp.onclick = function () { speakText(it.text, sp); };
-p.appendChild(sp);
-}
+// build 97: add() already puts one listen button on a teacher reply; the restore used to add a second one.
 });
 m.scrollTop = m.scrollHeight;
 }
@@ -1850,15 +1912,24 @@ async function getProfile(id) {
 }
 
 // per-account chat sync (RLS enforces ownership server-side; failures never block the UI)
+var __savedRows = {};
 async function saveChat(subject, role, text) {
   var u = uid(); if (!u) return;
-  try { await client().from('chats').insert({ user_id: u, subject: subject, role: role, text: text }); } catch (e) {}
+  // build 97: never store a placeholder, and never store the same row twice in a row.
+  var t = String(text == null ? '' : text);
+  if (!t.trim() || /^\s*رد\s+تجريبي/.test(t.trim())) return;
+  var k = subject + '|' + role + '|' + t.slice(0, 160);
+  var now = Date.now();
+  if (__savedRows[k] && now - __savedRows[k] < 15000) return;
+  __savedRows[k] = now;
+  try { await client().from('chats').insert({ user_id: u, subject: subject, role: role, text: t }); } catch (e) {}
 }
 async function loadChats(subject) {
   var u = uid(); if (!u) return [];
   try {
     var r = await client().from('chats').select('role,text,created_at').eq('subject', subject).order('created_at', { ascending: true });
-    return r.data || [];
+    // build 97: placeholder rows written by an older build must never come back into the chat.
+    return (r.data || []).filter(function (m) { return m && m.text && !/^\s*رد\s+تجريبي/.test(String(m.text).trim()); });
   } catch (e) { return []; }
 }
 // merge remote (source of truth) with any unsynced local tail; never clobber remote with empty local
