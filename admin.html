@@ -243,7 +243,7 @@
 
   function shell(body) {
     var tabs = BOOKS_ONLY ? [['books', 'الكتب الخارجية']]
-      : [['over', 'نظرة'], ['site', 'الموقع'], ['users', 'المستخدمون'], ['sec', 'الأقسام'], ['books', 'الكتب الخارجية'], ['sums', 'الملخصات'], ['qs', 'الأسئلة'], ['sugg', 'المقترحات'], ['more', 'إضافات']];
+      : [['over', 'نظرة'], ['site', 'الموقع'], ['users', 'المستخدمون'], ['students', 'الطلاب'], ['sec', 'الأقسام'], ['books', 'الكتب الخارجية'], ['sums', 'الملخصات'], ['qs', 'الأسئلة'], ['sugg', 'المقترحات'], ['more', 'إضافات']];
     var h = '<header><h1>🛠️ اللوحة</h1><p class="sub">لوحة إدارة Kero AI</p></header><nav>' +
       tabs.map(function (x) { return '<button data-tab="' + x[0] + '"' + (TAB === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') +
       '</nav><main>' + body + '</main>';
@@ -1437,6 +1437,147 @@
     });
   }
 
+  // ---------- الطلاب: ترتيب بالنشاط من اللي الموقع بيسجله فعلاً ----------
+  // كل رقم هنا جاي من صفوف حقيقية رجعت من السيرفر. أي مصدر مش متاح بيتكتب في التاب نفسه
+  // باسمه وكود الرفض، ومش بيتحسب مكانه صفر ولا رقم مخترع.
+  async function probeTable(t, path, label) {
+    try {
+      var r = await api(path, { headers: hdr(t) });
+      if (!r.ok) return { label: label, ok: false, code: r.status, rows: [] };
+      var a = await r.json();
+      return { label: label, ok: true, code: 200, rows: Array.isArray(a) ? a : [] };
+    } catch (e) { return { label: label, ok: false, code: 0, rows: [] }; }
+  }
+  function tsOf(x) {
+    var v = x || '';
+    if (!v) return 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) v = v + 'T00:00:00Z';
+    var n = Date.parse(v);
+    return isNaN(n) ? 0 : n;
+  }
+  async function tabStudents(t) {
+    var users = await loadUsers(t);
+    var people = (users.list || []).filter(function (u) { return !u.is_admin; });
+    var src = [];
+    src.push(await probeTable(t, 'exam_history?select=user_id,subject,title,kind,score,total,taken_at&order=taken_at.desc&limit=5000', 'الامتحانات'));
+    src.push(await probeTable(t, 'chats?select=user_id,subject,role,created_at&order=created_at.desc&limit=5000', 'محادثات الذكاء الاصطناعي'));
+    src.push(await probeTable(t, 'daily?select=user_id,day&limit=5000', 'أيام الدخول'));
+    src.push(await probeTable(t, 'student_notes?select=user_id,subject,created_at&order=created_at.desc&limit=5000', 'الملاحظات'));
+    src.push(await probeTable(t, 'leaderboard?select=user_id,points,visible&limit=1000', 'نقاط المتصدرين'));
+
+    var byUser = {};
+    function row(u) {
+      if (!byUser[u]) byUser[u] = { exams: 0, chats: 0, days: 0, notes: 0, points: 0, last: 0,
+        subj: {}, lesson: {}, sum: { exams: 0, chats: 0, notes: 0 }, score: 0, total: 0 };
+      return byUser[u];
+    }
+    var missing = [];
+    src.forEach(function (s) { if (!s.ok) missing.push(s); });
+
+    var ex = src[0].rows || [];
+    ex.forEach(function (r) {
+      if (!r.user_id) return;
+      var o = row(r.user_id);
+      o.exams++; o.sum.exams++;
+      if (r.subject) o.subj[r.subject] = (o.subj[r.subject] || 0) + 1;
+      if (r.title) o.lesson[r.title] = (o.lesson[r.title] || 0) + 1;
+      o.score += (r.score | 0); o.total += (r.total | 0);
+      o.last = Math.max(o.last, tsOf(r.taken_at));
+    });
+    (src[1].rows || []).forEach(function (r) {
+      if (!r.user_id) return;
+      var o = row(r.user_id);
+      o.chats++; o.sum.chats++;
+      if (r.subject) o.subj[r.subject] = (o.subj[r.subject] || 0) + 1;
+      o.last = Math.max(o.last, tsOf(r.created_at));
+    });
+    (src[2].rows || []).forEach(function (r) {
+      if (!r.user_id) return;
+      var o = row(r.user_id);
+      o.days++;
+      o.last = Math.max(o.last, tsOf(r.day));
+    });
+    (src[3].rows || []).forEach(function (r) {
+      if (!r.user_id) return;
+      var o = row(r.user_id);
+      o.notes++; o.sum.notes++;
+      if (r.subject) o.subj[r.subject] = (o.subj[r.subject] || 0) + 1;
+      o.last = Math.max(o.last, tsOf(r.created_at));
+    });
+    (src[4].rows || []).forEach(function (r) {
+      if (!r.user_id) return;
+      var o = row(r.user_id);
+      o.points = r.points | 0;
+    });
+
+    function top(obj) {
+      var best = '', n = 0;
+      Object.keys(obj).forEach(function (k) { if (obj[k] > n) { n = obj[k]; best = k; } });
+      return best ? { k: best, n: n } : null;
+    }
+    function feature(o) {
+      var a = [['الامتحانات', o.sum.exams], ['محادثات الذكاء الاصطناعي', o.sum.chats], ['الملاحظات', o.sum.notes], ['الدخول اليومي', o.days]];
+      a.sort(function (x, y) { return y[1] - x[1]; });
+      return a[0][1] > 0 ? a[0] : null;
+    }
+    function ago(ms) {
+      if (!ms) return '—';
+      var d = Date.now() - ms, m = Math.floor(d / 60000);
+      if (m < 60) return 'دلوقتي (' + m + ' دقيقة)';
+      var h = Math.floor(m / 60); if (h < 24) return h + ' ساعة';
+      var dd = Math.floor(h / 24); return dd + ' يوم (' + when(new Date(ms).toISOString()) + ')';
+    }
+
+    var rows = people.map(function (u) {
+      var o = byUser[u.id] || { exams: 0, chats: 0, days: 0, notes: 0, points: 0, last: 0, subj: {}, lesson: {}, sum: { exams: 0, chats: 0, notes: 0 }, score: 0, total: 0 };
+      var total = o.exams + o.chats + o.notes + o.days;
+      return { u: u, o: o, total: total, topS: top(o.subj), topL: top(o.lesson), feat: feature(o) };
+    });
+    rows.sort(function (a, b) { return (b.total - a.total) || (b.o.last - a.o.last); });
+
+    var active = rows.filter(function (x) { return x.o.last && (Date.now() - x.o.last) < 7 * 864e5; }).length;
+    var any = rows.filter(function (x) { return x.total > 0; }).length;
+    var h = '<h2>الطلاب (' + people.length + ')</h2>' +
+      '<div class="row"><div class="b">' + any + ' طالب عنده نشاط مسجل • ' + active + ' نشط في آخر ٧ أيام</div>' +
+      '<div class="m">الترتيب بإجمالي النشاط: عدد الامتحانات + رسائل المحادثة + الملاحظات + أيام الدخول.</div></div>';
+    if (missing.length) {
+      h += '<div class="row"><div class="b" style="color:#e5484d">مصادر مش متاحة للقراءة من اللوحة</div><div class="m">' +
+        missing.map(function (m) { return esc(m.label) + ' (كود ' + esc(String(m.code || 'مفيش اتصال')) + ')'; }).join(' • ') +
+        '</div><div class="m">الأرقام اللي فوق محسوبة من المصادر المتاحة بس. عشان كل الأنشطة تتحسب، لازم دالة قراءة للأدمن على الجداول دي.</div></div>';
+    }
+    if (!people.length) h += '<p class="empty">مفيش حسابات طلبة أو مش قادر أقرأها دلوقتي.</p>';
+    else if (!any) h += '<p class="empty">مفيش نشاط مسجل لأي طالب لحد الآن' + (missing.length ? ' (وفي مصادر مش متاحة فوق).' : '.') + '</p>';
+    else {
+      h += '<input id="stuSearch" type="search" placeholder="دوّر باسم الطالب" style="margin:0 0 8px">';
+      h += rows.filter(function (x) { return x.total > 0; }).slice(0, 80).map(function (x) {
+        var o = x.o;
+        return '<div class="row" data-stu="1"><div class="b">' + esc(x.u.name || 'من غير اسم') + ' — ' + x.total + ' نشاط</div>' +
+          '<div class="m">' + esc(x.u.track || '—') + ' • آخر نشاط: ' + esc(ago(o.last)) + '</div>' +
+          '<div class="m">امتحانات ' + o.exams + ' • محادثة ' + o.chats + ' • ملاحظات ' + o.notes + ' • أيام دخول ' + o.days +
+          (o.total ? ' • متوسط الدرجة ' + Math.round(o.score / Math.max(1, o.total) * 100) + '٪' : '') +
+          (o.points ? ' • نقاط ' + o.points : '') + '</div>' +
+          '<div class="m">أكتر مادة: ' + (x.topS ? esc(x.topS.k) + ' (' + x.topS.n + ')' : '—') +
+          ' • أكتر درس: ' + (x.topL ? esc(x.topL.k) + ' (' + x.topL.n + ')' : '—') +
+          ' • أكتر ميزة: ' + (x.feat ? esc(x.feat[0]) + ' (' + x.feat[1] + ')' : '—') + '</div></div>';
+      }).join('');
+      var rest = rows.filter(function (x) { return x.total > 0; }).length - 80;
+      if (rest > 0) h += '<p class="note">فيه ' + rest + ' طالب كمان بعد أول ٨٠. استخدم البحث.</p>';
+      h += '<h2>من غير نشاط مسجل (' + rows.filter(function (x) { return x.total === 0; }).length + ')</h2>';
+      var zero = rows.filter(function (x) { return x.total === 0; });
+      if (zero.length) h += zero.slice(0, 40).map(function (x) {
+        return '<div class="row"><div class="m">' + esc(x.u.name || 'من غير اسم') + ' • ' + esc(x.u.track || '—') + ' • اتسجل ' + esc(when(x.u.created_at)) + '</div></div>';
+      }).join('');
+    }
+    shell(h);
+    var sb = document.getElementById('stuSearch');
+    if (sb) sb.oninput = function () {
+      var q = (sb.value || '').trim();
+      root.querySelectorAll('main .row[data-stu]').forEach(function (r) {
+        r.style.display = (!q || (r.textContent || '').indexOf(q) >= 0) ? '' : 'none';
+      });
+    };
+  }
+
   async function tabSugg(t) {
     var sg = await loadSugg(t);
     var h = '<h2>المقترحات</h2>';
@@ -1555,6 +1696,7 @@
       if (TAB === 'over') await tabOver(t);
       else if (TAB === 'site') await tabSite(t);
       else if (TAB === 'users') await tabUsers(t);
+      else if (TAB === 'students') await tabStudents(t);
       else if (TAB === 'sec') await tabSections(t);
       else if (TAB === 'books') await tabBooks(t);
       else if (TAB === 'sums') await tabSums(t);
