@@ -616,6 +616,7 @@
   }
   function linkKind(url) {
     var u = String(url || '').trim();
+    if (/^books\/[^\/]+$/.test(u)) return 'b2';   // a file on the big storage, opened through /api/book-file
     if (!/^https?:\/\/\S+$/i.test(u)) return 'bad';
     var low = u.toLowerCase(), path = low.split('#')[0].split('?')[0];
     if (/\/releases\/download\//.test(low)) return 'file';
@@ -626,6 +627,7 @@
   function linkNote(url) {
     if (!url) return '';
     var k = linkKind(url);
+    if (k === 'b2') return 'ok:كتاب على التخزين الكبير ✓ بيتفتح للطلبة من خلال لينك محمي';
     if (k === 'file') return 'ok:شكله لينك ملف مباشر ✓';
     if (k === 'ghpage') return 'bad:ده لينك صفحة مش لينك ملف. افتح الملف نفسه وانسخ لينكه، لازم يبقى فيه /releases/download/ أو ينتهي بـ .pdf';
     if (k === 'bad') return 'bad:اللينك لازم يبدأ بـ https://';
@@ -673,6 +675,32 @@
     return pub;
   }
   function mb(n) { return Math.round(n / 1024 / 1024 * 10) / 10; }
+  // build 98: a book bigger than the Supabase ceiling goes straight from the browser to
+  // Backblaze B2. The keys stay in Vercel env vars; this page only ever sees one upload URL.
+  async function b2Sign(name, t) {
+    try {
+      var r = await fetch('/api/book-sign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ name: name }) });
+      if (!r.ok) return { configured: false, status: r.status };
+      return await r.json();
+    } catch (e) { return { configured: false, status: 0 }; }
+  }
+  function b2Put(s, file, onProg) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('POST', s.uploadUrl, true);
+      x.setRequestHeader('Authorization', s.token);
+      x.setRequestHeader('X-Bz-File-Name', String(s.fileName).split('/').map(encodeURIComponent).join('/'));
+      x.setRequestHeader('Content-Type', bkMime(file.name));
+      x.setRequestHeader('X-Bz-Content-Sha1', 'do_not_verify');
+      if (x.upload && onProg) x.upload.onprogress = function (e) { if (e.lengthComputable) onProg(e.loaded / e.total); };
+      x.onload = function () {
+        if (x.status >= 200 && x.status < 300) resolve(String(s.fileName || ''));
+        else reject(new Error('b2 ' + x.status + ' ' + String(x.responseText || '').slice(0, 90)));
+      };
+      x.onerror = function () { reject(new Error('b2 network')); };
+      x.send(file);
+    });
+  }
 
   async function tabBooks(t) {
     var rows = await loadBooks();
@@ -687,7 +715,7 @@
         '<div style="height:8px;background:#241f1e;border-radius:6px;overflow:hidden"><div id="bkProgBar" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>' +
         '<p class="note" id="bkProgTxt" style="margin:5px 0 0"></p>' +
       '</div>' +
-      '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده. الحد ٥٠ ميجا للكتاب الواحد.</p>' +
+      '<p class="note" style="margin:0 0 8px">اختار الملف وخلاص: هو بيترفع لوحده من هنا، واللينك بيتحط لوحده. الكتب لحد ٥٠ ميجا بتروح على Supabase، والأكبر من كده بتروح لوحدها على التخزين الكبير.</p>' +
       '<label class="f">لينك الملف (بيتحط لوحده بعد الرفع)</label><input id="bkUrl" dir="ltr" placeholder="https://...">' +
       '<p class="msg" id="bkUrlMsg"></p>' +
       '<button class="btn" id="bkAdd">ضيف الكتاب</button><p class="msg" id="bkMsg"></p></div>';
@@ -727,16 +755,30 @@
       var m = document.getElementById('bkMsg');
       if (!f) return;
       if (_lbl) _lbl.textContent = '📄 ' + f.name + ' — ' + mb(f.size) + ' ميجا';
-      if (f.size > BK_MAX) {
-        BK_PICK = null;
-        flash(m, 'الملف ' + mb(f.size) + ' ميجا، والحد ٥٠ ميجا للكتاب الواحد على خطة Supabase المجانية. مش هينفع يترفع من غير ترقية الخطة (مدفوعة) — قوللي قبل أي حاجة تدفع.', true);
-        prog(0, '');
-        _wrap.style.display = 'none';
-        return;
-      }
-      BK_PICK = f;
       var ti = document.getElementById('bkTitle');
       if (ti && !ti.value.trim()) ti.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
+      BK_PICK = f;
+      if (f.size > BK_MAX) {                        // big book -> Backblaze B2, browser straight to storage
+        flash(m, 'بيرفع ' + mb(f.size) + ' ميجا على التخزين الكبير… سيب الصفحة مفتوحة.', false);
+        prog(0, '٠٪');
+        try {
+          var s = await b2Sign(f.name, t);
+          if (!s || !s.configured) {
+            flash(m, 'الملف ' + mb(f.size) + ' ميجا، وحد Supabase ٥٠ ميجا، ومكان التخزين الكبير لسه مش متظبط — مش هينفع يترفع دلوقتي.', true);
+            prog(0, ''); if (_wrap) _wrap.style.display = 'none';
+            return;
+          }
+          var b2name = await b2Put(s, f, function (p) { prog(p, Math.round(p * 100) + '٪ من ' + mb(f.size) + ' ميجا'); });
+          if (!b2name) { flash(m, 'الرفع خلص بس مش راجع اسم الملف من السيرفر. جرّب تاني، ولو نفس الحكاية قوللي.', true); prog(1, ''); return; }
+          _url.value = b2name; urlShow();
+          prog(1, 'خلص الرفع ✓ دوس «ضيف الكتاب».');
+          flash(m, 'اترفع ✓ دوس «ضيف الكتاب» عشان يظهر في المكتبة.', false);
+        } catch (e) {
+          flash(m, 'الرفع وقف (' + String((e && e.message) || '') + '). جرّب تاني، ولو نفس الحكاية قوللي.', true);
+          prog(0, '');
+        }
+        return;
+      }
       flash(m, 'بيرفع ' + mb(f.size) + ' ميجا… سيب الصفحة مفتوحة.', false);
       prog(0, '٠٪');
       try {
@@ -761,7 +803,7 @@
       if (title.length < 2) { flash(m, 'اكتب اسم الكتاب.', true); return; }
       if (!url) { flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true); return; }
       var lk = linkKind(url);
-      if (lk !== 'file') {
+      if (lk !== 'file' && lk !== 'b2') {
         var why2 = linkNote(url).replace(/^(ok|bad):/, '');
         flash(m, 'مش هينفع أحفظ اللينك ده: ' + why2, true);
         return;

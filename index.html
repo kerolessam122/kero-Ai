@@ -86,6 +86,12 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 #chatView #quick { padding: 0 14px 4px; }
 #chatView .send { padding: 6px 14px; }
 #chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
+#chatView footer { flex: 0 0 auto; padding: 8px 12px calc(10px + env(safe-area-inset-bottom,0px)); font-size: 12px; }
+/* build 98: the reader's floating back pill (#keroBackPill, fixed bottom-left) sat on top of the
+   developer credit, hiding its first word. On phone widths the credit clears the pill and wraps. */
+@media (max-width: 520px) {
+  footer a[href^="https://wa.me"] { display: inline-block; margin-left: 88px; max-width: calc(100% - 88px); }
+}
 #micBtn.recOn { background: var(--err); color: #000; }
 .send button { padding-left: 9px; padding-right: 9px; }
 #attachBtn, #micBtn { background: var(--nav); color: var(--text); border: 1px solid var(--border); }
@@ -586,6 +592,9 @@ function tab(which) {
 function route() {
   var inChat = location.hash === '#chat' && !$('app').classList.contains('hidden');
   $('chatView').classList.toggle('hidden', !inChat);
+  // build 96: #chatView is fixed over the whole screen, so it covered the page footer and its link
+  // could not be tapped. The footer follows the chat view (see placeFooter below).
+  placeFooter();
   if (inChat) {
     $('chatSubj').textContent = 'مدرسك في ' + state.subject;
     if (!$('msgs').children.length) greet();
@@ -593,6 +602,17 @@ function route() {
   }
 }
 window.addEventListener('hashchange', route);
+// build 96: keep the page footer where it can be reached - inside the chat view while it is open,
+// back in the page when it closes. The observer catches every show/hide, not just the hash route.
+function placeFooter() {
+  var ft = document.querySelector('footer'), cv = $('chatView');
+  if (!ft || !cv) return;
+  var open = !cv.classList.contains('hidden');
+  if (open && ft.parentNode !== cv) cv.appendChild(ft);
+  else if (!open && ft.parentNode !== document.body) document.body.appendChild(ft);
+}
+try { new MutationObserver(placeFooter).observe($('chatView'), { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+placeFooter();
 
 function saveUser() {
   try { localStorage.setItem('keroUser', JSON.stringify({ name: state.name, track: state.track, electives: state.electives || [], subject: state.subject })); } catch (e) {}
@@ -962,7 +982,7 @@ if (savedUser) {
 }
 drawTracks();
 </script>
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; Contact on WhatsApp</a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; <span style="white-space:nowrap">Contact on WhatsApp</span></a></footer>
 
 <style>
 details.rev { border:1px solid var(--border); border-radius:12px; margin:8px 0; background:var(--card); overflow:hidden; }
@@ -2155,5 +2175,195 @@ $('acPw').onclick = async function () {
     });
   }
   check();
+})();
+</script>
+<style>
+/* essay (maqali) result: one tidy card, mark on top, then right / missing / model answer */
+#examOv .keCard{direction:rtl;max-width:520px;margin:0 auto;font-size:15px;line-height:1.85;color:#f7f0f0}
+#examOv .keTop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+#examOv .keTop b{font-size:16px}
+#examOv .keX{background:#2a2725;color:#eee;border:0;border-radius:10px;padding:8px 14px;font-size:14px;font-family:inherit}
+#examOv .keSub2{font-size:12px;color:#a89fa1;margin-bottom:10px}
+#examOv .keQ{background:#1a1618;border:1px solid #332d2f;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.85;color:#cbbfc1;margin-bottom:12px}
+#examOv .keScore{background:linear-gradient(180deg,rgba(240,180,41,.16),rgba(240,180,41,.05));border:1px solid rgba(240,180,41,.45);border-radius:16px;padding:14px 14px 12px;text-align:center;margin-bottom:12px}
+#examOv .keNum{font-size:34px;font-weight:800;color:#f0b429;line-height:1.1;direction:ltr;unicode-bidi:isolate}
+#examOv .keNum small{font-size:18px;color:#e9dcc4;font-weight:700}
+#examOv .keScore .keSub{font-size:13px;color:#e6dcc9;margin-top:3px}
+#examOv .keBar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}
+#examOv .keBar i{display:block;height:100%;border-radius:99px;background:#3fb950;transition:width .3s}
+#examOv .keBlk{border-radius:14px;padding:12px 14px;margin-bottom:10px;border:1px solid #3a3435;background:#211b1c}
+#examOv .keBlk h5{margin:0 0 8px;font-size:14px;font-weight:800}
+#examOv .keBlk p{margin:0;font-size:14.5px;line-height:1.95;word-break:break-word}
+#examOv .keBlk ul{margin:0;padding-inline-start:18px;font-size:14px;line-height:1.9}
+#examOv .keBlk li{margin:4px 0}
+#examOv .keBlk .keNone{margin:0;font-size:13.5px;color:#b3a1a3;line-height:1.8}
+#examOv .keOk{border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.08)}
+#examOv .keOk h5{color:#7ee08a}
+#examOv .keMiss{border-color:rgba(229,72,77,.5);background:rgba(229,72,77,.08)}
+#examOv .keMiss h5{color:#ff9a9d}
+#examOv .keModel{border-color:rgba(240,180,41,.42);background:rgba(240,180,41,.07)}
+#examOv .keModel h5{color:#f0b429}
+#examOv .keAr{border-color:rgba(120,180,255,.42);background:rgba(120,180,255,.07)}
+#examOv .keAr h5{color:#9fc9ff}
+#examOv .keNote{font-size:12.5px;color:#f0b429;line-height:1.75;margin:0 2px 12px}
+#examOv .keActs{display:flex;gap:8px;margin:2px 0 24px}
+#examOv .keActs button{flex:1;border-radius:12px;padding:13px 8px;font-size:14.5px;font-weight:700;font-family:inherit;border:1px solid #3a3435;background:#241f21;color:#f7f0f0}
+#examOv .keActs button.pri{background:#f0b429;color:#111;border-color:#f0b429}
+</style>
+<script>
+/* build 97 — essay (maqali) grading fix.
+   245 essays (all of الرياضيات from ch.2 on, all of المحاسبة, 29 in إدارة الأعمال) were authored
+   with q/model/why but no `points`. startEssay's grade() reads it.points.length, so the click threw
+   a TypeError before drawing anything: the student wrote an answer and nothing happened.
+   Here: fill the missing key points at grade time, then draw one tidy result card. */
+(function () {
+  var CONN = { 'و':1,'ف':1,'ثم':1,'أما':1,'اما':1,'بل':1,'كما':1,'حيث':1,'فان':1,'فإن':1,'ان':1,'أن':1,'اي':1,'أي':1,
+    'وقد':1,'فقد':1,'لذلك':1,'وبالتالي':1,'وان':1,'وأن':1,'فيكون':1,'ففي':1,'وفي':1,'ومن':1,'وعن':1,'واذا':1,'وإذا':1,
+    'لكن':1,'بينما':1,'اذ':1,'إذ':1,'عندما':1,'حين':1,'ويمكن':1,'ويجب':1,'فنجد':1,'نجد':1,'ونجد':1,'ونلاحظ':1,'نلاحظ':1,
+    'نري':1,'نرى':1,'مثلا':1,'مثلاً':1,'فمثلا':1,'فمثلاً':1,'كذلك':1,'وكذلك':1,'هذا':1,'هذه':1,'وهذا':1,'وهذه':1,'وذلك':1,
+    'في':1,'من':1,'على':1,'إلى':1,'الي':1,'عن':1,'مع':1,'كل':1,'بعد':1,'قبل':1,'هو':1,'هي':1,'هم':1,'لا':1,'ما':1,
+    'قد':1,'كان':1,'كانت':1,'عند':1,'حتى':1,'إذا':1,'أو':1,'او':1,'فيه':1,'فيها':1,'وهو':1,'وهي':1,'وما':1,'مما':1,
+    'فيما':1,'ولإيجاد':1,'لإيجاد':1,'ويمكننا':1,'فيمكن':1,'وبما':1,'بما':1,'أيضا':1,'أيضًا':1,'وأنه':1,'أنه':1 };
+  function norm(s) {
+    return String(s == null ? '' : s).replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[^\u0621-\u064A0-9a-zA-Z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function isOp(t) { return /^[=\-+×÷*\/%<>^()\[\]{}]+$/.test(String(t).replace(/\s+/g, '')); }
+  function tokens(seg) {
+    return String(seg || '').split(/\s+/).map(function (w) {
+      return w.replace(/^[^\u0621-\u064AA-Za-z0-9(]+/, '').replace(/[^\u0621-\u064AA-Za-z0-9)]+$/, '');
+    }).filter(Boolean);
+  }
+  function trimEnd(t) {
+    while (t.length && (CONN[norm(t[t.length - 1])] || isOp(t[t.length - 1]))) t.pop();
+    return t;
+  }
+  function derivePoints(it) {
+    var m = String((it && it.model) || '');
+    var clauses = m.split(/[.؟!؛،:]+/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(function (x) { return x.length > 3; });
+    var cands = clauses.map(function (c, i) {
+      var math = /[=+\-−×÷\/^ₙ]/.test(c);
+      var t = tokens(c);
+      while (t.length && (CONN[norm(t[0])] || isOp(t[0]))) t.shift();
+      trimEnd(t);
+      var kw = t.filter(function (x) { var n = norm(x); return n.length >= 2 && !CONN[n] && !isOp(x); });
+      return { i: i, c: c, t: t, n: kw.length, math: math };
+    }).filter(function (x) { return x.n >= 2; });
+    var short = cands.filter(function (x) { return x.math || x.t.length <= 8; });
+    var pool = short.length >= 3 ? short : cands;
+    pool.sort(function (a, b) { return b.n - a.n; });
+    var top = pool.slice(0, 4).sort(function (a, b) { return a.i - b.i; });
+    var out = [], seen = {};
+    top.forEach(function (x) {
+      var lab;
+      if (x.math) lab = x.c.replace(/^[\s،؛:.]+/, '').slice(0, 70).trim();
+      else lab = trimEnd(x.t.slice(0, x.t.length <= 8 ? x.t.length : 5)).join(' ');
+      lab = lab.replace(/[.،؛:=+\-−\/^]+$/, '').trim();
+      var k = norm(lab);
+      if (!k || seen[k]) return;
+      seen[k] = 1; out.push(lab);
+    });
+    if (!out.length) { var kw = tokens(m); if (kw.length) out = [kw.slice(0, 5).join(' ')]; }
+    return out;
+  }
+  function install() {
+    var g = window.__keroEssayGrade;
+    if (typeof g !== 'function') return false;
+    if (g.__keroEssayFix) return true;
+    var w = function (it, txt) {
+      try { if (it && (!it.points || !it.points.length)) it.points = derivePoints(it); } catch (e) {}
+      try { window.__keLastQ = (it && it.q) ? String(it.q) : ''; } catch (e) {}
+      var r = g(it, txt);
+      try { setTimeout(polish, 0); } catch (e) {}
+      return r;
+    };
+    w.__keroEssayFix = true;
+    window.__keroEssayGrade = w;
+    return true;
+  }
+  var tries = 0, t = setInterval(function () { if (install() || ++tries > 400) clearInterval(t); }, 200);
+  window.addEventListener('load', install);
+
+  // ---- the result card ----
+  function el(tag, cls, text) { var d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; }
+  function T(e) { return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+  function sig(card) {
+    var p = card.querySelector('.exProg'), r = card.querySelector('#esRows'), a = card.querySelector('#esAr'), m = card.querySelector('#esModel');
+    return [T(p), r ? r.innerHTML : '', T(a), T(m)].join('~');
+  }
+  function blk(cls, head, items, empty) {
+    var b = el('div', 'keBlk ' + cls); b.appendChild(el('h5', null, head));
+    if (items.length) { var ul = el('ul'); items.forEach(function (x) { ul.appendChild(el('li', null, x)); }); b.appendChild(ul); }
+    else b.appendChild(el('p', 'keNone', empty));
+    return b;
+  }
+  function build(card) {
+    var hide = card.querySelector('.keHide');
+    if (!hide) {
+      hide = el('div', 'keHide'); hide.style.display = 'none';
+      while (card.firstChild) hide.appendChild(card.firstChild);
+      card.appendChild(hide);
+    }
+    var old = card.querySelector('.keCard'); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var prog = hide.querySelector('.exProg'), rowsHost = hide.querySelector('#esRows'), model = hide.querySelector('#esModel'),
+      ar = hide.querySelector('#esAr'), note = hide.querySelector('.exFlag:not(#esWin)'), title = hide.querySelector('.exT'),
+      xBtn = hide.querySelector('.exX'), rBtn = hide.querySelector('#esR'), nBtn = hide.querySelector('#esN');
+    var wrap = el('div', 'keCard');
+    var top = el('div', 'keTop');
+    top.appendChild(el('b', null, '✍️ تصحيح إجابتك'));
+    var xb = el('button', 'keX', 'إغلاق'); xb.type = 'button';
+    if (xBtn) xb.onclick = function () { xBtn.click(); };
+    top.appendChild(xb); wrap.appendChild(top);
+    if (title) wrap.appendChild(el('div', 'keSub2', T(title)));
+    if (window.__keLastQ) wrap.appendChild(el('div', 'keQ', 'السؤال: ' + window.__keLastQ));
+    var mt = /نتيجتك:\s*(\d+)\s*من\s*(\d+)/.exec(T(prog) || '');
+    if (mt) {
+      var got = +mt[1], tot = +mt[2], pct = tot ? Math.round(got * 100 / tot) : 0;
+      var sc = el('div', 'keScore');
+      var num = el('div', 'keNum'); num.appendChild(document.createTextNode(String(got)));
+      num.appendChild(el('small', null, ' / ' + tot)); sc.appendChild(num);
+      sc.appendChild(el('div', 'keSub', 'نقطة أساسية · ' + pct + '%'));
+      var bar = el('div', 'keBar'), fill = el('i');
+      fill.style.width = pct + '%';
+      fill.style.background = pct >= 100 ? '#3fb950' : (pct >= 50 ? '#f0b429' : '#e5484d');
+      bar.appendChild(fill); sc.appendChild(bar);
+      wrap.appendChild(sc);
+    }
+    var ok = [], miss = [];
+    if (rowsHost) Array.prototype.forEach.call(rowsHost.children, function (d) {
+      var s = T(d), isOk = s.indexOf('✅') === 0;
+      (isOk ? ok : miss).push(s.replace(/^[✅❌]\s*/, ''));
+    });
+    wrap.appendChild(blk('keOk', '✅ اللي جبته صح', ok, 'لسه محققتش أي نقطة كاملة — بص على الناقص وحاول تاني.'));
+    wrap.appendChild(blk('keMiss', '❌ اللي ناقص', miss, 'كل النقاط موجودة في إجابتك 👏'));
+    if (model) {
+      var mb = el('div', 'keBlk keModel'); mb.appendChild(el('h5', null, '📘 الإجابة النموذجية'));
+      mb.appendChild(el('p', null, T(model).replace(/^الإجابة النموذجية:\s*/, ''))); wrap.appendChild(mb);
+    }
+    if (ar) {
+      var ab = el('div', 'keBlk keAr'); ab.appendChild(el('h5', null, '🗣️ نفس الإجابة بالمصري'));
+      ab.appendChild(el('p', null, T(ar).replace(/^بالمصري:\s*/, ''))); wrap.appendChild(ab);
+    }
+    if (note) { var nt = T(note).replace(/^💡\s*/, ''); if (nt) wrap.appendChild(el('div', 'keNote', '💡 ' + nt)); }
+    var acts = el('div', 'keActs');
+    if (rBtn) { var rb = el('button', null, '✏️ عدّل إجابتك وحاول تاني'); rb.type = 'button'; rb.onclick = function () { rBtn.click(); }; acts.appendChild(rb); }
+    if (nBtn) { var nb = el('button', 'pri', T(nBtn) || 'السؤال التالي'); nb.type = 'button'; nb.onclick = function () { nBtn.click(); }; acts.appendChild(nb); }
+    wrap.appendChild(acts);
+    card.appendChild(wrap);
+    wrap.setAttribute('data-sig', sig(card));
+  }
+  function polish() {
+    var ov = document.getElementById('examOv'); if (!ov) return;
+    var card = ov.querySelector('.exCard'); if (!card) return;
+    if (!card.querySelector('.exProg') || !card.querySelector('#esRows')) {
+      var w = card.querySelector('.keCard'); if (w && w.parentNode) w.parentNode.removeChild(w);
+      return;
+    }
+    var wrap = card.querySelector('.keCard');
+    if (!wrap) build(card);
+    else if (wrap.getAttribute('data-sig') !== sig(card)) build(card);
+  }
+  setInterval(function () { if (document.getElementById('examOv')) polish(); }, 600);
 })();
 </script>
