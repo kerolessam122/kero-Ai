@@ -989,6 +989,116 @@ function wrapLines(ctx, text, maxW) {
   if (cur) lines.push(cur);
   return lines;
 }
+// build 110: summary PNG/PDF draws the same math the page shows (raised powers, real nCr, stacked fractions, radical overlines)
+// instead of raw ASCII tokens. Same token shapes as the on-screen formatter.
+window.KM_RE_SRC = '(\\^\\{[^{}]*\\}|\\^\\((?:[^()]|\\([^()]*\\))*\\)|\\^[\\u2212\\-]?[\\d\\u0660-\\u0669]+|\\^[\\u0621-\\u064Aa-zA-Z])' +
+  '|(\\u221a\\s*(?:\\([^()]*\\)|[A-Za-z0-9\\u0660-\\u0669.]+))' +
+  '|(\\bnC(?:\\(\\s*(?:[^()]|\\([^()]*\\))*\\s*\\)|[\\d\\u0660-\\u0669]+|[A-Za-z]))' +
+  '|([\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079\\u207b\\u207a]+)' +
+  '|([A-Za-z0-9\\u0660-\\u0669!)\\]]+(?:\\^\\{?[A-Za-z0-9\\-\\u0660-\\u0669]+\\}?)?)\\s*\\/\\s*(\\((?:[^()]|\\([^()]*\\))*\\))';
+var KM_UNSUP = { '\u2070': '0', '\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9', '\u207b': '\u2212', '\u207a': '+' };
+function kmParse(s) {
+  var out = [], last = 0, m;
+  var KM_RE = new RegExp(window.KM_RE_SRC, 'g');
+  while ((m = KM_RE.exec(s)) !== null) {
+    var tok = m[0], rep = null;
+    if (!tok) break;
+    if (m[1]) {
+      var body = tok.slice(1).replace(/^\{|\}$/g, '').replace(/^\(|\)$/g, '');
+      rep = { k: 'sup', p: kmParse(body) };
+    } else if (m[2]) {
+      var inside = tok.replace(/^√\s*/, '').replace(/^\(|\)$/g, '');
+      rep = { k: 'root', p: kmParse(inside) };
+    } else if (m[3]) {
+      var rest = tok.slice(2);
+      var bot = rest.charAt(0) === '(' ? rest.slice(1, -1) : rest;
+      rep = { k: 'bin', p: kmParse(bot) };
+    } else if (m[4]) {
+      rep = { k: 'sup', p: [{ k: 't', t: tok.split('').map(function (c) { return KM_UNSUP[c] || c; }).join('') }] };
+    } else if (m[5] && m[6]) {
+      var num = m[5], den = m[6].slice(1, -1);
+      if (den.indexOf('°') >= 0 || /^[A-Za-z\u0621-\u064A]{1,4}$/.test(num.replace(/\^.*$/, '')) || /^[\u0621-\u064A\s]+$/.test(den)) { KM_RE.lastIndex = m.index + 1; continue; }
+      rep = { k: 'frac', n: kmParse(num), d: kmParse(den) };
+    }
+    if (m.index > last) out.push({ k: 't', t: s.slice(last, m.index) });
+    out.push(rep);
+    last = m.index + tok.length;
+  }
+  if (last < s.length) out.push({ k: 't', t: s.slice(last) });
+  return out;
+}
+function kmFlat(pp) {
+  var s = '';
+  pp.forEach(function (p) {
+    if (p.k === 't') s += p.t;
+    else if (p.k === 'sup') s += kmFlat(p.p);
+    else if (p.k === 'root') s += '√' + kmFlat(p.p);
+    else if (p.k === 'bin') s += 'nC' + kmFlat(p.p);
+    else if (p.k === 'frac') s += kmFlat(p.n) + '/' + kmFlat(p.d);
+  });
+  return s;
+}
+function kmHasBlock(pp) {
+  for (var i = 0; i < pp.length; i++) if (pp[i].k === 'frac' || pp[i].k === 'bin') return true;
+  return false;
+}
+function kmSize(font) { var m = /(\d+(?:\.\d+)?)px/.exec(font); return m ? parseFloat(m[1]) : 34; }
+function kmSmall(font) { return font.replace(/(\d+(?:\.\d+)?)px/, (kmSize(font) * 0.72).toFixed(1) + 'px'); }
+function kmW(ctx, pp, font, sFont) {
+  var w = 0;
+  pp.forEach(function (p) {
+    if (p.k === 't') { ctx.font = font; w += ctx.measureText(p.t).width; }
+    else if (p.k === 'sup') { ctx.font = sFont; w += ctx.measureText(kmFlat(p.p)).width; }
+    else if (p.k === 'root') { ctx.font = font; w += ctx.measureText('√').width + 2 + kmW(ctx, p.p, font, sFont) + 5; }
+    else if (p.k === 'bin') { ctx.font = sFont; w += Math.max(ctx.measureText('n').width, kmW(ctx, p.p, sFont, sFont)) + kmSize(font) * 0.9 + 8; }
+    else if (p.k === 'frac') { w += Math.max(kmW(ctx, p.n, sFont, sFont), kmW(ctx, p.d, sFont, sFont)) + 10; }
+  });
+  ctx.font = font;
+  return w;
+}
+function kmDraw(ctx, pp, rx, y, LH, font) {
+  var sFont = kmSmall(font), bs = kmSize(font), ss = kmSize(sFont);
+  var rowH = ss * 1.25, gap = 8, fh = 2 * rowH + gap;
+  var nY = y + (LH - 56) / 2;
+  var fmC = nY + bs * 0.42;
+  var cur = rx;
+  var oldAlign = ctx.textAlign;
+  pp.forEach(function (p) {
+    var w = kmW(ctx, [p], font, sFont);
+    if (p.k === 't') {
+      ctx.font = font; ctx.textAlign = 'right';
+      ctx.fillText(p.t, cur, nY);
+    } else if (p.k === 'sup') {
+      ctx.font = sFont; ctx.textAlign = 'right';
+      ctx.fillText(kmFlat(p.p), cur, nY - bs * 0.30);
+    } else if (p.k === 'root') {
+      ctx.font = font; ctx.textAlign = 'right';
+      ctx.fillText('√', cur, nY);
+      var radW = ctx.measureText('√').width;
+      var bw = kmW(ctx, p.p, font, sFont);
+      var bxR = cur - radW - 2;
+      ctx.fillText(kmFlat(p.p), bxR, nY);
+      ctx.fillRect(bxR - bw - 1, nY - 3, bw + 4, 2.5);
+    } else if (p.k === 'frac') {
+      var cx = cur - w / 2;
+      ctx.font = sFont; ctx.textAlign = 'center';
+      ctx.fillText(kmFlat(p.n), cx, fmC - fh / 2);
+      ctx.fillText(kmFlat(p.d), cx, fmC - fh / 2 + rowH + gap);
+      ctx.fillRect(cx - w / 2 + 3, fmC - 1.5, w - 6, 2.5);
+    } else if (p.k === 'bin') {
+      var cx2 = cur - w / 2;
+      var parF = (fh * 1.02).toFixed(1) + 'px Tahoma, Arial, sans-serif';
+      ctx.font = sFont; ctx.textAlign = 'center';
+      ctx.fillText('n', cx2, fmC - fh / 2);
+      ctx.fillText(kmFlat(p.p), cx2, fmC - fh / 2 + rowH + gap);
+      ctx.font = parF;
+      ctx.fillText('(', cx2 - w / 2 + kmSize(font) * 0.22, fmC - fh / 2 - rowH * 0.28);
+      ctx.fillText(')', cx2 + w / 2 - kmSize(font) * 0.22, fmC - fh / 2 - rowH * 0.28);
+    }
+    cur -= w;
+  });
+  ctx.font = font; ctx.textAlign = oldAlign;
+}
 function summaryCanvas(subj, lesson) {
   var W = 1080, PAD = 64, maxW = W - PAD * 2;
   var mc = document.createElement('canvas').getContext('2d');
@@ -998,8 +1108,11 @@ function summaryCanvas(subj, lesson) {
     wrapLines(mc, '• ' + b, maxW).forEach(function (l) { blocks.push(l); });
     blocks.push('');
   });
-  var head = 250, lineH = 56, foot = 110;
-  var H = head + blocks.length * lineH + foot;
+  var parsed = blocks.map(function (l) { return l ? kmParse(l) : null; });
+  var heights = blocks.map(function (l, i) { return (l && kmHasBlock(parsed[i])) ? 100 : 56; });
+  var head = 250, foot = 110;
+  var totH = 0; heights.forEach(function (h) { totH += h; });
+  var H = head + totH + foot;
   var c = document.createElement('canvas'); c.width = W; c.height = H;
   var x = c.getContext('2d');
   var g = x.createLinearGradient(0, 0, 0, H);
@@ -1018,7 +1131,7 @@ function summaryCanvas(subj, lesson) {
   titleLines.forEach(function (l) { x.fillText(l, W - PAD, y); y += 54; });
   x.font = '34px Tahoma, Arial, sans-serif'; x.fillStyle = '#f0e9e9';
   y = head;
-  blocks.forEach(function (l) { if (l) x.fillText(l, W - PAD, y); y += lineH; });
+  blocks.forEach(function (l, i) { if (l) kmDraw(x, parsed[i], W - PAD, y, heights[i], '34px Tahoma, Arial, sans-serif'); y += heights[i]; });
   x.fillStyle = '#f0b429'; x.fillRect(0, H - 6, W, 6);
   x.fillStyle = '#b3a1a3'; x.font = '28px Tahoma, Arial, sans-serif';
   x.fillText('Kero AI — كيرو للمذاكرة', W - PAD, H - foot + 30);
