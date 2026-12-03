@@ -734,7 +734,16 @@
       x.send(blob);
     });
   }
+  // build 100: three parts travel at the same time. The parts already sent are still kept in
+  // localStorage, so a closed page resumes where it stopped, and if one part refuses to go the
+  // upload falls back to one part at a time for whatever is left instead of losing the whole book.
+  var B2_CONC = 3;
   async function b2Chunked(f, t, onProg, onNote) {
+    window.__b2busy = (window.__b2busy || 0) + 1;
+    try { return await b2ChunkedRun(f, t, onProg, onNote); }
+    finally { window.__b2busy = Math.max(0, (window.__b2busy || 1) - 1); }
+  }
+  async function b2ChunkedRun(f, t, onProg, onNote) {
     var key = b2Key(f);
     var st = b2Load(key) || null;
     if (!st || !st.fileId) {
@@ -745,34 +754,65 @@
     }
     var parts = st.parts || {};
     var total = Math.ceil(f.size / B2_PART);
-    var sent = 0;
-    for (var n0 = 1; n0 <= total; n0++) if (parts[n0]) sent += Math.min(B2_PART, f.size - (n0 - 1) * B2_PART);
-    if (sent > 0 && onNote) onNote(sent / f.size);
-    var up = await b2Api('parturl', { fileId: st.fileId }, t);
-    for (var i = 1; i <= total; i++) {
-      if (parts[i]) continue;
-      var from = (i - 1) * B2_PART, to = Math.min(from + B2_PART, f.size);
+    function sizeOf(n) { return Math.min(B2_PART, f.size - (n - 1) * B2_PART); }
+    var doneBytes = 0;
+    for (var n0 = 1; n0 <= total; n0++) if (parts[n0]) doneBytes += sizeOf(n0);
+    var live = {}, shown = 0;
+    function report() {
+      var sum = doneBytes, k;
+      for (k in live) sum += live[k];
+      var p = Math.max(0, Math.min(1, sum / f.size));
+      if (p > shown) shown = p;                  // the bar never walks backwards when a part is retried
+      if (onProg) onProg(shown);
+    }
+    if (doneBytes > 0 && onNote) onNote(doneBytes / f.size);
+    report();
+    var queue = [];
+    for (var q = 1; q <= total; q++) if (!parts[q]) queue.push(q);
+    var failed = null;
+    async function sendPart(n, holder) {
+      var from = (n - 1) * B2_PART, to = Math.min(from + B2_PART, f.size);
       var blob = f.slice(from, to);
       var buf = await blob.arrayBuffer();
       var sha = await sha1hex(buf);
-      var ok = false, last = null;
-      for (var a = 0; a < 4 && !ok; a++) {
+      var last = null;
+      for (var a = 0; a < 4; a++) {
         try {
-          await b2Part(up, i, sha, blob, function (loaded) { if (onProg) onProg((sent + Math.min(loaded, blob.size)) / f.size); });
-          ok = true;
+          await b2Part(holder.u, n, sha, blob, function (loaded) { live[n] = Math.min(loaded, blob.size); report(); });
+          delete live[n];
+          parts[n] = sha; doneBytes += (to - from);
+          st.parts = parts; st.at = Date.now(); b2Save(key, st);
+          report();
+          return;
         } catch (e) {
           last = e;
-          if (e && e.status === 401) { try { up = await b2Api('parturl', { fileId: st.fileId }, t); } catch (e2) {} }
+          delete live[n]; report();
+          if (e && e.status === 401) { try { holder.u = await b2Api('parturl', { fileId: st.fileId }, t); } catch (e2) {} }
           await new Promise(function (r) { setTimeout(r, 1200 * (a + 1)); });
         }
       }
-      if (!ok) throw last || new Error('part ' + i);
-      parts[i] = sha;
-      sent += (to - from);
-      st.parts = parts;
-      st.at = Date.now();
-      b2Save(key, st);
-      if (onProg) onProg(sent / f.size);
+      throw last || new Error('part ' + n);
+    }
+    var idx = 0;
+    async function worker() {
+      var holder = { u: null };
+      try { holder.u = await b2Api('parturl', { fileId: st.fileId }, t); } catch (e) { failed = failed || e; return; }
+      while (idx < queue.length) {
+        var n = queue[idx++];
+        if (parts[n]) continue;
+        try { await sendPart(n, holder); } catch (e) { failed = failed || e; return; }
+      }
+    }
+    var workers = Math.max(1, Math.min(B2_CONC, queue.length));
+    var running = [];
+    for (var w = 0; w < workers; w++) running.push(worker());
+    await Promise.all(running);
+    if (failed) {
+      var holder2 = { u: await b2Api('parturl', { fileId: st.fileId }, t) };
+      for (var i2 = 1; i2 <= total; i2++) {
+        if (parts[i2]) continue;
+        await sendPart(i2, holder2);
+      }
     }
     var arr = [];
     for (var m = 1; m <= total; m++) arr.push(parts[m]);
@@ -1749,7 +1789,13 @@
     }
   }
   render();
-  liveKB(function () { if (LIVE_REDRAWN) return; LIVE_REDRAWN = 1; try { render(); } catch (e) {} });
+  function redrawOnce() {
+    if (LIVE_REDRAWN) return;
+    if (window.__b2busy) { setTimeout(redrawOnce, 3000); return; }   // a book is uploading: do not wipe its progress bar
+    LIVE_REDRAWN = 1;
+    try { render(); } catch (e) {}
+  }
+  liveKB(redrawOnce);
 })();
 </script>
 </body>
