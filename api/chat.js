@@ -151,7 +151,12 @@ module.exports = async (req, res) => {
   }
 
   const FRIENDLY = 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.';
-  const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite';
+  // Model chain: primary, then backups (all free-tier text models in Google's current model docs). A model that
+  // answers 404/403/400 is skipped for the rest of this request; overload (429/5xx) rotates to the next model.
+  const CHAIN = [];
+  [MODEL].concat(String(process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite,gemini-3.6-flash').split(',')).forEach(m => {
+    m = String(m || '').trim(); if (m && CHAIN.indexOf(m) === -1) CHAIN.push(m);
+  });
   const firstUserText = String(((contents[contents.length - 1].parts || []).find(p => p && typeof p.text === 'string') || {}).text || '').trim();
   const INTERNAL_CALL = subject === 'غلطاتي' || subject === 'تقييمي'
     || /^(اكتب نفس الإجابة دي|قيّم إجابة الطالب|قيّم إجاب|قيّم|لخّص|استخرج|حلّل)/.test(firstUserText);
@@ -163,13 +168,16 @@ module.exports = async (req, res) => {
     contents,
     generationConfig: isExtract ? { maxOutputTokens: 8000, temperature: 0.1 } : { maxOutputTokens: 3072, temperature: 0.3 },
   });
-  // Retry with backoff on provider overload (5xx / 429) and network errors. The last try uses a backup model.
+  // Retry with backoff on provider overload (5xx / 429) and network errors, rotating through the model chain.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const waits = [0, 500, 1200, 2000];
-  let upstream = null, lastStatus = 0;
+  const waits = [0, 400, 900, 1500, 2200];
+  const dead = {};
+  let upstream = null, lastStatus = 0, turn = 0;
   for (let attempt = 0; attempt < waits.length; attempt++) {
     if (waits[attempt]) await sleep(waits[attempt]);
-    const model = (attempt === waits.length - 1 && FALLBACK_MODEL && FALLBACK_MODEL !== MODEL) ? FALLBACK_MODEL : MODEL;
+    const live = CHAIN.filter(m => !dead[m]);
+    if (!live.length) break;
+    const model = live[turn % live.length]; turn++;
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
@@ -180,10 +188,11 @@ module.exports = async (req, res) => {
       if (r.ok) { upstream = r; break; }
       if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) {
         console.error('chat upstream config error', r.status, model);
-        if (model === MODEL && FALLBACK_MODEL && FALLBACK_MODEL !== MODEL) continue; // try the backup model right away
-        break;
+        dead[model] = true; // skip this model from now on, try the next one right away
+        if (attempt + 1 < waits.length) waits[attempt + 1] = 0;
+        continue;
       }
-      console.error('chat upstream retryable', r.status, 'attempt', attempt + 1);
+      console.error('chat upstream retryable', r.status, model, 'attempt', attempt + 1);
     } catch (e) {
       lastStatus = -1;
       console.error('chat upstream network error', attempt + 1);
