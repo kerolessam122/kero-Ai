@@ -2047,6 +2047,9 @@ try { keroMigrateHistory(); } catch (e) {}
     ['البرمجة والذكاء الاصطناعي — الجزء الثاني', 'Programming-ArtificialIntelligence-Ar-EB-part2.pdf'],
     ['اللغة الفرنسية L2 — الجزء الأول', 'Frensh-L2-EB-part1.pdf'],
     ['اللغة الفرنسية L2 — الجزء الثاني', 'Frensh-L2-EB-part2.pdf'],
+    ['اللغة الإيطالية L2 — الجزء الأول', 'Italy-L2-EB-part1.pdf'],
+    ['اللغة الألمانية L2 — الجزء الأول', 'german-L2-EB-Part1.pdf'],
+    ['اللغة الألمانية L2 — الجزء الثاني (ترم تاني)', 'german-L2-EB-Part2.pdf'],
     ['اللغة الإنجليزية L1 — الجزء الأول', 'Eng-L1-EB-Part1.pdf'],
     ['اللغة الإنجليزية L1 — الجزء الثاني', 'Eng-L1-EB-Part2.pdf'],
     ['المحاسبة — الجزء الأول (عربي)', 'Accuonting-Ar-EB-Part1.pdf'],
@@ -2185,6 +2188,8 @@ try { keroMigrateHistory(); } catch (e) {}
     ['التاريخ المصري', 'التاريخ'],
     ['البرمجة والذكاء الاصطناعي', 'البرمجة'],
     ['اللغة الفرنسية', 'اللغة الفرنسية'],
+    ['اللغة الإيطالية', 'اللغة الإيطالية'],
+    ['اللغة الألمانية', 'اللغة الألمانية'],
     ['اللغة الإنجليزية', 'اللغة الإنجليزية'],
     ['المحاسبة', 'المحاسبة'],
     ['علم النفس', 'علم النفس']
@@ -8547,10 +8552,10 @@ try { keroMigrateHistory(); } catch (e) {}
     'الطب وعلوم الحياة': ['الفيزياء', 'الرياضيات'],
     'الهندسة وعلوم الحاسب': ['الكيمياء', 'البرمجة'],
     'الأعمال': ['إدارة الأعمال', 'المحاسبة'],
-    'الآداب والفنون': ['اللغة الفرنسية', 'علم النفس']
+    'الآداب والفنون': ['اللغة الفرنسية', 'علم النفس', 'اللغة الإيطالية', 'اللغة الألمانية']
   };
   // subjects the site actually has content for
-  var HAVE = { 'الفيزياء': 1, 'الرياضيات': 1, 'الكيمياء': 1, 'البرمجة': 1, 'إدارة الأعمال': 1, 'اللغة الفرنسية': 1, 'المحاسبة': 1, 'علم النفس': 1 };
+  var HAVE = { 'الفيزياء': 1, 'الرياضيات': 1, 'الكيمياء': 1, 'البرمجة': 1, 'إدارة الأعمال': 1, 'اللغة الفرنسية': 1, 'المحاسبة': 1, 'علم النفس': 1, 'اللغة الإيطالية': 1, 'اللغة الألمانية': 1 };
   // محاسبة and علم نفس have no lessons yet: hide them until they do (flip to true when added)
   var SHOW_MISSING = false;
 
@@ -14860,7 +14865,7 @@ Object.keys(P).forEach(function (S) {
         if (L2 > mo2) { mo2 = L2; mi2 = i2; }
       }
       if (cl2 > mo2 && mi2 >= 0) {
-        var SF = (S === 'اللغة الفرنسية' || S === 'اللغة الإنجليزية') ? [] : [' دائمًا', ' تمامًا', ' فقط', ' معًا', ' كلها', ' أبدًا', ' نفسه', ' في المعنى'];
+        var SF = (S === 'اللغة الفرنسية' || S === 'اللغة الإنجليزية' || S === 'اللغة الإيطالية' || S === 'اللغة الألمانية') ? [] : [' دائمًا', ' تمامًا', ' فقط', ' معًا', ' كلها', ' أبدًا', ' نفسه', ' في المعنى'];
         if (!SF.length) { ok++; return; }
         for (var s2 = 0; s2 < SF.length; s2++) {
           var cand = q.c[mi2] + SF[s2];
@@ -15292,6 +15297,10 @@ if (document.getElementById('quiz')) window.drawQuiz();
       'Unité 6 : La technologie dans notre vie'
     ];
   } catch (e) {}
+  try {
+    LESSONS['اللغة الإيطالية'] = ["Unità 1 : Dove abiti?", "Unità 2 : Tempo libero", "Unità 3 : Cosa mangiamo?"];
+    LESSONS['اللغة الألمانية'] = ["Modul 5 : Freunde", "Modul 6 : Einkaufen"];
+  } catch (e) {}
 
 
   });
@@ -15589,7 +15598,7 @@ if (document.getElementById('quiz')) window.drawQuiz();
 // build 104: every subject gets its container up front, so its content can arrive later from its own
 // file. The content itself is not built by statements any more: it is installed from the subject file.
 (function () {
-  var ALL = ["التاريخ", "اللغة العربية", "اللغة الإنجليزية", "الفيزياء", "البرمجة", "الرياضيات", "الكيمياء", "إدارة الأعمال", "اللغة الفرنسية", "علم النفس", "المحاسبة"];
+  var ALL = ["التاريخ", "اللغة العربية", "اللغة الإنجليزية", "الفيزياء", "البرمجة", "الرياضيات", "الكيمياء", "إدارة الأعمال", "اللغة الفرنسية", "علم النفس", "المحاسبة", "اللغة الإيطالية", "اللغة الألمانية"];
   ALL.forEach(function (s) {
     if (!REV[s]) REV[s] = { cov: '', lessons: [] };
     if (!REVQ[s]) REVQ[s] = { lessons: [], unit: [] };
