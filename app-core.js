@@ -2063,6 +2063,17 @@ try { keroMigrateHistory(); } catch (e) {}
     if (/^https?:\/\//i.test(s) || s.charAt(0) === '/') return s;
     return '/api/book-file?f=' + encodeURIComponent(s);
   }
+  // a book's link is stored exactly as the admin pasted it; this derives the form that opens
+  // cleanly in a new tab (google drive /view, onedrive embed) for display only, so the stored
+  // value is never rewritten
+  function openForm(u) {
+    var s = String(u == null ? '' : u).trim();
+    var m = /^https?:\/\/(?:drive|docs)\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/i.exec(s);
+    if (!m) m = /^https?:\/\/(?:drive|docs)\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})/i.exec(s);
+    if (m) return 'https://drive.google.com/file/d/' + m[1] + '/view';
+    if (/^https?:\/\/(1drv\.ms|onedrive\.live\.com|.*\.sharepoint\.com)\//i.test(s) && s.indexOf('redir?') >= 0) return s.replace('redir?', 'embed?');
+    return s;
+  }
   var EXT_EMPTY = '<div class="hempty">لسه مفيش كتب خارجية هنا. الكتب اللي فوق كلها كتب وزارة. ابعت الكتاب أو الملزمة اللي عايزها وهنضيفها في المجموعة دي.</div>';
   function extLoad() {
     var host = document.getElementById('keroExtBooks');
@@ -2081,7 +2092,7 @@ try { keroMigrateHistory(); } catch (e) {}
         var bu = String(b.url || '');
         var lbl = /drive\.google\.com|docs\.google\.com/i.test(bu) ? 'Google Drive — اضغط للفتح'
           : (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(bu) ? 'OneDrive — اضغط للفتح' : 'PDF — اضغط للتحميل');
-        return '<a class="bk" href="' + escB(bkLink(b.url)) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
+        return '<a class="bk" href="' + escB(bkLink(openForm(b.url))) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
       }).join('');
       host.innerHTML = out || EXT_EMPTY;
     }

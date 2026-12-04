@@ -626,14 +626,11 @@
   function isOneDrive(url) {
     return /^https?:\/\/(1drv\.ms|onedrive\.live\.com|.*\.sharepoint\.com)\//i.test(String(url || '').trim());
   }
-  // google drive links are stored in their open form, which works in a new tab for any shared file;
-  // onedrive share links are stored as embed links, which open in a tab and in a frame alike
+  // the admin stores the link exactly as the user pasted it. it must never rewrite what he typed:
+  // a saved book has to read back the same link he gave us. the form that opens cleanly in a new
+  // tab (google drive /view, onedrive embed) is derived at render time in app-core.js instead
   function normUrl(url) {
-    var u = String(url || '').trim();
-    var id = driveId(u);
-    if (id) return 'https://drive.google.com/file/d/' + id + '/view';
-    if (isOneDrive(u) && u.indexOf('redir?') >= 0) return u.replace('redir?', 'embed?');
-    return u;
+    return String(url || '').trim();
   }
   function linkKind(url) {
     var u = String(url || '').trim();
