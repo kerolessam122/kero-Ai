@@ -12234,12 +12234,12 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     var t = o.querySelector('.keroReadT');
     var art = o.querySelector('.keroReadArt');
     var title = (t && t.textContent || 'الدرس').trim();
-    if (art && !art.querySelector('.keroAdminSum') && art.querySelector('.revDoc')) title = title.replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, '').trim() || title;
+    var own = !!(art && !art.querySelector('.keroAdminSum') && art.querySelector('.revDoc'));
     return '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
       '<style>body{font-family:"Cairo","Noto Kufi Arabic",Tahoma,sans-serif;line-height:1.95;padding:18px;max-width:760px;margin:auto;color:#15161a;background:#fff}' +
       'h1{font-size:20px;margin:0 0 14px}img,table{max-width:100%}details{margin:8px 0}summary{font-weight:bold}' +
-      '.keroReadActs,.keroReadTop{display:none}html,body{height:auto;min-height:0}@page{margin:10mm}' + REVDOC_CSS + '</style></head><body><h1>' + esc(title) + '</h1>' +
+      '.keroReadActs,.keroReadTop{display:none}html,body{height:auto;min-height:0}@page{margin:10mm}' + REVDOC_CSS + '</style></head><body>' + (own ? '' : '<h1>' + esc(title) + '</h1>') +
       cleanArt(art) + '</body></html>';
   }
   function saveFile(name, html) {
