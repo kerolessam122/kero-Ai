@@ -12218,6 +12218,8 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     var junk = c.querySelectorAll('button,.revDocBtns,.revExamBtn,.revShot,.revForms,.revFormCard,input,textarea,select,script,[role="button"]');
     for (var i = 0; i < junk.length; i++) { if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]); }
     // the saved file ends at the Kero AI footer line: drop everything after the summary card
+    var sm = c.querySelectorAll('details > summary');
+    for (var q = 0; q < sm.length; q++) { var dd = sm[q].parentNode; sm[q].parentNode.removeChild(sm[q]); dd.setAttribute('open', ''); }
     var doc = c.querySelector('.revDoc');
     if (doc) {
       var n = doc;
@@ -12232,6 +12234,7 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     var t = o.querySelector('.keroReadT');
     var art = o.querySelector('.keroReadArt');
     var title = (t && t.textContent || 'الدرس').trim();
+    if (art && !art.querySelector('.keroAdminSum') && art.querySelector('.revDoc')) title = title.replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, '').trim() || title;
     return '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
       '<style>body{font-family:"Cairo","Noto Kufi Arabic",Tahoma,sans-serif;line-height:1.95;padding:18px;max-width:760px;margin:auto;color:#15161a;background:#fff}' +
