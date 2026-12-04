@@ -12185,6 +12185,15 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     var c = art.cloneNode(true);
     var junk = c.querySelectorAll('button,.revDocBtns,.revExamBtn,.revShot,.revForms,.revFormCard,input,textarea,select,script,[role="button"]');
     for (var i = 0; i < junk.length; i++) { if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]); }
+    // the saved file ends at the Kero AI footer line: drop everything after the summary card
+    var doc = c.querySelector('.revDoc');
+    if (doc) {
+      var n = doc;
+      while (n && n !== c) {
+        while (n.nextSibling) n.parentNode.removeChild(n.nextSibling);
+        n = n.parentNode;
+      }
+    }
     return c.innerHTML;
   }
   function lessonDoc(o) {
