@@ -11035,8 +11035,15 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     }
     return b;
   }
+  // build 111: the pill's visibility now has ONE owner. paintPill() used to write
+  // display itself while the page-chrome sync() wrote it again every 300ms, so on any page
+  // that has its own «→ رجوع» the two loops fought each other and the pill flashed on and
+  // off (reported 4 Dec, 2:17 AM: «بيظهر ويختفي»). paintPill only hands the shared sync the
+  // history state and lets it paint.
+  window.__KERO_PILL_CAN = function () { return HIST.length > 0; };
   function paintPill() {
     var b = backPill();
+    if (window.__KERO_PILL_SYNC) { try { window.__KERO_PILL_SYNC(); return; } catch (e) {} }
     b.style.display = HIST.length > 0 ? 'block' : 'none';
   }
 
@@ -11977,9 +11984,14 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     if (pb && r && pb.style.display !== 'none') { pb.setAttribute('data-q86', '1'); pb.style.display = 'none'; }
     else if (pb && pb.getAttribute('data-q86') === '1' && !r) { pb.style.display = 'block'; pb.removeAttribute('data-q86'); }
     if (pill) {
-      var hide = r || overlayOpen() || pageBackVisible();
-      if (hide) { if (pill.style.display !== 'none') { pill.setAttribute('data-q86', '1'); pill.style.display = 'none'; } }
-      else if (pill.getAttribute('data-q86') === '1') { pill.style.display = 'block'; pill.removeAttribute('data-q86'); }
+      // build 111: one deterministic rule for every pass, so nothing else can re-show the pill
+      // on a page that already carries its own back control (that fight was the flashing).
+      var canBack = false;
+      try { canBack = !!(window.__KERO_PILL_CAN && window.__KERO_PILL_CAN()); } catch (e) {}
+      var hide = !canBack || r || overlayOpen() || pageBackVisible() || document.body.classList.contains('keroHome');
+      var want = hide ? 'none' : 'block';
+      if (pill.style.display !== want) pill.style.display = want;
+      if (hide) pill.setAttribute('data-q86', '1'); else pill.removeAttribute('data-q86');
     }
     var lib = q('lib');
     var libOn = !!lib && !lib.classList.contains('hidden') && lib.style.display !== 'none';
@@ -12001,6 +12013,9 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
       pb.parentNode.insertBefore(pb, pb.parentNode.firstElementChild);
     }
   }
+
+  // build 111: hand the shared painter to the drawer/history module (see paintPill above).
+  try { window.__KERO_PILL_SYNC = sync; } catch (e) {}
 
   // خطة النهاردة arrives 3-4s late; reserve its space so the home page does not jump
   function planSkel() {
