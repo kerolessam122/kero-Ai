@@ -12179,6 +12179,14 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     '.keroChalNote{border:1px solid #6b5320;background:rgba(240,178,50,.08);border-radius:12px;padding:10px;margin:10px 0;font-size:13px;color:#f0b232;line-height:1.9}';
   // ---------- a lesson you can keep: print/save as PDF, or download an .html copy ----------
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  // the saved file keeps only the lesson content: no buttons, action rows or inputs from the live page
+  function cleanArt(art) {
+    if (!art) return '';
+    var c = art.cloneNode(true);
+    var junk = c.querySelectorAll('button,.revDocBtns,.revExamBtn,.revShot,.revForms,.revFormCard,input,textarea,select,script,[role="button"]');
+    for (var i = 0; i < junk.length; i++) { if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]); }
+    return c.innerHTML;
+  }
   function lessonDoc(o) {
     var t = o.querySelector('.keroReadT');
     var art = o.querySelector('.keroReadArt');
@@ -12187,8 +12195,8 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
       '<style>body{font-family:"Cairo","Noto Kufi Arabic",Tahoma,sans-serif;line-height:1.95;padding:18px;max-width:760px;margin:auto;color:#15161a;background:#fff}' +
       'h1{font-size:20px;margin:0 0 14px}img,table{max-width:100%}details{margin:8px 0}summary{font-weight:bold}' +
-      '.keroReadActs,.keroReadTop{display:none}</style></head><body><h1>' + esc(title) + '</h1>' +
-      (art ? art.innerHTML : '') + '</body></html>';
+      '.keroReadActs,.keroReadTop{display:none}html,body{height:auto;min-height:0}@page{margin:12mm}</style></head><body><h1>' + esc(title) + '</h1>' +
+      cleanArt(art) + '</body></html>';
   }
   function saveFile(name, html) {
     try {
