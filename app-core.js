@@ -12212,6 +12212,8 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
   // the saved file keeps only the lesson content: no buttons, action rows or inputs from the live page
   function cleanArt(art) {
     if (!art) return '';
+    // only the site's own summary card is cleaned; a lesson that shows an admin-uploaded summary is saved exactly as before
+    if (art.querySelector('.keroAdminSum') || !art.querySelector('.revDoc')) return art.innerHTML;
     var c = art.cloneNode(true);
     var junk = c.querySelectorAll('button,.revDocBtns,.revExamBtn,.revShot,.revForms,.revFormCard,input,textarea,select,script,[role="button"]');
     for (var i = 0; i < junk.length; i++) { if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]); }
