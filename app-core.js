@@ -447,10 +447,37 @@ function buildTableSVG(tb) {
   var H = y + 8;
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" direction="rtl">' + s + '</svg>';
 }
+
+// Arabic explanation under each summary block (foreign-language subjects: Italian, German, French, English).
+// Data: lesson.sumAr[i] matches lesson.sum[i]. Rendered small and in gold so the foreign text stays the star.
+function arExplNode(txt) {
+  var d = document.createElement('div');
+  d.className = 'arExpl';
+  d.setAttribute('dir', 'rtl');
+  d.style.cssText = 'direction:rtl;text-align:right;font-size:.87em;line-height:1.8;color:#f2c46b;' +
+    'background:rgba(240,180,41,.09);border:1px solid rgba(240,180,41,.22);border-radius:9px;' +
+    'padding:7px 10px;margin:9px 0 1px;font-weight:400';
+  d.textContent = txt;
+  return d;
+}
+function subjHasAr(subj){ try{ var L=(window.__KB&&__KB.REV&&__KB.REV[subj]&&__KB.REV[subj].lessons)||[]; for(var i=0;i<L.length;i++){ if(L[i]&&L[i].sumAr&&L[i].sumAr.length) return true; } }catch(e){} return false; }
+function bidiSpan(t, subj) { if(!(subj && subjHasAr(subj))) return document.createTextNode(t); var s = document.createElement('span'); s.setAttribute('dir', 'auto'); s.textContent = t; return s; }
+function sumBlockNode(x, ar) {
+  if (!ar) { var li0 = document.createElement('li'); li0.textContent = x; return li0; }
+  var li2 = document.createElement('li');
+  var tx = document.createElement('div');
+  tx.className = 'sumTx'; tx.setAttribute('dir', 'auto'); tx.style.textAlign = 'start';
+  tx.textContent = x;
+  li2.appendChild(tx);
+  li2.appendChild(arExplNode(String(ar)));
+  return li2;
+}
 function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
 function lessonDetails(subj, li, withShot) {
   var d = el('details', 'rev');
-  var s = el('summary'); s.textContent = li.t; d.appendChild(s);
+  var s = el('summary');
+  if (li.sumAr && li.sumAr.length) { s.setAttribute('dir', 'auto'); s.style.textAlign = 'start'; }
+  s.textContent = li.t; d.appendChild(s);
   var b = el('div', 'revBody');
   var key = subj + '|' + li.t;
   if (withShot) {
@@ -481,13 +508,15 @@ function lessonDetails(subj, li, withShot) {
       doc.innerHTML = '<div class="rdTop"></div>' +
         '<div class="rdBrand">Kero AI</div>' +
         '<div class="rdSub">' + svgEsc(subj) + (fid === 'text' ? ' — ملخص مراجعة' : ' — ملخص بصري') + '</div>' +
-        '<div class="rdTitle">' + svgEsc(li.t) + '</div>' +
+        '<div class="rdTitle"' + ((li.sumAr && li.sumAr.length) ? ' dir="auto"' : '') + '>' + svgEsc(li.t) + '</div>' +
         '<div class="rdBody"></div>' +
         '<div class="rdFoot">Kero AI — كيرو للمذاكرة</div><div class="rdBar"></div>';
       var body = doc.querySelector('.rdBody');
       if (fid === 'text') {
         var ul = document.createElement('ul');
-        (li.sum || []).forEach(function (x) { var li2 = document.createElement('li'); li2.textContent = x; ul.appendChild(li2); });
+        (li.sum || []).forEach(function (x, xi) {
+          ul.appendChild(sumBlockNode(x, (li.sumAr && li.sumAr[xi]) ? li.sumAr[xi] : ''));
+        });
         body.appendChild(ul);
       } else {
         body.innerHTML = '<div class="revScroll">' + (fid === 'map' ? buildMapSVG(mp) : (fid === 'table' ? buildTableSVG(tb) : buildFlowSVG(fl))) + '</div>';
@@ -512,7 +541,9 @@ function lessonDetails(subj, li, withShot) {
     b.appendChild(pick); b.appendChild(out);
   } else if (li.sum && li.sum.length) {
     var ul2 = document.createElement('ul');
-    li.sum.forEach(function (x) { var li3 = document.createElement('li'); li3.textContent = x; ul2.appendChild(li3); });
+    li.sum.forEach(function (x, xi) {
+      ul2.appendChild(sumBlockNode(x, (li.sumAr && li.sumAr[xi]) ? li.sumAr[xi] : ''));
+    });
     b.appendChild(ul2);
   }
   var QR2 = (typeof REVQ !== 'undefined') ? REVQ[subj] : null;
@@ -616,7 +647,7 @@ function renderRevLib() {
   box.appendChild(el('p', 'revNote', 'اختار الوحدة:'));
   unitListOf(state.subject).forEach(function (u) {
     var btn = el('button', 'revExamBtn'); btn.type = 'button';
-    btn.appendChild(document.createTextNode(unitBtnLabel(u, unitLessons(state.subject, u))));
+    btn.appendChild(bidiSpan(unitBtnLabel(u, unitLessons(state.subject, u)), state.subject));
     btn.onclick = function () { renderUnitSums(state.subject, u); };
     box.appendChild(btn);
   });
@@ -629,7 +660,7 @@ function renderUnitSums(subj, u) {
   back.appendChild(document.createTextNode('🔙 رجوع لقائمة الوحدات'));
   back.onclick = function () { renderRevLib(); };
   box.appendChild(back);
-  box.appendChild(el('h4', 'revH', '📂 ' + u));
+  var h4u = el('h4', 'revH'); h4u.appendChild(bidiSpan('📂 ' + u, state.subject)); box.appendChild(h4u);
   var uq = unitMixedQs(subj, u, true);
   if (uq.length) {
     var ub = el('button', 'revExamBtn'); ub.type = 'button';
@@ -643,7 +674,7 @@ function renderUnitSums(subj, u) {
   box.appendChild(el('p', 'revNote', 'اختار الدرس اللي عايز تراجعه:'));
   unitLessons(subj, u).forEach(function (li) {
     var btn = el('button', 'revExamBtn'); btn.type = 'button';
-    btn.appendChild(document.createTextNode('📖 ' + li.t));
+    btn.appendChild(bidiSpan('📖 ' + li.t, state.subject));
     btn.onclick = function () { openRevLesson(subj, li); };
     box.appendChild(btn);
     // امتحانات الدرس تحت الدرس نفسه
@@ -1108,55 +1139,87 @@ function kmDraw(ctx, pp, rx, y, LH, font) {
 }
 function summaryCanvas(subj, lesson) {
   var W = 1080, PAD = 64, maxW = W - PAD * 2;
+  var IT_FONT = '34px Tahoma, Arial, sans-serif';
+  var AR_FONT = '26px Tahoma, Arial, sans-serif';
+  var AR_LH = 41, AR_COLOR = '#f2c46b';
   var mc = document.createElement('canvas').getContext('2d');
-  mc.font = '34px Tahoma, Arial, sans-serif';
-  var blocks = [];
-  (lesson.sum || []).forEach(function (b) {
-    wrapLines(mc, '• ' + b, maxW).forEach(function (l) { blocks.push(l); });
-    blocks.push('');
+  var hasAr = !!(lesson.sumAr && lesson.sumAr.length);
+  // كل بلوك: سطور النص الأجنبي + سطور الشرح العربي اللي تحته
+  var groups = [];
+  (lesson.sum || []).forEach(function (b, bi) {
+    var g = { it: [], itH: [], ar: [] };
+    mc.font = IT_FONT;
+    wrapLines(mc, b, maxW - 30).forEach(function (l) {
+      var p = kmParse(l), math = kmHasBlock(p);
+      g.it.push({ t: l, p: p, math: math });
+      g.itH.push(math ? 100 : 56);
+    });
+    var a = hasAr ? (lesson.sumAr[bi] || '') : '';
+    if (a) { mc.font = AR_FONT; wrapLines(mc, String(a), maxW - 56).forEach(function (l) { g.ar.push(l); }); }
+    groups.push(g);
   });
-  var parsed = blocks.map(function (l) { return l ? kmParse(l) : null; });
-  var heights = blocks.map(function (l, i) { return (l && kmHasBlock(parsed[i])) ? 100 : 56; });
+  function gh(g) { var h = 0; g.itH.forEach(function (x) { h += x; }); if (g.ar.length) h += 24 + g.ar.length * AR_LH; return h; }
   var head = 250, foot = 110;
-  var totH = 0; heights.forEach(function (h) { totH += h; });
-  var H = head + totH + foot;
+  var totH = 0;
+  groups.forEach(function (g, i) { totH += gh(g) + (i ? 18 : 0); });
+  var H = head + totH + foot + 14;
   var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
   var x = c.getContext('2d'); x.scale(2, 2);
-  var g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#171216'); g.addColorStop(1, '#241b1e');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  var g0 = x.createLinearGradient(0, 0, 0, H);
+  g0.addColorStop(0, '#171216'); g0.addColorStop(1, '#241b1e');
+  x.fillStyle = g0; x.fillRect(0, 0, W, H);
   var rg = x.createRadialGradient(W, 0, 10, W, 0, W * 0.9); rg.addColorStop(0, 'rgba(90,24,30,0.9)'); rg.addColorStop(1, 'rgba(90,24,30,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H * 0.6);
   var tg = x.createLinearGradient(0, 0, W, 0); tg.addColorStop(0, '#f0b429'); tg.addColorStop(1, '#e5484d'); x.fillStyle = tg; x.fillRect(0, 0, W, 12);
-  x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top';
+  x.textBaseline = 'top';
+  x.direction = 'rtl'; x.textAlign = 'right';
   x.fillStyle = '#e5484d'; x.font = 'bold 58px Tahoma, Arial, sans-serif';
   x.fillText('Kero AI', W - PAD, 42);
   x.fillStyle = '#b3a1a3'; x.font = '30px Tahoma, Arial, sans-serif';
   x.fillText(subj + ' — ملخص مراجعة', W - PAD, 122);
+  // العنوان: النص الأجنبي بيتكتب LTR عشان علامات الترقيم تطلع في مكانها الصح
   x.fillStyle = '#f7f0f0'; x.font = 'bold 40px Tahoma, Arial, sans-serif';
+  x.direction = hasAr ? 'ltr' : 'rtl';
   var titleLines = wrapLines(x, lesson.t, maxW);
   var y = 168;
-  x.font = 'bold 40px Tahoma, Arial, sans-serif';
   titleLines.forEach(function (l) { x.fillText(l, W - PAD, y); y += 54; });
+  x.direction = 'rtl';
   x.fillStyle = 'rgba(240,180,41,0.45)'; x.fillRect(PAD, head - 24, W - PAD * 2, 2);
-  (function () {
-    var yy = head, gi = 0, st = -1, y0 = 0;
-    for (var bi = 0; bi <= blocks.length; bi++) {
-      var has = bi < blocks.length && blocks[bi];
-      if (has && st < 0) { st = bi; y0 = yy; }
-      if (!has && st >= 0) {
-        var gh = yy - y0 - 4;
-        x.fillStyle = 'rgba(255,255,255,0.06)';
-        x.beginPath(); if (x.roundRect) x.roundRect(PAD - 22, y0 - 6, W - PAD * 2 + 44, gh + 10, 22); else x.rect(PAD - 22, y0 - 6, W - PAD * 2 + 44, gh + 10); x.fill();
-        x.fillStyle = (gi % 2 === 0) ? '#e5484d' : '#f0b429';
-        x.fillRect(W - PAD + 14, y0 - 6, 8, gh + 10);
-        gi++; st = -1;
-      }
-      if (bi < blocks.length) yy += heights[bi];
+  var yb = head, gi = 0;
+  groups.forEach(function (g) {
+    var hh = gh(g);
+    x.fillStyle = 'rgba(255,255,255,0.06)';
+    x.beginPath(); if (x.roundRect) x.roundRect(PAD - 22, yb - 8, W - PAD * 2 + 44, hh + 24, 22); else x.rect(PAD - 22, yb - 8, W - PAD * 2 + 44, hh + 24); x.fill();
+    x.fillStyle = (gi % 2 === 0) ? '#e5484d' : '#f0b429';
+    x.fillRect(W - PAD + 14, yb - 8, 8, hh + 24);
+    gi++;
+    var yy = yb;
+    if (hasAr) {
+      // النص الأجنبي: اتجاه LTR ومحاذاة يمين، ونقطة في الهامش اليمين
+      x.direction = 'ltr'; x.textAlign = 'right';
+      x.font = IT_FONT; x.fillStyle = '#f0e9e9';
+      g.it.forEach(function (ln, i) {
+        if (i === 0) { x.fillStyle = (gi % 2 === 0) ? '#e5484d' : '#f0b429'; x.beginPath(); x.arc(W - PAD + 1, yy + 22, 5, 0, Math.PI * 2); x.fill(); x.fillStyle = '#f0e9e9'; }
+        x.fillText(ln.t, W - PAD - 20, yy + (ln.math ? 22 : 10));
+        yy += g.itH[i];
+      });
+    } else {
+      x.direction = 'rtl'; x.textAlign = 'right';
+      x.font = IT_FONT; x.fillStyle = '#f0e9e9';
+      g.it.forEach(function (ln, i) { kmDraw(x, ln.p, W - PAD, yy, g.itH[i], IT_FONT); yy += g.itH[i]; });
     }
-  })();
-  x.font = '34px Tahoma, Arial, sans-serif'; x.fillStyle = '#f0e9e9';
-  y = head;
-  blocks.forEach(function (l, i) { if (l) kmDraw(x, parsed[i], W - PAD, y, heights[i], '34px Tahoma, Arial, sans-serif'); y += heights[i]; });
+    if (g.ar.length) {
+      yy += 8;
+      var arTop = yy - 4, arBot = yy + g.ar.length * AR_LH + 2;
+      x.direction = 'rtl'; x.textAlign = 'right';
+      x.fillStyle = 'rgba(240,180,41,0.55)';
+      x.fillRect(W - PAD - 6, arTop, 3, arBot - arTop);
+      x.fillStyle = AR_COLOR; x.font = AR_FONT;
+      g.ar.forEach(function (l) { x.fillText(l, W - PAD - 20, yy); yy += AR_LH; });
+      x.font = IT_FONT;
+    }
+    yb += hh + 24;
+  });
+  x.direction = 'rtl'; x.textAlign = 'right';
   x.fillStyle = '#f0b429'; x.fillRect(0, H - 6, W, 6);
   x.fillStyle = '#b3a1a3'; x.font = '28px Tahoma, Arial, sans-serif';
   x.fillText('Kero AI — كيرو للمذاكرة', W - PAD, H - foot + 30);
@@ -10591,7 +10654,9 @@ try { keroMigrateHistory(); } catch (e) {}
     var top = document.createElement('div'); top.className = 'keroReadTop';
     var back = document.createElement('button'); back.type = 'button'; back.textContent = '→ رجوع';
     back.onclick = closeRead;
-    var h = document.createElement('div'); h.className = 'keroReadT'; h.textContent = title;
+    var h = document.createElement('div'); h.className = 'keroReadT';
+    if (typeof state !== 'undefined' && state && subjHasAr(state.subject)) { h.setAttribute('dir', 'auto'); h.style.textAlign = 'start'; }
+    h.textContent = title;
     top.appendChild(back); top.appendChild(h);
     var art = document.createElement('article'); art.className = 'keroReadArt';
     if (node) art.appendChild(node);
