@@ -15796,10 +15796,31 @@ window.__KERO_CORE = {"REV": REV,"REVMAP": REVMAP,"REVTABLE": REVTABLE,"REVFLOW"
       }
     } catch (e) {}
     cur = reached; curSig = rootSig();
-    if (!same(reached, scr)) {
-      try { var st = history.state || {}; history.replaceState({ kn: 1, i: idx, s: reached, pr: st.pr }, '', urlFor(reached)); } catch (e) {}
-    }
+    fixState();
     save();
+    setTimeout(function () { replaying = false; curSig = rootSig(); }, 350);
+  }
+  // keep the current history entry describing what is really on screen
+  function fixState() {
+    try {
+      var st = history.state;
+      if (st && st.kn && !st.ov && !same(st.s, cur)) history.replaceState({ kn: 1, i: idx, s: cur, pr: st.pr }, '', urlFor(cur));
+    } catch (e) {}
+  }
+  // after a refresh the unit list may still be loading: keep trying the missing unit/lesson click for a few seconds
+  function advance(scr) {
+    if (!same(cur.r, scr.r)) return;
+    replaying = true;
+    try {
+      var p = scr.p || [];
+      for (var i = (cur.p || []).length; i < p.length; i++) {
+        var sc = q(p[i].s); if (!sc) break;
+        var b = findIn(sc, p[i].t); if (!b) break;
+        b.click();
+        cur = { r: scr.r, p: p.slice(0, i + 1) };
+      }
+    } catch (e) {}
+    curSig = rootSig(); fixState(); save();
     setTimeout(function () { replaying = false; curSig = rootSig(); }, 350);
   }
 
@@ -15938,8 +15959,14 @@ window.__KERO_CORE = {"REV": REV,"REVMAP": REVMAP,"REVTABLE": REVTABLE,"REVFLOW"
           chain.forEach(function (c, n) { idx++; history.pushState({ kn: 1, i: idx, s: c, pr: n === 0 }, '', urlFor(c)); });
         } catch (e) {}
       }
+      var idx0 = idx;
       replay(scr);
       ready = true;
+      var again = 0, rv = setInterval(function () {
+        again++;
+        if (same(cur, scr) || idx !== idx0 || again > 12) { clearInterval(rv); return; }
+        if (!replaying) advance(scr);
+      }, 600);
     }, 200);
     setInterval(function () { overlaySync(); labels(); }, 250);
   }
