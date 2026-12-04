@@ -1114,8 +1114,8 @@ function summaryCanvas(subj, lesson) {
   var head = 250, foot = 110;
   var totH = 0; heights.forEach(function (h) { totH += h; });
   var H = head + totH + foot;
-  var c = document.createElement('canvas'); c.width = W; c.height = H;
-  var x = c.getContext('2d');
+  var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+  var x = c.getContext('2d'); x.scale(2, 2);
   var g = x.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#131013'); g.addColorStop(1, '#211b1c');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -1273,8 +1273,8 @@ function visualCanvas(subj, title, svgEl, cb) {
     var PAD = 40, head = 190, foot = 90;
     var sw = 1640 - PAD * 2, sh = Math.round(sw * vb.height / vb.width);
     var W = 1640, H = head + sh + foot;
-    var c = document.createElement('canvas'); c.width = W; c.height = H;
-    var x = c.getContext('2d');
+    var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+    var x = c.getContext('2d'); x.scale(2, 2);
     var g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#131013'); g.addColorStop(1, '#211b1c');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
