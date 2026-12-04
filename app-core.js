@@ -15620,3 +15620,330 @@ window.__KERO_APPLY = function (s, j) {
 
 window.__KERO_CORE = {"REV": REV,"REVMAP": REVMAP,"REVTABLE": REVTABLE,"REVFLOW": REVFLOW,"REVQ": REVQ,"NAR1": NAR1,"NAR1Q": NAR1Q,"NAR1MAP": NAR1MAP,"NAR1FLOW": NAR1FLOW,"NAR2": NAR2,"NAR2Q": NAR2Q,"NAR2MAP": NAR2MAP,"NAR3": NAR3,"NAR3Q": NAR3Q,"NAR3TAB": NAR3TAB,"NAR4": NAR4,"NAR4Q": NAR4Q,"NAR4TAB": NAR4TAB,"NAR5": NAR5,"NAR5Q": NAR5Q,"NAR5TAB": NAR5TAB,"NHI1": NHI1,"NHI1Q": NHI1Q,"NHI1MAP": NHI1MAP,"NHI2": NHI2,"NHI2Q": NHI2Q,"NHI2MAP": NHI2MAP,"NHI3": NHI3,"NHI3Q": NHI3Q,"NHI3FLOW": NHI3FLOW,"NHI4": NHI4,"NHI4Q": NHI4Q,"NHI4FLOW": NHI4FLOW,"NHI5": NHI5,"NHI5Q": NHI5Q,"NHI5FLOW": NHI5FLOW,"NHI5MAP": NHI5MAP,"NPR2": NPR2,"NPR2Q": NPR2Q,"NPR2TAB": NPR2TAB,"NPR3": NPR3,"NPR3Q": NPR3Q,"NPR4": NPR4,"NPR4Q": NPR4Q,"NEN1": NEN1,"NEN1Q": NEN1Q,"NEN2": NEN2,"NEN2Q": NEN2Q,"NPHX": NPHX,"svgEsc": svgEsc,"wrapChars": wrapChars,"buildMapSVG": buildMapSVG,"buildTableSVG": buildTableSVG,"el": el,"lessonDetails": lessonDetails,"bottomRevNote": bottomRevNote,"unitListOf": unitListOf,"unitLessons": unitLessons,"drawQs": drawQs,"lessonDraw": lessonDraw,"unitMixedQs": unitMixedQs,"unitEssays": unitEssays,"addUnitEssayBtn": addUnitEssayBtn,"renderRevLib": renderRevLib,"renderUnitSums": renderUnitSums,"openRevLesson": openRevLesson,"renderRevQuiz": renderRevQuiz,"renderQuizUnits": renderQuizUnits,"renderUnitQuiz": renderUnitQuiz,"normAr": normAr,"startEssay": startEssay,"startExam": startExam,"wrapLines": wrapLines,"summaryCanvas": summaryCanvas,"shotSummary": shotSummary,"shotSummaryPdf": shotSummaryPdf,"dlData": dlData,"canvasToPdf": canvasToPdf,"visualCanvas": visualCanvas,"shotMap": shotMap,"shotMapPdf": shotMapPdf,"buildFlowSVG": buildFlowSVG,"revFormThumb": revFormThumb,"origLib": origLib,"origQuiz": origQuiz,"NPHYS": NPHYS,"NPHYSQ": NPHYSQ,"REVES": REVES,"UNITSPEC": UNITSPEC,"NAR": NAR,"NARQ": NARQ,"NPR": NPR,"NPRQ": NPRQ,"KB": KB,"_kbQ": _kbQ,"REVX": REVX,"KBES": KBES,"ADDQ": ADDQ,"ADDE": ADDE};
 })();
+
+/* build 112: real back navigation. Every screen the student reaches (home, a page, a unit list, a unit, the chat)
+   is one browser-history entry, so the on-screen «رجوع» buttons AND the phone's back gesture go to the page the
+   student was actually on, one step at a time, instead of always jumping to the home page. A refresh reopens the
+   same screen. Home is the first entry, so back from home leaves the site normally (nothing traps the student).
+   Each entry carries a tiny screen record {r: how the root page was opened, p: the unit/lesson clicks inside it};
+   going back replays that record from home. Anything that cannot be replayed stops at the deepest screen that
+   could (never a blank page). Open dialogs (exam, reader, pickers, the side menu) count as their own entry, so
+   back closes the dialog first. */
+(function () {
+  if (typeof document === 'undefined' || typeof history === 'undefined' || !history.pushState) return;
+  if (window.__KERO_BACKNAV) return;
+
+  var HOME = { r: { t: 'home' }, p: [] };
+  var CHAT = { r: { t: 'chat' }, p: [] };
+  var PAGES = ['sums', 'quiz', 'acct', 'examsCard', 'myExamsCard', 'booksCard', 'mistakesCard', 'evalCard', 'suggCard', 'notesCard', 'boardCard', 'dashCard', 'bkOnlyCard'];
+  var OVS = ['examOv', 'keroRead', 'sheetWrap', 'keroHistOv', 'keroSuggOv', 'keroPromoOv', 'keroDailyOv', 'keroDlSheet'];
+  var SCOPES = ['sums', 'revQuizWrap'];
+
+  var cur = HOME, curSig = 'home', idx = 0;
+  var replaying = false, skipPop = 0, ovMarker = false, ready = false;
+
+  function q(id) { return document.getElementById(id); }
+  function vis(e) {
+    if (!e) return false;
+    try { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; } catch (x) { return false; }
+  }
+  function gated() { try { return document.documentElement.classList.contains('keroGate'); } catch (e) { return false; } }
+  function isHome(s) { return !s || !s.r || s.r.t === 'home'; }
+  function same(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } }
+  function urlFor(scr) { return location.pathname + location.search + (scr && scr.r && scr.r.t === 'chat' ? '#chat' : ''); }
+  function save() { try { sessionStorage.setItem('keroNavScr', JSON.stringify(cur)); } catch (e) {} }
+
+  // which page is showing right now
+  function rootSig() {
+    if (location.hash === '#chat' && vis(q('chatView'))) return 'chat';
+    if (vis(q('keroTimerPage'))) return 'timer';
+    for (var i = 0; i < PAGES.length; i++) {
+      var e = q(PAGES[i]);
+      if (e && !e.classList.contains('hidden') && vis(e)) return PAGES[i];
+    }
+    if (document.body.classList.contains('keroHome')) return 'home';
+    if (vis(q('lib'))) return 'lib';
+    return 'home';
+  }
+
+  // the unit/lesson level inside #sums or the quiz list
+  function levelSig(scope) {
+    if (!scope) return '';
+    var b = scope.querySelector('button.revExamBtn'), h = scope.querySelector('h4.revH');
+    var bt = b && /^\s*🔙/.test(b.textContent) ? b.textContent.trim() : '';
+    return bt + '|' + (h ? h.textContent.trim() : '');
+  }
+  function scopeOf(el) {
+    for (var i = 0; i < SCOPES.length; i++) { var s = q(SCOPES[i]); if (s && s.contains(el)) return s; }
+    return null;
+  }
+
+  // ---------- history ----------
+  function mkState(scr, extra) {
+    var s = { kn: 1, i: idx, s: scr, pr: isHome(history.state && history.state.s) };
+    if (extra) for (var k in extra) s[k] = extra[k];
+    return s;
+  }
+  function commit(scr, replace) {
+    if (replaying || same(scr, cur)) return;
+    var prevHome = isHome(cur);
+    if (replace) {
+      cur = scr;
+      var old = history.state || {};
+      history.replaceState({ kn: 1, i: idx, s: scr, pr: old.pr === undefined ? prevHome : old.pr }, '', urlFor(scr));
+    } else {
+      idx++; cur = scr;
+      history.pushState({ kn: 1, i: idx, s: scr, pr: prevHome }, '', urlFor(scr));
+    }
+    curSig = rootSig();
+    save();
+  }
+
+  // ---------- dialogs ----------
+  function openOverlay() {
+    for (var i = 0; i < OVS.length; i++) { var e = q(OVS[i]); if (e && document.body.contains(e)) return { el: e, id: OVS[i] }; }
+    var dr = q('keroDrawer');
+    if (dr && !dr.classList.contains('off') && vis(dr)) return { el: dr, id: 'keroDrawer' };
+    return null;
+  }
+  function closeOverlay(o) {
+    if (!o || !o.el) return;
+    try {
+      if (o.id === 'keroDrawer') { var sc = q('keroScrim'); if (sc) sc.click(); else { o.el.classList.add('off'); } return; }
+      var bs = o.el.querySelectorAll('button,a,[role=button]');
+      for (var i = 0; i < bs.length; i++) {
+        if (/✕|×|✖|إغلاق|اقفل|رجوع|^\s*x\s*$/i.test(bs[i].textContent || '') || /exX|close/i.test(bs[i].className || '')) { bs[i].click(); break; }
+      }
+      if (document.body.contains(o.el)) o.el.remove();
+    } catch (e) { try { o.el.remove(); } catch (e2) {} }
+  }
+  function overlaySync() {
+    if (replaying || gated()) return;
+    var o = openOverlay();
+    if (o && !ovMarker) {
+      ovMarker = true;
+      idx++;
+      history.pushState({ kn: 1, i: idx, s: cur, pr: isHome(cur), ov: 1 }, '', urlFor(cur));
+    } else if (!o && ovMarker) {
+      ovMarker = false;
+      if (history.state && history.state.ov) { skipPop++; history.back(); }
+    }
+  }
+
+  // ---------- replay ----------
+  function goHome() {
+    try { if (location.hash === '#chat') { history.replaceState(history.state, '', location.pathname + location.search); if (typeof window.route === 'function') window.route(); } } catch (e) {}
+    try { var dr = q('keroDrawer'); if (dr && !dr.classList.contains('off') && vis(dr)) { var sc = q('keroScrim'); if (sc) sc.click(); } } catch (e) {}
+    try { if (window.__KERO_NAV && window.__KERO_NAV.closeTimer) window.__KERO_NAV.closeTimer(); } catch (e) {}
+    try { if (window.__KERO_PAGES && window.__KERO_PAGES.show) window.__KERO_PAGES.show('lib'); } catch (e) {}
+    try { if (window.__KERO_NAV && window.__KERO_NAV.home) window.__KERO_NAV.home(true); } catch (e) {}
+  }
+  function findIn(scope, txt) {
+    var bs = scope.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) if ((bs[i].textContent || '').trim() === txt) return bs[i];
+    return null;
+  }
+  // opening Summaries/Questions again must show the unit list, not the unit the student left half-open
+  function resetScopes() {
+    for (var k = 0; k < SCOPES.length; k++) {
+      for (var n = 0; n < 5; n++) {
+        var sc = q(SCOPES[k]); if (!sc) break;
+        var bs = sc.querySelectorAll('button.revExamBtn'), hit = null;
+        for (var i = 0; i < bs.length; i++) if (/^\s*🔙/.test(bs[i].textContent || '')) { hit = bs[i]; break; }
+        if (!hit) break;
+        hit.click();
+      }
+    }
+  }
+  function openRoot(r) {
+    if (!r || r.t === 'home') return true;
+    if (r.t === 'chat') {
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#chat'); if (typeof window.route === 'function') window.route(); } catch (e) {}
+      return true;
+    }
+    if (r.t === 'id') { var b = q(r.v); if (!b) return false; b.click(); return true; }
+    if (r.t === 'dr') {
+      var d = q('keroDrawer'); if (!d) return false;
+      var bs = d.querySelectorAll('button.dr');
+      for (var i = 0; i < bs.length; i++) if ((bs[i].textContent || '').trim().replace(/\s+/g, ' ') === r.v) { bs[i].click(); return true; }
+      return false;
+    }
+    if (r.t === 'sig') {
+      if ((r.v === 'sums' || r.v === 'quiz' || r.v === 'lib') && typeof window.tab === 'function') { window.tab(r.v); return true; }
+      return false;
+    }
+    return false;
+  }
+  function replay(scr) {
+    replaying = true;
+    var reached = HOME;
+    try {
+      var o = openOverlay();
+      if (o && o.id !== 'keroDrawer') closeOverlay(o);
+      goHome();
+      if (!isHome(scr)) {
+        if (openRoot(scr.r)) {
+          resetScopes();
+          reached = { r: scr.r, p: [] };
+          var p = scr.p || [];
+          for (var i = 0; i < p.length; i++) {
+            var sc = q(p[i].s); if (!sc) break;
+            var b = findIn(sc, p[i].t); if (!b) break;
+            b.click();
+            reached = { r: scr.r, p: p.slice(0, i + 1) };
+          }
+        }
+      }
+    } catch (e) {}
+    cur = reached; curSig = rootSig();
+    if (!same(reached, scr)) {
+      try { var st = history.state || {}; history.replaceState({ kn: 1, i: idx, s: reached, pr: st.pr }, '', urlFor(reached)); } catch (e) {}
+    }
+    save();
+    setTimeout(function () { replaying = false; curSig = rootSig(); }, 350);
+  }
+
+  // ---------- events ----------
+  function recipeOf(t) {
+    var d = t.closest ? t.closest('#keroDrawer button.dr') : null;
+    if (d) return { t: 'dr', v: (d.textContent || '').trim().replace(/\s+/g, ' ') };
+    if (t.id) return { t: 'id', v: t.id };
+    return null;
+  }
+  function isBack(t) {
+    var s = (t.textContent || '');
+    return /رجوع/.test(s) && !/رجوع للوضع/.test(s) && !(t.closest && t.closest('.dashBack'));
+  }
+
+  window.addEventListener('click', function (ev) {
+    if (replaying || gated() || !ready) return;
+    var t = ev.target && ev.target.closest ? ev.target.closest('button,a,[role=button]') : null;
+    if (!t) return;
+    if (isBack(t)) {
+      if (idx > 0 && history.state && history.state.kn) {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        history.back();
+      }
+      return;
+    }
+    var scope = scopeOf(t), beforeLvl = scope ? levelSig(scope) : '';
+    var recipe = recipeOf(t), txt = (t.textContent || '').trim();
+    var curAtClick = cur;
+    setTimeout(function () {
+      if (replaying || gated() || !same(curAtClick, cur)) return;
+      var now = rootSig();
+      if (now !== curSig) {
+        if (now === 'chat') return;           // the hash route records the chat itself
+        if (now === 'home') { commit(HOME); return; }
+        if (now === 'sums' || now === 'quiz') { var was = replaying; replaying = true; resetScopes(); replaying = was; }
+        commit({ r: recipe || { t: 'sig', v: now }, p: [] });
+        return;
+      }
+      if (scope && !openOverlay() && levelSig(scope) !== beforeLvl) {
+        commit({ r: cur.r, p: (cur.p || []).concat([{ s: scope.id, t: txt }]) });
+      }
+    }, 170);
+  }, true);
+
+  window.addEventListener('hashchange', function () {
+    if (replaying || gated() || !ready) return;
+    if (history.state && history.state.kn) return;   // our own entry: popstate handles it
+    if (location.hash === '#chat') {
+      if (cur.r.t !== 'chat') {
+        var prevHome = isHome(cur);
+        idx++; cur = CHAT;
+        history.replaceState({ kn: 1, i: idx, s: CHAT, pr: prevHome }, '', urlFor(CHAT));
+        curSig = 'chat'; save();
+      }
+    } else if (cur.r.t === 'chat') {
+      // the page's own code cleared the hash: this entry is a new, empty one. Record it as home;
+      // a click on a drawer item right after replaces it rather than stacking another entry.
+      idx++; cur = HOME;
+      history.replaceState({ kn: 1, i: idx, s: HOME, pr: false }, '', urlFor(HOME));
+      curSig = rootSig(); save();
+    }
+  });
+
+  window.addEventListener('popstate', function (e) {
+    var s = e.state;
+    if (skipPop > 0) { skipPop--; if (s && s.kn) { idx = s.i; cur = s.s; } return; }
+    var o = openOverlay();
+    if (o && !(s && s.ov)) {
+      // back pressed while a dialog is open: close the dialog, stay on the page
+      if (o.id === 'examOv' && o.el.querySelector('.exC') && !window.confirm('تخرج من الامتحان؟ التقدّم هيضيع.')) {
+        history.pushState({ kn: 1, i: idx, s: cur, pr: isHome(cur), ov: 1 }, '', urlFor(cur));
+        return;
+      }
+      ovMarker = false;
+      if (s && s.kn) { idx = s.i; cur = s.s; }
+      closeOverlay(o);
+      return;
+    }
+    if (s && s.ov) { ovMarker = false; skipPop++; history.back(); return; }   // forward onto a dead dialog entry
+    ovMarker = false;
+    var target = (s && s.kn) ? s.s : (location.hash === '#chat' ? CHAT : HOME);
+    idx = (s && s.kn) ? s.i : 0;
+    if (same(target, cur) && rootSig() === curSig) return;
+    replay(target);
+  });
+
+  // the «→ رجوع للرئيسية» button says so only when home really is the previous page
+  function labels() {
+    try {
+      var b = q('keroBack'), st = history.state;
+      if (b && st && st.kn && st.pr === false) { if (b.textContent !== '→ رجوع') b.textContent = '→ رجوع'; }
+      else if (b && b.textContent === '→ رجوع') b.textContent = '→ رجوع للرئيسية';
+    } catch (e) {}
+  }
+
+  function appReady() {
+    return !gated() && q('keroSumsBtn') && q('app') && !q('app').classList.contains('hidden');
+  }
+
+  function boot() {
+    var st = history.state, scr = null, seeded = false;
+    if (st && st.kn) { scr = st.s; idx = st.i || 0; cur = scr || HOME; }
+    else {
+      var nav = null;
+      try { nav = performance.getEntriesByType('navigation')[0]; } catch (e) {}
+      try { if (nav && nav.type === 'reload') scr = JSON.parse(sessionStorage.getItem('keroNavScr') || 'null'); } catch (e) {}
+      if (!scr && location.hash === '#chat') scr = CHAT;
+      if (!scr || !scr.r) scr = HOME;
+      seeded = true;
+    }
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (!appReady()) { if (tries > 80) { clearInterval(iv); ready = true; } return; }
+      clearInterval(iv);
+      if (isHome(scr)) {
+        cur = HOME; curSig = rootSig();
+        if (seeded) { try { history.replaceState({ kn: 1, i: 0, s: HOME, pr: true }, '', location.href); } catch (e) {} }
+        idx = (st && st.kn) ? (st.i || 0) : 0;
+        ready = true; return;
+      }
+      if (scr.r.t === 'chat') {
+        cur = CHAT; curSig = rootSig();
+        if (seeded) { try { history.replaceState({ kn: 1, i: 1, s: CHAT, pr: true }, '', location.href); idx = 1; } catch (e) {} }
+        try { if (typeof window.route === 'function') window.route(); } catch (e) {}
+        ready = true; return;
+      }
+      if (seeded) {
+        // no stored history (fresh restore): build the chain home -> root -> each level so back works step by step
+        try {
+          history.replaceState({ kn: 1, i: 0, s: HOME, pr: true }, '', location.pathname + location.search);
+          var chain = [{ r: scr.r, p: [] }], p = scr.p || [];
+          for (var i = 0; i < p.length; i++) chain.push({ r: scr.r, p: p.slice(0, i + 1) });
+          idx = 0;
+          chain.forEach(function (c, n) { idx++; history.pushState({ kn: 1, i: idx, s: c, pr: n === 0 }, '', urlFor(c)); });
+        } catch (e) {}
+      }
+      replay(scr);
+      ready = true;
+    }, 200);
+    setInterval(function () { overlaySync(); labels(); }, 250);
+  }
+
+  window.__KERO_BACKNAV = { replay: replay, cur: function () { return cur; }, idx: function () { return idx; } };
+  boot();
+})();
