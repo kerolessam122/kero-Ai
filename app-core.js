@@ -2088,11 +2088,22 @@ try { keroMigrateHistory(); } catch (e) {}
     var q = S.url + '/rest/v1/books?select=id,subject,title,url&order=created_at.desc&limit=60' +
       (subj ? '&subject=eq.' + encodeURIComponent(subj) : '');
     var hdr = { apikey: S.key };
+    // a late answer for a previous subject must never overwrite the current one
+    var mySeq = (window.__keroExtSeq = (window.__keroExtSeq || 0) + 1);
+    window.__keroExtSubj = subj;
     function draw(list) {
+      var curS = ''; try { curS = (window.state && window.state.subject) || ''; } catch (e3) { curS = ''; }
+      if (mySeq !== window.__keroExtSeq || curS !== subj) return;
+      if (Array.isArray(list)) list = list.filter(function (b) { return b && (!subj || b.subject === subj); });
       if (!Array.isArray(list) || !list.length) { host.innerHTML = EXT_EMPTY; return; }
       var out = list.map(function (b) {
         if (!b || !b.url) return '';
         var bu = String(b.url || '');
+        // files kept on the capped storage (stored as a bare "books/..." name) cannot open right now:
+        // show a note instead of a link that fails. Set window.KERO_B2_DOWN = false to turn this off.
+        if (window.KERO_B2_DOWN !== false && !/^https?:\/\//i.test(bu.trim()) && bu.trim().charAt(0) !== '/') {
+          return '<div class="bk" style="opacity:.65"><b>' + escB(b.title || 'كتاب') + '</b><span>الكتاب ده مش متاح دلوقتي وهيرجع قريب 🔜</span></div>';
+        }
         var lbl = /drive\.google\.com|docs\.google\.com/i.test(bu) ? 'Google Drive — اضغط للفتح'
           : (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(bu) ? 'OneDrive — اضغط للفتح' : 'PDF — اضغط للتحميل');
         return '<a class="bk" href="' + escB(bkLink(openForm(b.url))) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
@@ -2210,6 +2221,7 @@ try { keroMigrateHistory(); } catch (e) {}
       try { cur = (window.state && window.state.subject) || ''; } catch (e2) { cur = ''; }
       var kids = c.querySelectorAll('a.bk');
       Array.prototype.forEach.call(kids, function (a) {
+        if (a.closest && a.closest('#keroExtBooks')) return; // admin-added books are filtered by the server query, never by title
         var t = (a.querySelector('b') || a).textContent || '', hide = false;
         off.forEach(function (sj) { if (sj && t.indexOf(sj) === 0) hide = true; });
         if (!hide && off.indexOf('التاريخ') >= 0 && t.indexOf('التاريخ المصري') === 0) hide = true;
@@ -2219,7 +2231,14 @@ try { keroMigrateHistory(); } catch (e) {}
       });
     } catch (e) {}
   }
-  setInterval(function () { var bc = document.getElementById('booksCard'); if (bc) filterBooks(bc); }, 700);
+  setInterval(function () {
+    var bc = document.getElementById('booksCard'); if (!bc) return;
+    filterBooks(bc);
+    try {
+      var cs = (window.state && window.state.subject) || '';
+      if (!bc.classList.contains('hidden') && window.__keroExtSubj !== undefined && window.__keroExtSubj !== cs) extLoad();
+    } catch (e) {}
+  }, 700);
   function showBooks() {
     hideAll('booksCard');
     var c = ensureBooks();
@@ -5041,15 +5060,28 @@ try { keroMigrateHistory(); } catch (e) {}
     if (!lib || lib.classList.contains('hidden')) return;
     var subj = (window.state && window.state.subject) || '';
     if (!subj) return;
+    var mySeq = (window.__keroInjSeq = (window.__keroInjSeq || 0) + 1);
     var rows = await list(subj);
+    var nowS = (window.state && window.state.subject) || '';
+    if (mySeq !== window.__keroInjSeq || nowS !== subj) return;
+    lib = document.getElementById('lib');
+    if (!lib || lib.classList.contains('hidden')) return;
+    rows = rows.filter(function (b) { return b && b.subject === subj; });
+    var key = subj + '|' + rows.map(function (b) { return b.id + ':' + b.url; }).join(',');
     var old = document.getElementById('keroAdminBooks');
+    if (old && old.getAttribute('data-k') === key) return; // nothing changed: do not touch the DOM
     if (old) old.remove();
     if (!rows.length) return;
     var box = document.createElement('div');
     box.id = 'keroAdminBooks';
+    box.setAttribute('data-k', key);
     box.style.cssText = 'margin-top:12px;border-top:1px dashed var(--border);padding-top:10px';
     box.innerHTML = '<div style="font-size:14px;color:var(--accent);font-weight:bold;margin-bottom:8px">كتب مضافة</div>' +
       rows.map(function (b) {
+        var bu0 = String(b.url || '').trim();
+        if (window.KERO_B2_DOWN !== false && !/^https?:\/\//i.test(bu0) && bu0.charAt(0) !== '/') {
+          return '<div style="display:block;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:11px;margin-bottom:8px;color:#eee;opacity:.65;font-size:14px">📚 ' + esc(b.title) + '<div style="font-size:12px;margin-top:4px">الكتاب ده مش متاح دلوقتي وهيرجع قريب 🔜</div></div>';
+        }
         return '<a href="' + esc(bkLink(b.url)) + '" target="_blank" rel="noopener" style="display:block;background:#141212;border:1px solid #2f2a29;border-radius:12px;padding:11px;margin-bottom:8px;color:#eee;text-decoration:none;font-size:14px">📚 ' + esc(b.title) + '</a>';
       }).join('');
     lib.appendChild(box);
