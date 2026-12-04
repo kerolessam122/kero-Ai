@@ -1781,6 +1781,84 @@ function ADDQ(s, t, arr) {
   });
 }
 function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).concat(arr); }
+// build 112: عناوين دروس اتغيّرت (ترقيم فصول الفيزياء + صفحات تقييم الإنجليزي). سجلات الطلبة
+// مفتاحها عنوان الدرس، فبتتحوّل للعنوان الجديد وقت القراءة. الترقية آمنة تتكرر: تشغيلها مرتين مش بيغيّر حاجة.
+var LESSON_ALIAS = {"الفيزياء": {"الدرس 1-1: قانون بويل–شارل": "الدرس 1-3: قانون بويل–شارل", "الدرس 2-1: معادلة الحالة للغاز المثالي (قانون الغاز المثالي) (القانون العام للغازات)": "الدرس 2-3: معادلة الحالة للغاز المثالي (قانون الغاز المثالي) (القانون العام للغازات)", "الدرس 3-1: حركة جزيئات الغاز": "الدرس 3-3: حركة جزيئات الغاز", "الدرس 4-1: الطاقة الداخلية للغاز": "الدرس 4-3: الطاقة الداخلية للغاز", "الدرس 5-1: تغيرات حالة الغاز والحرارة والشغل": "الدرس 5-3: تغيرات حالة الغاز والحرارة والشغل", "الدرس 6-1: السعة الحرارية المولية": "الدرس 6-3: السعة الحرارية المولية", "الدرس 1-2: قانون كولوم": "الدرس 1-4: قانون كولوم", "الدرس 2-2: المجال الكهربى": "الدرس 2-4: المجال الكهربى", "الدرس 3-2: الجهد الكهربى": "الدرس 3-4: الجهد الكهربى", "الدرس 4-2: المجال الكهربائي المنتظم وفرق الجهد": "الدرس 4-4: المجال الكهربائي المنتظم وفرق الجهد", "الدرس 5-2: حركة الشحنات تحت تأثير قوة كهروستاتيكية": "الدرس 5-4: حركة الشحنات تحت تأثير قوة كهروستاتيكية", "الدرس 6-2: المكثف": "الدرس 6-4: المكثف", "الدرس 1-3: الأميتر والفولتميتر": "الدرس 1-5: الأميتر والفولتميتر", "الدرس 2-3: قانونا كيرشوف": "الدرس 2-5: قانونا كيرشوف", "الدرس 1-4: المجال المغناطيسي الناتج عن تيار كهربي": "الدرس 1-6: المجال المغناطيسي الناتج عن تيار كهربي", "الدرس 2-4: القوة المؤثرة على تيار كهربي بواسطة مجال مغناطيسي": "الدرس 2-6: القوة المؤثرة على تيار كهربي بواسطة مجال مغناطيسي", "الدرس 3-4: حركة الجسيمات المشحونة في مجال مغناطيسي": "الدرس 3-6: حركة الجسيمات المشحونة في مجال مغناطيسي", "الدرس 4-4: الحث الكهرومغناطيسي": "الدرس 4-6: الحث الكهرومغناطيسي", "الدرس 5-4: الحث الذاتي": "الدرس 5-6: الحث الذاتي", "الدرس 1-5: الطبيعة الجسيمية للضوء": "الدرس 1-7: الطبيعة الجسيمية للضوء", "الدرس 2-5: الأشعة السينية": "الدرس 2-7: الأشعة السينية", "الدرس 3-5: موجات المادة": "الدرس 3-7: موجات المادة"}, "اللغة الإنجليزية": {"الدرس 1.5: التقييم (Assessment)": "تقييم الوحدة 1 (Assessment)", "الدرس 2.5: التقييم (Assessment)": "تقييم الوحدة 2 (Assessment)", "الدرس 3.5: التقييم (Assessment)": "تقييم الوحدة 3 (Assessment)", "الدرس 4.5: التقييم (Assessment)": "تقييم الوحدة 4 (Assessment)", "الدرس 5.5: التقييم (Assessment)": "تقييم الوحدة 5 (Assessment)", "الدرس 6.5: التقييم (Assessment)": "تقييم الوحدة 6 (Assessment)", "الدرس 7.5: التقييم (Assessment)": "تقييم الوحدة 7 (Assessment)", "الدرس 8.5: التقييم (Assessment)": "تقييم الوحدة 8 (Assessment)", "الدرس 9.5: التقييم (Assessment)": "تقييم الوحدة 9 (Assessment)", "الدرس 10.5: التقييم (Assessment)": "تقييم الوحدة 10 (Assessment)"}};
+var UNIT_ALIAS = {"الفيزياء": {"الفصل الأول: الغازات والحرارة": "الفصل الثالث: الغازات والحرارة", "الفصل الثانى: الكهرباء الساكنة": "الفصل الرابع: الكهرباء الساكنة", "الفصل الثالث: التيار الكهربى والدوائر": "الفصل الخامس: التيار الكهربى والدوائر", "الفصل الرابع: المغناطيسية والحث الكهرومغناطيسى": "الفصل السادس: المغناطيسية والحث الكهرومغناطيسى", "الفصل الخامس: الطبيعة الكمية للضوء والمادة": "الفصل السابع: الطبيعة الكمية للضوء والمادة"}};
+function keroCanonTitle(subj, t) { var m = LESSON_ALIAS[subj]; return (m && m[t]) || t; }
+function keroCanonUnit(subj, u) { var m = UNIT_ALIAS[subj]; return (m && m[u]) || u; }
+var KERO_P_UNIT = 'شامل: ', KERO_P_ESS = 'مقالي: ';
+function keroCanonRecKey(k) {
+  var s = String(k == null ? '' : k), i = s.indexOf('|'); if (i < 0) return s;
+  var subj = s.slice(0, i), rest = s.slice(i + 1);
+  if (rest.indexOf(KERO_P_UNIT) === 0) return subj + '|' + KERO_P_UNIT + keroCanonUnit(subj, rest.slice(KERO_P_UNIT.length));
+  if (rest.indexOf(KERO_P_ESS) === 0) return subj + '|' + KERO_P_ESS + keroCanonTitle(subj, rest.slice(KERO_P_ESS.length));
+  return subj + '|' + keroCanonTitle(subj, rest);
+}
+function keroCanonTitleOf(subj, title) {
+  var k = keroCanonRecKey(String(subj || '') + '|' + String(title || ''));
+  return k.slice(String(subj || '').length + 1);
+}
+function keroCanonRow(r) {
+  try {
+    if (!r || typeof r !== 'object') return r;
+    var subj = String(r.subj || r.subject || '');
+    if (typeof r.title === 'string') r.title = keroCanonTitleOf(subj, r.title);
+    if (r.payload && typeof r.payload === 'object') {
+      if (typeof r.payload.title === 'string') r.payload.title = keroCanonTitleOf(String(r.payload.subj || subj), r.payload.title);
+    }
+  } catch (e) {}
+  return r;
+}
+function keroMigrateHistory() {
+  var changed = 0;
+  try {
+    var LS = window.localStorage; if (!LS) return 0;
+    function kk(b) { try { return window.keroKey ? window.keroKey(b) : b; } catch (e) { return b; } }
+    var ek = kk('keroExam'), raw = LS.getItem(ek);
+    if (raw) {
+      var map = null; try { map = JSON.parse(raw); } catch (e) { map = null; }
+      if (map && typeof map === 'object') {
+        var out = {}, dirty = false;
+        Object.keys(map).forEach(function (k) {
+          var nk = keroCanonRecKey(k), v = map[k];
+          if (nk !== k) dirty = true;
+          if (out[nk] && ((out[nk] && out[nk].ts) || 0) > ((v && v.ts) || 0)) return;
+          out[nk] = v;
+        });
+        if (dirty) { LS.setItem(ek, JSON.stringify(out)); changed++; }
+      }
+    }
+    var hk = kk('keroExHist'), hraw = LS.getItem(hk);
+    if (hraw) {
+      var arr = null; try { arr = JSON.parse(hraw); } catch (e) { arr = null; }
+      if (arr && arr.length && Object.prototype.toString.call(arr) === '[object Array]') {
+        var dirty2 = false;
+        arr.forEach(function (r) {
+          if (!r || typeof r.title !== 'string') return;
+          var nt = keroCanonTitleOf(String(r.subj || ''), r.title);
+          if (nt !== r.title) { r.title = nt; dirty2 = true; }
+        });
+        if (dirty2) { LS.setItem(hk, JSON.stringify(arr)); changed++; }
+      }
+    }
+    var names = []; try { for (var i = 0; i < LS.length; i++) names.push(LS.key(i)); } catch (e) {}
+    names.forEach(function (k) {
+      if (!k || k.indexOf('kq_') !== 0) return;
+      var parts = k.slice(3).split('|'); if (parts.length < 3) return;
+      var kind = parts[0], subj = parts[1], rest = parts.slice(2).join('|');
+      var nr = (kind === 'U') ? keroCanonUnit(subj, rest) : keroCanonTitle(subj, rest);
+      if (nr === rest) return;
+      var nk = 'kq_' + kind + '|' + subj + '|' + nr;
+      try { if (LS.getItem(nk) == null) LS.setItem(nk, LS.getItem(k)); LS.removeItem(k); changed++; } catch (e) {}
+    });
+  } catch (e) {}
+  return changed;
+}
+window.keroCanonTitle = keroCanonTitle; window.keroCanonUnit = keroCanonUnit;
+window.keroCanonRecKey = keroCanonRecKey; window.keroCanonRow = keroCanonRow;
+window.keroMigrateHistory = keroMigrateHistory;
+try { keroMigrateHistory(); } catch (e) {}
 (function () {
   if (typeof document === 'undefined') { window.__KERO_HIST = { add: function () {}, list: function () { return []; } }; return; }
   var HKEY = 'keroExHist';

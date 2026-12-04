@@ -2451,7 +2451,8 @@ async function loadExamRows() {
   try {
     var r = await client().from('exam_history').select('client_id,kind,subject,title,score,total,taken_at,payload').eq('user_id', u).order('taken_at', { ascending: false }).limit(300);
     if (r.error) return [];
-    return r.data || [];
+    // build 112: العناوين القديمة بتتقرأ بالعنوان الجديد (من غير أي تعديل على صفوف السيرفر)
+    return (r.data || []).map(function (x) { try { return window.keroCanonRow ? window.keroCanonRow(x) : x; } catch (e) { return x; } });
   } catch (e) { return []; }
 }
 async function deleteExamRow(clientId) {
