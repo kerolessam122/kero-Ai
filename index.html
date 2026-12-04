@@ -1238,15 +1238,17 @@ h4.revH { margin:16px 0 6px; font-size:15px; color:var(--accent2); }
 .revFormCard.off:hover { border-color:var(--border); }
 .revFormCard .why { font-size:11px; color:var(--muted); margin-top:3px; line-height:1.5; }
 .revFormThumb { display:block; margin:0 auto; }
-.revDoc { border-radius:16px; overflow:hidden; background:linear-gradient(180deg,#131013,#211b1c); border:1px solid #3a3435; margin:8px 0; }
-.revDoc .rdTop { height:6px; background:#e5484d; }
-.revDoc .rdBrand { color:#e5484d; font-weight:bold; font-size:20px; text-align:right; padding:12px 18px 0; direction:ltr; }
-.revDoc .rdSub { color:#b3a1a3; font-size:12px; text-align:right; padding:2px 18px 0; }
-.revDoc .rdTitle { color:#f7f0f0; font-weight:bold; font-size:16px; text-align:right; padding:6px 18px 10px; line-height:1.7; }
-.revDoc .rdBody { padding:0 14px 12px; color:#f0e9e9; }
-.revDoc .rdBody ul { margin:0; padding-inline-start:20px; line-height:1.9; font-size:14px; }
-.revDoc .rdFoot { color:#b3a1a3; font-size:11px; text-align:right; padding:0 18px 12px; direction:ltr; }
-.revDoc .rdBar { height:4px; background:#f0b429; }
+.revDoc { border-radius:20px; overflow:hidden; background:radial-gradient(120% 70% at 100% 0%,#3a1418 0%,rgba(58,20,24,0) 60%),linear-gradient(180deg,#171216,#241b1e); border:1px solid #4a3a3d; margin:10px 0; box-shadow:0 10px 28px rgba(0,0,0,.35); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.revDoc .rdTop { height:8px; background:linear-gradient(90deg,#f0b429,#e5484d); }
+.revDoc .rdBrand { color:#ff6b6f; font-weight:800; font-size:22px; letter-spacing:.5px; text-align:right; padding:16px 20px 0; direction:ltr; }
+.revDoc .rdSub { color:#c9b8ba; font-size:13px; text-align:right; padding:2px 20px 0; }
+.revDoc .rdTitle { color:#fff; font-weight:800; font-size:21px; text-align:right; padding:10px 20px 14px; line-height:1.6; border-bottom:1px solid rgba(240,180,41,.35); margin:0 20px 14px; padding-inline:0; }
+.revDoc .rdBody { padding:0 14px 8px; color:#f4eded; }
+.revDoc .rdBody ul { margin:0; padding:0; list-style:none; font-size:15px; line-height:1.95; }
+.revDoc .rdBody ul li { position:relative; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.07); border-right:4px solid #e5484d; border-radius:12px; padding:10px 14px; margin:0 0 10px; }
+.revDoc .rdBody ul li:nth-child(even) { border-right-color:#f0b429; }
+.revDoc .rdFoot { color:#c9b8ba; font-size:12px; text-align:right; padding:6px 20px 14px; direction:ltr; }
+.revDoc .rdBar { height:5px; background:linear-gradient(90deg,#e5484d,#f0b429); }
 .revDocBtns { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 2px; }
 .revExamBtn { display:block; width:100%; text-align:right; margin:8px 0; padding:11px 12px; border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--text); font-size:14px; font-weight:bold; cursor:pointer; line-height:1.6; }
 .revExamBtn:hover { border-color:var(--accent2); }

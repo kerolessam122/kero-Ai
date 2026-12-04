@@ -1117,9 +1117,10 @@ function summaryCanvas(subj, lesson) {
   var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
   var x = c.getContext('2d'); x.scale(2, 2);
   var g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#131013'); g.addColorStop(1, '#211b1c');
+  g.addColorStop(0, '#171216'); g.addColorStop(1, '#241b1e');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#e5484d'; x.fillRect(0, 0, W, 10);
+  var rg = x.createRadialGradient(W, 0, 10, W, 0, W * 0.9); rg.addColorStop(0, 'rgba(90,24,30,0.9)'); rg.addColorStop(1, 'rgba(90,24,30,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H * 0.6);
+  var tg = x.createLinearGradient(0, 0, W, 0); tg.addColorStop(0, '#f0b429'); tg.addColorStop(1, '#e5484d'); x.fillStyle = tg; x.fillRect(0, 0, W, 12);
   x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top';
   x.fillStyle = '#e5484d'; x.font = 'bold 58px Tahoma, Arial, sans-serif';
   x.fillText('Kero AI', W - PAD, 42);
@@ -1130,6 +1131,23 @@ function summaryCanvas(subj, lesson) {
   var y = 168;
   x.font = 'bold 40px Tahoma, Arial, sans-serif';
   titleLines.forEach(function (l) { x.fillText(l, W - PAD, y); y += 54; });
+  x.fillStyle = 'rgba(240,180,41,0.45)'; x.fillRect(PAD, head - 24, W - PAD * 2, 2);
+  (function () {
+    var yy = head, gi = 0, st = -1, y0 = 0;
+    for (var bi = 0; bi <= blocks.length; bi++) {
+      var has = bi < blocks.length && blocks[bi];
+      if (has && st < 0) { st = bi; y0 = yy; }
+      if (!has && st >= 0) {
+        var gh = yy - y0 - 4;
+        x.fillStyle = 'rgba(255,255,255,0.06)';
+        x.beginPath(); if (x.roundRect) x.roundRect(PAD - 22, y0 - 6, W - PAD * 2 + 44, gh + 10, 22); else x.rect(PAD - 22, y0 - 6, W - PAD * 2 + 44, gh + 10); x.fill();
+        x.fillStyle = (gi % 2 === 0) ? '#e5484d' : '#f0b429';
+        x.fillRect(W - PAD + 14, y0 - 6, 8, gh + 10);
+        gi++; st = -1;
+      }
+      if (bi < blocks.length) yy += heights[bi];
+    }
+  })();
   x.font = '34px Tahoma, Arial, sans-serif'; x.fillStyle = '#f0e9e9';
   y = head;
   blocks.forEach(function (l, i) { if (l) kmDraw(x, parsed[i], W - PAD, y, heights[i], '34px Tahoma, Arial, sans-serif'); y += heights[i]; });
@@ -12179,6 +12197,18 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     '.keroChalNote{border:1px solid #6b5320;background:rgba(240,178,50,.08);border-radius:12px;padding:10px;margin:10px 0;font-size:13px;color:#f0b232;line-height:1.9}';
   // ---------- a lesson you can keep: print/save as PDF, or download an .html copy ----------
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var REVDOC_CSS = 'body{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.revDoc{border-radius:20px;overflow:hidden;background:radial-gradient(120% 70% at 100% 0%,#3a1418 0%,rgba(58,20,24,0) 60%),linear-gradient(180deg,#171216,#241b1e);border:1px solid #4a3a3d;margin:6px 0;color:#f4eded;break-inside:avoid}' +
+    '.revDoc .rdTop{height:8px;background:linear-gradient(90deg,#f0b429,#e5484d)}' +
+    '.revDoc .rdBrand{color:#ff6b6f;font-weight:800;font-size:22px;text-align:right;padding:16px 20px 0;direction:ltr}' +
+    '.revDoc .rdSub{color:#c9b8ba;font-size:13px;text-align:right;padding:2px 20px 0}' +
+    '.revDoc .rdTitle{color:#fff;font-weight:800;font-size:21px;text-align:right;padding:10px 0 14px;line-height:1.6;border-bottom:1px solid rgba(240,180,41,.35);margin:0 20px 14px}' +
+    '.revDoc .rdBody{padding:0 14px 8px;color:#f4eded}' +
+    '.revDoc .rdBody ul{margin:0;padding:0;list-style:none;font-size:15px;line-height:1.95}' +
+    '.revDoc .rdBody ul li{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);border-right:4px solid #e5484d;border-radius:12px;padding:10px 14px;margin:0 0 10px;break-inside:avoid}' +
+    '.revDoc .rdBody ul li:nth-child(even){border-right-color:#f0b429}' +
+    '.revDoc .rdFoot{color:#c9b8ba;font-size:12px;text-align:right;padding:6px 20px 14px;direction:ltr}' +
+    '.revDoc .rdBar{height:5px;background:linear-gradient(90deg,#e5484d,#f0b429)}';
   // the saved file keeps only the lesson content: no buttons, action rows or inputs from the live page
   function cleanArt(art) {
     if (!art) return '';
@@ -12204,7 +12234,7 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
       '<style>body{font-family:"Cairo","Noto Kufi Arabic",Tahoma,sans-serif;line-height:1.95;padding:18px;max-width:760px;margin:auto;color:#15161a;background:#fff}' +
       'h1{font-size:20px;margin:0 0 14px}img,table{max-width:100%}details{margin:8px 0}summary{font-weight:bold}' +
-      '.keroReadActs,.keroReadTop{display:none}html,body{height:auto;min-height:0}@page{margin:12mm}</style></head><body><h1>' + esc(title) + '</h1>' +
+      '.keroReadActs,.keroReadTop{display:none}html,body{height:auto;min-height:0}@page{margin:10mm}' + REVDOC_CSS + '</style></head><body><h1>' + esc(title) + '</h1>' +
       cleanArt(art) + '</body></html>';
   }
   function saveFile(name, html) {
