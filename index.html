@@ -92,7 +92,7 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 /* build 98: the reader's floating back pill (#keroBackPill, fixed bottom-left) sat on top of the
    developer credit, hiding its first word. On phone widths the credit clears the pill and wraps. */
 @media (max-width: 520px) {
-  footer a[href^="https://wa.me"] { display: inline-block; margin-left: 88px; max-width: calc(100% - 88px); }
+  footer a.devcredit { display: inline-block; margin-left: 88px; max-width: calc(100% - 88px); }
 }
 /* build 102: on the home page the floating «→ رجوع» pill has nothing to go back to, and it sat on
    top of the chat button in the same bottom-left corner. The pill belongs to the drawer pages, so
@@ -282,7 +282,7 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
 <script>
 // build 100: القايمة كانت مكتوبة بإيد، فمادة زي «المحاسبة» كانت موجودة في البيانات ومش في
 // القايمة فمحدش يقدر يختارها. بقت تتاخد من نفس مصدر البيانات (__KB.REV) وأي مادة جديدة تظهر لوحدها.
-var __KERO_SUBJ_FILES = {"التاريخ": "data/s1.js", "اللغة العربية": "data/s2.js", "اللغة الإنجليزية": "data/s3.js", "الفيزياء": "data/s4.js", "البرمجة": "data/s5.js", "الرياضيات": "data/s6.js", "الكيمياء": "data/s7.js", "إدارة الأعمال": "data/s8.js", "اللغة الفرنسية": "data/s9.js", "علم النفس": "data/s10.js", "المحاسبة": "data/s11.js"};
+var __KERO_SUBJ_FILES = {"التاريخ": "data/s1.js", "اللغة العربية": "data/s2.js", "اللغة الإنجليزية": "data/s3.js", "الفيزياء": "data/s4.js", "البرمجة": "data/s5.js", "الرياضيات": "data/s6.js", "الكيمياء": "data/s7.js", "إدارة الأعمال": "data/s8.js", "اللغة الفرنسية": "data/s9.js", "علم النفس": "data/s10.js", "المحاسبة": "data/s11.js", "اللغة الإيطالية": "data/s12.js", "اللغة الألمانية": "data/s13.js"};
 var __KERO_LOADED = {}, __KERO_PENDING = {};
 function ensureSubject(s, cb) {
   if (!s) return Promise.resolve();
@@ -316,7 +316,7 @@ function ensureSubject(s, cb) {
 window.ensureSubject = ensureSubject;
 // build 104: the full subject list ships with the page (the same 11 the live data ends up with),
 // so the picker is complete from the first paint. A subject's lessons arrive when it is opened.
-var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية', 'علم النفس', 'المحاسبة'];
+var SUBJECTS = ['اللغة العربية', 'اللغة الإنجليزية', 'التاريخ', 'البرمجة', 'الفيزياء', 'الرياضيات', 'الكيمياء', 'إدارة الأعمال', 'اللغة الفرنسية', 'علم النفس', 'المحاسبة', 'اللغة الإيطالية', 'اللغة الألمانية'];
 (function () {
   function sync() {
     try {
@@ -352,14 +352,14 @@ var HUB = 'https://ellibrary.moe.gov.eg/EgyptianBaccalaureate/';
 var FILES = {
   'اللغة العربية': 'Arabic-EB-part', 'اللغة الإنجليزية': 'Eng-L1-EB-Part', 'التاريخ': 'EgyptianHistory-Ar-EB-part',
   'البرمجة': 'Programming-ArtificialIntelligence-Ar-EB-part', 'الفيزياء': 'Physics-Ar-EB-part', 'الرياضيات': 'Mathematics-Ar-EB-Part',
-  'الكيمياء': 'Chemistry-Ar-EB-part', 'إدارة الأعمال': 'Business-AR-EB-Part', 'اللغة الفرنسية': 'Frensh-L2-EB-part'
+  'الكيمياء': 'Chemistry-Ar-EB-part', 'إدارة الأعمال': 'Business-AR-EB-Part', 'اللغة الفرنسية': 'Frensh-L2-EB-part', 'اللغة الإيطالية': 'Italy-L2-EB-part', 'اللغة الألمانية': 'german-L2-EB-Part'
 };
 var QUICK = [['اشرح لي درس', 'اشرحلي درس في '], ['لخّص', 'لخصلي درس في '], ['امتحني', 'امتحني في ']];
 var ASSESS = {
   'اللغة العربية': 'Arabic-EB-Assessments-1', 'اللغة الإنجليزية': 'Eng-L1-EB-Assessments-1', 'التاريخ': 'EgyptianHistory-Ar-EB-Assessments-1',
   'البرمجة': 'Programming-ArtificialIntelligence-Ar-EB-Assessments-1', 'الفيزياء': 'Physics-Ar-EB-Assessments-1', 'الرياضيات': 'Mathematics-Ar-EB-Assessments-1',
   'الكيمياء': 'Chemistry-Ar-EB-Assessments-1', 'إدارة الأعمال': 'Business-AR-EB-Assessments-1', 'اللغة الفرنسية': 'Frensh-L2-EB-Assessments-1',
-  'علم النفس': 'Psychology-EB-Assessments-1', 'المحاسبة': 'Accuonting-Ar-EB-Assessments-1'
+  'علم النفس': 'Psychology-EB-Assessments-1', 'المحاسبة': 'Accuonting-Ar-EB-Assessments-1', 'اللغة الإيطالية': 'Italy-L2-EB-Assessments-1', 'اللغة الألمانية': 'german-L2-EB-Assessments-1'
 };
 // قائمة الدروس في «اختار الدرس» — مطابقة لعناوين الدروس الفعلية في app-data.js لكل مادة (آخر تحديث 3 ديسمبر 2026).
 var LESSONS = {
@@ -372,6 +372,8 @@ var LESSONS = {
   'الكيمياء': ["الدرس 1-1: تغيرات الحالة", "الدرس 2-1: اتزان السائل والبخار وضغط البخار", "الدرس 3-1: مخطط الطور", "الدرس 4-1: قوانين الغازات", "الدرس 5-1: معادلة الغاز المثالي", "الدرس 6-1: الضغط الكلي والضغط الجزئي", "الدرس 7-1: الغاز المثالي والغاز الحقيقي", "الدرس 8-1: خصائص المحاليل", "الدرس 9-1: ارتفاع درجة الغليان وانخفاض درجة التجمد", "الدرس 10-1: الضغط الأسموزي", "الدرس 11-1: الغرويات (المحاليل الغروية)", "الدرس 12-1: بنية البلورات الفلزية", "الدرس 13-1: بنية البلورات الأيونية", "الدرس 1-2: التفاعلات الكيميائية وتغيرات الإنثالبي", "الدرس 2-2: قانون هس", "الدرس 3-2: الخلية الكهروكيميائية (1) — خلية دانيال", "الدرس 4-2: الخلية الكهروكيميائية (2) — خلايا متنوعة", "الدرس 5-2: التفاعلات عند الأقطاب الكهربائية (1)", "الدرس 6-2: التحليل الكهربائي (2) — كمية الكهرباء، خليتان تحليليتان", "الدرس 7-2: سرعة التفاعل", "الدرس 8-2: العوامل المؤثرة في سرعة التفاعل", "الدرس 9-2: الاتزان الكيميائي", "الدرس 10-2: مبدأ لوشاتيليه", "الدرس 11-2: الاتزان الأيوني", "الدرس 12-2: الأملاح والمحاليل المائية", "الدرس 13-2: حاصل الإذابة", "الدرس 1-3: الهيدروجين والغازات النبيلة", "الدرس 2-3: الهالوجينات ومركباتها", "الدرس 3-3: الأكسجين والكبريت ومركباتهما", "الدرس 4-3: النيتروجين والفوسفور ومركباتهما", "الدرس 5-3: الكربون والسيليكون ومركباتهما", "الدرس 6-3: الفلزات القلوية ومركباتها", "الدرس 7-3: العناصر الأرضية القلوية ومركباتها", "الدرس 8-3: الفلزات الممثلة بخلاف المجموعتين 1، 2", "الدرس 9-3: العناصر الانتقالية ومركباتها (1) الحديد والنحاس والفضة", "الدرس 10-3: العناصر الانتقالية ومركباتها (2) الذهب والكروم والمنجنيز", "الدرس 11-3: تفاعلات الترسيب وفصل أيونات الفلزات", "الدرس 1-4: الروابط التساهمية", "الدرس 2-4: خصائص وتراكيب المركبات العضوية", "الدرس 3-4: تحديد الصيغ البنائية للمركبات العضوية", "الدرس 4-4: الهيدروكربونات المشبعة", "الدرس 5-4: الهيدروكربونات غير المشبعة (1) الألكينات", "الدرس 6-4: الهيدروكربونات غير المشبعة (2) الألكاينات", "الدرس 7-4: الكحولات والإيثرات", "الدرس 8-4: الألدهيدات والكيتونات", "الدرس 9-4: الأحماض الكربوكسيلية", "الدرس 10-4: الإسترات", "الدرس 11-4: الدهون والزيوت / الصابون", "الدرس 12-4: الهيدروكربونات الأروماتية", "الدرس 13-4: الفينولات والأحماض الكربوكسيلية الأروماتية", "الدرس 14-4: الأمينات الأروماتية ومركبات الآزو", "الدرس 15-4: فصل المركبات الأروماتية"],
   'إدارة الأعمال': ["الوحدة الأولى: مدخل إلى الأعمال وغايتها", "الوحدة الثانية: أنواع منظمات الأعمال", "الوحدة الثالثة: أهداف منظمات الأعمال وأصحاب المصلحة", "الوحدة الرابعة: البيئة الداخلية والخارجية", "الوحدة الخامسة: الإدارة والقيادة", "الوحدة السادسة: التسويق", "الوحدة السابعة: إدارة العمليات والإنتاج", "الوحدة الثامنة: إدارة الموارد البشرية", "الوحدة التاسعة: التمويل وأداء الأعمال", "الوحدة العاشرة: الاستراتيجية والتحليل واتخاذ القرار"],
   'اللغة الفرنسية': ["Leçon 1.1 : Les repas de la journée", "Leçon 1.2 : Les aliments et les boissons", "Leçon 1.3 : Au supermarché", "Leçon 1.4 : Au restaurant", "Leçon 2.1 : Au magasin de vêtements", "Leçon 2.2 : Mon style préféré", "Leçon 2.3 : Les vêtements et les saisons", "Leçon 2.4 : Les vêtements et la fête", "Leçon 3.1 : Mes loisirs préférés", "Leçon 3.2 : Mes sports préférés", "Leçon 3.3 : Les vacances et les voyages", "Leçon 3.4 : Ma routine quotidienne", "Leçon 4.1 : Bienvenue en Égypte", "Leçon 4.2 : À l'hôtel", "Leçon 4.3 : Dans ma ville", "Leçon 4.4 : À la découverte de nos villes", "Leçon 5.1 : Bonjour, la météo", "Leçon 5.2 : Salut, les quatre saisons", "Leçon 5.3 : Les saisons et les activités", "Leçon 5.4 : Ensemble, protégeons notre planète", "Leçon 6.1 : Ma vie numérique", "Leçon 6.2 : Les dangers de la technologie", "Leçon 6.3 : Les bonnes pratiques sur Internet", "Leçon 6.4 : Mon futur métier"],
+  'اللغة الإيطالية': ["Lezione 1.1 : Dove abita Carla?", "Lezione 1.2 : Com'è la casa di Carla?", "Lezione 1.3 : Com'è la camera di Carla?", "Lezione 1.4 : La casa del futuro", "Lezione 2.1 : Il mio hobby", "Lezione 2.2 : Che sport fai?", "Lezione 2.3 : I viaggi e le vacanze", "Lezione 2.4 : Il fine settimana con la famiglia", "Lezione 3.1 : Al supermercato!", "Lezione 3.2 : I pasti principali", "Lezione 3.3 : Al ristorante!", "Lezione 3.4 : Il mio piatto preferito"],
+  'اللغة الألمانية': ["Lektion 13 : Sechs Freunde", "Lektion 14 : So sind wir", "Lektion 15 : Was machen wir heute?", "Zum Schluss : Modul 5", "Lektion 16 : Ein Geburtstagsgeschenk", "Lektion 17 : Jakob und Julia", "Lektion 18 : Jonas", "Zum Schluss : Modul 6"],
   'علم النفس': ["الدرس الأول: من الفلسفة إلى المعمل: كيف نشأ علم النفس؟", "الدرس الثاني: أنت لست مجرد رد فعل: سر المثير والاستجابة", "الدرس الثالث: علم النفس في حياتك: أكثر مما تتخيل", "الدرس الرابع: كيف يفكر عالم النفس؟", "الدرس الأول: كيف يبدأ السلوك؟ (الأسس البيولوجية والمعرفية)", "الدرس الثاني: لماذا أرى الأشياء بطريقتي؟ (أسرار الانتباه والإدراك)", "الدرس الثالث: كيف نتعلم ونحتفظ بالمعلومات؟", "الدرس الرابع: كيف نفكر ونتخذ قراراتنا؟", "الدرس الأول: من الطفولة إلى المراهقة: كيف أتغير؟", "الدرس الثاني: المراهقة وتكوين الهوية (من أنا؟)", "الدرس الثالث: الانفعالات وتنظيمها (كيف أفهم مشاعري؟)", "الدرس الرابع: مهارات الحياة والتكيف النفسي", "الدرس الأول: الفروق الفردية بين الناس", "الدرس الثاني: الذكاءات المتعددة (كيف نكون أذكياء بطرق مختلفة؟)", "الدرس الثالث: الذكاء الرقمي (كيف نستخدم قدراتنا في عالم التكنولوجيا؟)", "الدرس الرابع: الموهبة وتنميتها (كيف أكتشف موهبتي؟)", "الدرس الأول: صحتي النفسية: كيف أحقق التوافق مع نفسي والآخرين؟", "الدرس الثاني: شخصيتي: كيف أفهمها وأطورها؟", "الدرس الثالث: جودة حياتي: كيف أحققها في عالم متغير؟", "الدرس الرابع: علم النفس الإيجابي: كيف أصنع به حياة أفضل؟", "الدرس الأول: سلوكي الاجتماعي: كيف أفهم الآخرين؟", "الدرس الثاني: التأثير الاجتماعي: كيف يغير العالم الرقمي أفكاري؟", "الدرس الثالث: هويتي وانتمائي: كيف يشكلهما العالم الرقمي؟", "الدرس الرابع: سلوكي الرقمي: كيف أتعامل مع تحدياته؟"],
   'المحاسبة': ["الوحدة الأولى: لماذا نتعلم المحاسبة؟", "الوحدة الثانية: قاعدة القيد المزدوج وحسابات دفاتر الأستاذ", "الوحدة الثالثة: دفاتر اليومية المساعدة", "الوحدة الرابعة: ميزان المراجعة وتصحيح الأخطاء", "الوحدة الخامسة: القوائم المالية – المنشأة الفردية", "الوحدة السادسة: السجلات غير المكتملة ونظم الرقابة المحاسبية", "الوحدة السابعة: الإهلاك والمخصصات واستبعاد الأصول", "الوحدة الثامنة: حسابات الشراكة", "الوحدة التاسعة: الشركات ذات المسؤولية المحدودة والمنظمات غير الهادفة للربح", "الوحدة العاشرة: تحليل القوائم المالية وتفسيرها"]
 };
@@ -1216,7 +1218,36 @@ if (savedUser) {
 }
 drawTracks();
 </script>
-<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; <span style="white-space:nowrap">Contact on WhatsApp</span></a></footer>
+<footer style="text-align:center;color:var(--muted);font-size:13px;padding:22px 12px 34px;line-height:1.9;">&copy; 2026 Kero AI &mdash; All rights reserved<br><a class="devcredit" href="https://wa.me/201287859755" target="_blank" rel="noopener" style="color:var(--accent2);text-decoration:none;">Developer: Eng_Kerokes samuel &mdash; <span style="white-space:nowrap">Contact on WhatsApp</span></a>
+<div id="devSocials" style="display:flex;justify-content:center;align-items:center;gap:14px;margin-top:8px;direction:ltr;"></div>
+<script>
+/* Developer social icons. To add one, add a line to this list: ['name', 'url']. */
+(function () {
+  var LINKS = [
+    ['Facebook', 'https://www.facebook.com/Jokerkiroles'],
+    ['TikTok', 'https://www.tiktok.com/@eljoker_107'],
+    ['Instagram', 'https://www.instagram.com/keroles_x1'],
+    ['WhatsApp', 'https://wa.me/201287859755']
+  ];
+  var ICONS = {
+    Facebook: '<path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.7V21h2.8z"/>',
+    TikTok: '<path d="M16.6 3h-2.9v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.9a5.5 5.5 0 1 0 4.7 5.5V9a6.7 6.7 0 0 0 3.9 1.3V7.4A3.9 3.9 0 0 1 16.6 3z"/>',
+    Instagram: '<path d="M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3zm0 1.8a2.7 2.7 0 0 0-2.7 2.7v9a2.7 2.7 0 0 0 2.7 2.7h9a2.7 2.7 0 0 0 2.7-2.7v-9a2.7 2.7 0 0 0-2.7-2.7h-9zM12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 1.8a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zm4.9-2.6a1.05 1.05 0 1 1 0 2.1 1.05 1.05 0 0 1 0-2.1z"/>',
+    WhatsApp: '<path d="M12 2.5a9.4 9.4 0 0 0-8 14.3L2.6 21.5l4.8-1.3A9.4 9.4 0 1 0 12 2.5zm0 1.8a7.6 7.6 0 1 1-3.9 14.1l-.3-.2-2.8.8.8-2.7-.2-.3A7.6 7.6 0 0 1 12 4.3zM8.9 7.8c-.2 0-.5.1-.7.4-.3.3-1 1-1 2.4s1 2.7 1.200 2.9c.1.2 2 3.100 4.900 4.200 2.400.9 2.900.7 3.400.7.500-.1 1.700-.7 1.900-1.400.2-.7.2-1.200.2-1.400-.1-.1-.3-.2-.7-.4l-1.900-.9c-.3-.1-.5-.1-.7.1l-.9 1.100c-.1.200-.3.200-.6.100-.3-.2-1.200-.4-2.300-1.400-.9-.8-1.400-1.700-1.600-2-.2-.3 0-.5.100-.6l.4-.5c.1-.1.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.100c-.2-.5-.4-.5-.6-.5z"/>'
+  };
+  var box = document.getElementById('devSocials');
+  if (!box) return;
+  LINKS.forEach(function (l) {
+    if (!l[1]) return;
+    var a = document.createElement('a');
+    a.href = l[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.setAttribute('aria-label', l[0]); a.title = l[0];
+    a.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--accent2);color:var(--accent2);text-decoration:none;';
+    a.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' + ICONS[l[0]] + '</svg>';
+    box.appendChild(a);
+  });
+})();
+</script></footer>
 
 <style>
 details.rev { border:1px solid var(--border); border-radius:12px; margin:8px 0; background:var(--card); overflow:hidden; }
@@ -2474,7 +2505,7 @@ var KERO_SEC_SEED = { fixed: ['اللغة العربية', 'اللغة الإن�
   { name: 'الطب وعلوم الحياة', pick: 1, options: ['الرياضيات', 'الفيزياء'] },
   { name: 'الهندسة وعلوم الحاسب', pick: 1, options: ['الكيمياء', 'البرمجة'] },
   { name: 'الأعمال', pick: 1, options: ['المحاسبة', 'إدارة الأعمال'] },
-  { name: 'الآداب والفنون', pick: 1, options: ['علم النفس', 'اللغة الفرنسية'] }
+  { name: 'الآداب والفنون', pick: 1, options: ['علم النفس', 'اللغة الفرنسية', 'اللغة الإيطالية', 'اللغة الألمانية'] }
 ] };
 var SEC = { fixed: KERO_SEC_SEED.fixed.slice(), sections: KERO_SEC_SEED.sections.map(function (x) { return { name: x.name, pick: x.pick, options: x.options.slice() }; }) };
 var SEC_ADMIN = false;
