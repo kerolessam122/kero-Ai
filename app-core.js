@@ -12219,7 +12219,7 @@ function ADDE(s, t, arr) { var k = s + '|' + t; REVES[k] = (REVES[k] || []).conc
     for (var i = 0; i < junk.length; i++) { if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]); }
     // the saved file ends at the Kero AI footer line: drop everything after the summary card
     var sm = c.querySelectorAll('details > summary');
-    for (var q = 0; q < sm.length; q++) { var dd = sm[q].parentNode; sm[q].parentNode.removeChild(sm[q]); dd.setAttribute('open', ''); }
+    for (var q = 0; q < sm.length; q++) { var dd = sm[q].parentNode; dd.removeChild(sm[q]); while (dd.firstChild) dd.parentNode.insertBefore(dd.firstChild, dd); dd.parentNode.removeChild(dd); }
     var doc = c.querySelector('.revDoc');
     if (doc) {
       var n = doc;
