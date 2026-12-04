@@ -568,6 +568,12 @@ function unitListOf(subj) {
 function unitLessons(subj, u) {
   return (REV[subj].lessons || []).filter(function (l) { return (l.u || 'المنهج') === u; });
 }
+// build 111: صفحة تقييم الوحدة (Assessment) مش درس، فمتتحسبش في عدد دروس الوحدة
+function unitBtnLabel(u, list) {
+  var n = 0; (list || []).forEach(function (l) { if (!(l && l.k === 'تقييم')) n++; });
+  if (!n) return '📂 ' + u + ' (صفحة تقييم)';
+  return '📂 ' + u + ' (' + n + ' ' + (window.keroLessonsWord ? keroLessonsWord(n) : 'درس') + ')';
+}
 function drawQs(key, pool, n) {
   var seen = []; try { seen = JSON.parse(localStorage.getItem('kq_' + key) || '[]'); } catch (e) {}
   function sh(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -610,7 +616,7 @@ function renderRevLib() {
   box.appendChild(el('p', 'revNote', 'اختار الوحدة:'));
   unitListOf(state.subject).forEach(function (u) {
     var btn = el('button', 'revExamBtn'); btn.type = 'button';
-    btn.appendChild(document.createTextNode('📂 ' + u + ' (' + unitLessons(state.subject, u).length + ' ' + (window.keroLessonsWord ? keroLessonsWord(unitLessons(state.subject, u).length) : 'درس') + ')'));
+    btn.appendChild(document.createTextNode(unitBtnLabel(u, unitLessons(state.subject, u))));
     btn.onclick = function () { renderUnitSums(state.subject, u); };
     box.appendChild(btn);
   });
@@ -721,7 +727,7 @@ function renderQuizUnits(subj, wrap) {
   wrap.appendChild(el('p', 'revNote', 'اختار الوحدة:'));
   unitListOf(subj).forEach(function (u) {
     var btn = el('button', 'revExamBtn'); btn.type = 'button';
-    btn.appendChild(document.createTextNode('📂 ' + u + ' (' + unitLessons(subj, u).length + ' ' + (window.keroLessonsWord ? keroLessonsWord(unitLessons(subj, u).length) : 'درس') + ')'));
+    btn.appendChild(document.createTextNode(unitBtnLabel(u, unitLessons(subj, u))));
     btn.onclick = function () { renderUnitQuiz(subj, u, wrap); };
     wrap.appendChild(btn);
   });
