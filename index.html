@@ -5,7 +5,10 @@
 <meta name="author" content="Eng_Kerokes samuel">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kero AI</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 <link rel="preload" as="script" href="app-core.js">
+<style>#keroSplash{display:none;position:fixed;inset:0;z-index:99990;background:#0b0b0e;color:#e8e2e2;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:Tahoma,Arial,sans-serif}html.kero-sess #keroSplash{display:flex}#keroSplash h1{color:#f5b83d;margin:0 0 6px;font-size:28px}#keroSplash p{color:#a89fa1;margin:0 0 22px;font-size:14px}#keroSplash i{width:34px;height:34px;border:3px solid #2a2a30;border-top-color:#f5b83d;border-radius:50%;animation:keroSpin .8s linear infinite}@keyframes keroSpin{to{transform:rotate(360deg)}}</style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2316161c%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2258%22%20height%3D%2258%22%20rx%3D%2212%22%20fill%3D%22none%22%20stroke%3D%22%23f5b83d%22%20stroke-width%3D%222%22%20stroke-opacity%3D%22.5%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20font-family%3D%22Tahoma%2CArial%2Csans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22bold%22%20fill%3D%22%23f5b83d%22%20text-anchor%3D%22middle%22%3EK%3C%2Ftext%3E%3C%2Fsvg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -167,6 +170,12 @@ window.keroHasSbSession = function () {
 };
 window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {} return u ? b + ':' + u : b; };
 </script>
+<script>
+(function(){try{if(window.keroHasSbSession()&&localStorage.getItem("keroAuthUid")){document.documentElement.className+=" kero-sess";document.body.setAttribute("data-theme",localStorage.getItem("keroTheme")||"red");}}catch(e){}
+window.__keroSplashHide=function(){var sp=document.getElementById("keroSplash");if(sp)sp.style.display="none";document.documentElement.classList.remove("kero-sess");};
+window.__keroSplashCheck=function(){if(window.__KERO_ENTERED&&window.__KERO_APP_READY&&!window.__keroSplashT){window.__keroSplashT=1;requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(window.__keroSplashHide,50);});});}};})();
+</script>
+<div id="keroSplash" role="status" aria-live="polite"><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p><i></i></div>
 <header><h1>Kero AI 🤖</h1><p>مدرسك الذكي في رحلتك التعليمية</p>
 <div id="topacct" class="hidden"><button id="acctBtn" type="button" title="حسابي" aria-label="حسابي">👤 <span>حسابي</span></button><button id="themeBtn" type="button" title="تغيير اللون" aria-label="تغيير اللون">🎨 <span>تغيير اللون</span></button><button id="logout" type="button" title="تسجيل خروج" aria-label="تسجيل خروج">🚪 <span>خروج</span></button></div>
 <div id="themeMenu" class="hidden"><p>تغيير اللون</p><button class="tbtn" data-t="night" type="button"><i style="background:#48c6ef"></i>ليلي</button><button class="tbtn" data-t="paper" type="button"><i style="background:#f0ead8"></i>ورقي</button><button class="tbtn" data-t="warm" type="button"><i style="background:#d9a05b"></i>دافئ</button><button class="tbtn" data-t="red" type="button"><i style="background:#e05252"></i>أحمر</button></div></header>
@@ -844,7 +853,8 @@ function loadUser() {
   try { var u = JSON.parse(localStorage.getItem('keroUser') || 'null'); return (u && u.name) ? u : null; } catch (e) { return null; }
 }
 function enterApp(name) {
-  state.name = name;
+  window.__KERO_ENTERED = 1; try { window.__keroSplashCheck && window.__keroSplashCheck(); } catch (e) {}
+  name = name || state.name || ''; state.name = name;
   $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('topacct').classList.remove('hidden');
   $('hello').textContent = 'أهلاً بيك يا ' + name;
   drawSubjectBtn(); drawQuick(); drawLib(); drawQuiz(); greet(); route();
@@ -1390,24 +1400,26 @@ window.__KERO_APP_READY = false;
     if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
   }
 
+  function hideSplash() { try { window.__keroSplashHide(); } catch (e) {} }
+  setTimeout(function () { hideSplash(); }, 15000);
   function reveal() {
     var u = ''; try { u = localStorage.getItem('keroAuthUid') || ''; } catch (e) {}
     if (!u) return;
     // a stored uid alone is not a sign-in: without a saved Supabase session the app would look signed in
     // while every request goes out as anon (admin panel and server saves refuse it).
     if (!window.keroHasSbSession()) return;
-    var a = el('app'), l = el('login');
-    if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
-    if (a) { a.classList.remove('hidden'); a.style.display = ''; }
-    if (a && !el('keroBootSkel')) {
-      var d = document.createElement('div');
-      d.id = 'keroBootSkel';
-      d.className = 'card';
-      d.style.cssText = 'padding:16px;text-align:center;color:#a89fa1;font-size:13px';
-      d.textContent = 'بنجهّز باقي صفحتك…';
-      var foot = a.querySelector('footer');
-      if (foot && foot.parentNode === a) a.insertBefore(d, foot); else a.appendChild(d);
-    }
+    if (window.__KERO_ENTERED) return;
+    var cu = null; try { cu = loadUser(); } catch (e) {}
+    if (!cu || !cu.name) return;      // nothing cached: the splash stays until the profile arrives
+    try {
+      var h = localStorage.getItem('keroAdminHint') || '';
+      if (h === u + ':1') SEC_ADMIN = true;
+      var l = el('login'); if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
+      window.__KERO_EARLY = 1;
+      enterApp(cu.name);
+      try { applyScope(); } catch (e) {}
+      var a = el('app'); if (a) a.style.display = '';
+    } catch (e) { window.__KERO_EARLY = 0; }
   }
   function ready() {
     window.__KERO_APP_READY = true;
@@ -1415,6 +1427,7 @@ window.__KERO_APP_READY = false;
     var d = el('keroBootSkel');
     if (d && d.parentNode) d.parentNode.removeChild(d);
     try { window.dispatchEvent(new Event('kero-app-ready')); } catch (e) {}
+    try { window.__keroSplashCheck && window.__keroSplashCheck(); } catch (e) {}
   }
   function load() {
     if (started) return; started = true;
@@ -1422,7 +1435,7 @@ window.__KERO_APP_READY = false;
     sc.src = 'app-core.js';
     sc.async = true;
     sc.onload = ready;
-    sc.onerror = function () { try { window.dispatchEvent(new Event('kero-app-failed')); } catch (e) {} };
+    sc.onerror = function () { try { window.dispatchEvent(new Event('kero-app-failed')); } catch (e) {} try { window.__keroSplashHide && window.__keroSplashHide(); } catch (e) {} };
     document.body.appendChild(sc);
   }
   function boot() {
@@ -2378,6 +2391,20 @@ inp.value = '';
 })();
 </script>
 
+<script>
+// paint the real screen from the saved state before the Supabase script downloads; the network refresh follows later.
+(function () {
+  try {
+    var u = localStorage.getItem('keroAuthUid') || '';
+    if (!u || !window.keroHasSbSession()) return;
+    var cu = loadUser(); if (!cu || !cu.name) return;
+    window.__KERO_ADMIN_HINT = (localStorage.getItem('keroAdminHint') || '') === u + ':1';
+    window.__KERO_EARLY = 1;
+    var l = document.getElementById('login'); if (l) { l.classList.add('hidden'); l.style.display = 'none'; }
+    enterApp(cu.name);
+  } catch (e) { window.__KERO_EARLY = 0; }
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 window.KERO_SUPABASE = { url: 'https://avurkgprptfpyxmyvrif.supabase.co', key: 'sb_publishable_rK4v7yQAXdXFF70i0oarUw_BpdJHVR-' };
@@ -2548,7 +2575,7 @@ var KERO_SEC_SEED = { fixed: ['اللغة العربية', 'اللغة الإن�
   { name: 'الآداب والفنون', pick: 1, options: ['علم النفس', 'اللغة الفرنسية', 'اللغة الإيطالية', 'اللغة الألمانية'] }
 ] };
 var SEC = { fixed: KERO_SEC_SEED.fixed.slice(), sections: KERO_SEC_SEED.sections.map(function (x) { return { name: x.name, pick: x.pick, options: x.options.slice() }; }) };
-var SEC_ADMIN = false;
+var SEC_ADMIN = !!window.__KERO_ADMIN_HINT;
 function secOf(name) { for (var i = 0; i < SEC.sections.length; i++) if (SEC.sections[i].name === name) return SEC.sections[i]; return null; }
 function secSanitize(v) {
   if (!v || !Array.isArray(v.sections) || !v.sections.length) return null;
@@ -2628,7 +2655,7 @@ function drawElectives() {
   });
 }
 async function secCheckAdmin(u) {
-  try { var r = await keroAuth.client().from('admins').select('user_id').eq('user_id', u).limit(1); SEC_ADMIN = !!(r && r.data && r.data.length); } catch (e) { SEC_ADMIN = false; }
+  try { var r = await keroAuth.client().from('admins').select('user_id').eq('user_id', u).limit(1); SEC_ADMIN = !!(r && r.data && r.data.length); try { localStorage.setItem('keroAdminHint', u + ':' + (SEC_ADMIN ? '1' : '0')); } catch (e2) {} } catch (e) { SEC_ADMIN = false; }
 }
 // existing students who never picked: one screen, then it is locked (only the admin changes it)
 function secAskOnce() {
@@ -2887,6 +2914,7 @@ $('acPw').onclick = async function () {
 (function boot() {
   var show = function () {
     var lg = $('login'); lg.classList.remove('hidden'); lg.style.display = '';
+    try { var _sp = $('keroSplash'); if (_sp) _sp.style.display = 'none'; document.documentElement.classList.remove('kero-sess'); } catch (e) {}
     if (!window.keroHasSbSession()) {
       // stale uid with no saved session: sign out locally so the login screen is the only way in
       try { ['keroUser', 'keroAuthUid', 'keroSB', 'keroApproved', 'keroName'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
@@ -2913,8 +2941,30 @@ $('acPw').onclick = async function () {
           }
         } catch (e) {}
         applyScope(); setTimeout(applyScope, 1800); } catch (e) {}
-      await keroAuth.syncSubject(state.subject);
-      enterApp(state.name);
+      if (window.__KERO_ENTERED) {
+        // the real screen is already up (drawn from the saved state): refresh it quietly, sync in the background
+        try { $('hello').textContent = 'أهلاً بيك يا ' + state.name; drawSubjectBtn(); drawLib(); drawQuiz(); } catch (e) {}
+        var _sub = state.subject;
+        keroAuth.syncSubject(_sub).then(function () {
+          try {
+            if (state.subject !== _sub || state.busy || state.history.length) return;
+            var H = (JSON.parse(localStorage.getItem(keroKey('keroHist')) || '{}'))[_sub];
+            var m = $('msgs');
+            if (H && H.length && m) {
+              m.innerHTML = ''; var pv = null;
+              H.forEach(function (it) {
+                if (!it || !it.text || /^\s*رد\s+تجريبي/.test(String(it.text).trim())) return;
+                if (pv && pv.role === it.role && pv.text === it.text) return;
+                pv = it; add(it.role === 'user' ? 'user' : 'model', it.text); state.history.push({ role: it.role, text: it.text });
+              });
+              m.scrollTop = m.scrollHeight;
+            }
+          } catch (e) {}
+        }).catch(function () {});
+      } else {
+        enterApp(state.name);
+        keroAuth.syncSubject(state.subject).catch(function () {});
+      }
       keroAuth.syncAll();
       setTimeout(secAskOnce, 1200);
       setTimeout(codeAskOnce, 1600);
