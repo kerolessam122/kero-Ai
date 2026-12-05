@@ -188,6 +188,7 @@ window.__keroSplashCheck=function(){if(window.__KERO_ENTERED&&window.__KERO_APP_
     <button id="tabUp" type="button">إنشاء حساب</button>
   </nav>
   <div id="paneIn">
+    <div id="lastWho" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--panel);font-size:14px"><span id="lastWhoTxt"></span><button id="lastWhoNo" type="button" style="background:none;border:0;color:#e05252;font-size:13px;padding:4px 2px;cursor:pointer;text-decoration:underline;font-family:inherit">مش أنت؟</button></div>
     <label for="emL">إيميلك</label>
     <input id="emL" type="email" dir="auto" autocomplete="email">
     <label for="pwL">كلمة السر</label>
@@ -2414,7 +2415,7 @@ window.KERO_SUPABASE = { url: 'https://avurkgprptfpyxmyvrif.supabase.co', key: '
 (function () {
 var sb = null;
 function client() {
-  if (!sb) sb = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key);
+  if (!sb) sb = window.supabase.createClient(window.KERO_SUPABASE.url, window.KERO_SUPABASE.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   return sb;
 }
 function normEmail(raw) {
@@ -2426,6 +2427,20 @@ var GENERIC_IN = 'الإيميل أو كلمة السر غلط.';
 var GENERIC_UP = 'مش قادرين نعمل الحساب بالبيانات دي. لو عندك حساب قبل كده، جرب تسجل دخول.';
 var BAD_EMAIL = 'اكتب إيميل صح (زي name@example.com).';
 var cur = null;
+function rememberWho(email, name) {
+  try {
+    var e = String(email || '').trim().toLowerCase();
+    if (e) localStorage.setItem('keroLastEmail', e);
+    var n = String(name || '').trim();
+    if (n) localStorage.setItem('keroLastName', n);
+  } catch (e2) {}
+}
+function cairoDay() {
+  var d = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+    .reduce(function (o, p) { o[p.type] = p.value; return o; }, {});
+  return d.year + '-' + d.month + '-' + d.day;
+}
+window.keroRememberWho = rememberWho;
 
 client0();
 function client0() {
@@ -2444,6 +2459,7 @@ async function signUp(emailRaw, password, name, track, electives) {
     if (ins && ins.error) await client().from('profiles').insert({ id: r.data.user.id, name: name, track: track });
   } catch (e) {}
   if (electives.length) { try { await client().rpc('kero_set_my_electives', { p_electives: electives }); } catch (e) {} }
+  rememberWho(id.value, name);
   return { ok: true, user: r.data.user };
 }
 async function signIn(emailRaw, password) {
@@ -2451,12 +2467,17 @@ async function signIn(emailRaw, password) {
   if (id.type === 'invalid') return { ok: false, error: GENERIC_IN };
   var r = await client().auth.signInWithPassword({ email: id.value, password: password });
   if (r.error) return { ok: false, error: GENERIC_IN };
+  rememberWho(id.value, '');
   try {
-    await client().from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', r.data.user.id);
-    var day = new Intl.DateTimeFormat('en', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
-      .reduce(function (o, p) { o[p.type] = p.value; return o; }, {});
-    // daily rows are presence-only: insert once per day, a same-day duplicate (409) is expected and fine
-    await client().from('daily').insert({ day: day.year + '-' + day.month + '-' + day.day, user_id: r.data.user.id });
+    // once per Cairo day per device (and per account): last_seen and the presence row are not rewritten on every sign-in
+    var today = cairoDay(), mark = r.data.user.id + ':' + today, done = '';
+    try { done = localStorage.getItem('keroPresenceDay') || ''; } catch (e3) {}
+    if (done !== mark) {
+      await client().from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', r.data.user.id);
+      // daily rows are presence-only: a same-day duplicate (409) is expected and fine
+      await client().from('daily').insert({ day: today, user_id: r.data.user.id });
+      try { localStorage.setItem('keroPresenceDay', mark); } catch (e4) {}
+    }
   } catch (e) {}
   return { ok: true, user: r.data.user };
 }
@@ -2829,6 +2850,7 @@ window.keroPostLogin = async function (user, prof) {
     if (p && p.track) state.track = p.track;
     if (p && Array.isArray(p.electives)) state.electives = p.electives;
     saveUser();
+    try { keroRememberWho(user.email, state.name); } catch (e) {}
     await keroAuth.syncAll();
   } catch (e) {}
   location.reload();
@@ -2911,9 +2933,30 @@ $('acPw').onclick = async function () {
   $('acPw1').value = ''; $('acPw2').value = '';
   $('acOk').textContent = 'كلمة السر اتغيّرت ✅';
 };
+// returning student: prefill the saved email, greet by name, and land on the password field
+(function () {
+  function g(i) { return document.getElementById(i); }
+  function saved() { try { return { e: localStorage.getItem('keroLastEmail') || '', n: localStorage.getItem('keroLastName') || '' }; } catch (e) { return { e: '', n: '' }; } }
+  window.__keroWelcome = function (focus) {
+    var w = g('lastWho'), em = g('emL'), pw = g('pwL'); if (!w || !em) return;
+    var s = saved();
+    if (!s.e) { w.classList.add('hidden'); w.style.display = 'none'; return; }
+    if (!em.value) em.value = s.e;
+    g('lastWhoTxt').textContent = s.n ? 'أهلاً يا ' + s.n + ' تاني 👋' : 'أهلاً بيك تاني 👋';
+    w.classList.remove('hidden'); w.style.display = 'flex';
+    if (focus && pw && !pw.value) { try { pw.focus(); } catch (e) {} }
+  };
+  var no = g('lastWhoNo');
+  if (no) no.onclick = function () {
+    try { localStorage.removeItem('keroLastEmail'); localStorage.removeItem('keroLastName'); } catch (e) {}
+    var w = g('lastWho'), em = g('emL'); if (w) { w.classList.add('hidden'); w.style.display = 'none'; }
+    if (em) { em.value = ''; try { em.focus(); } catch (e) {} }
+  };
+  window.__keroWelcome(false);
+})();
 (function boot() {
   var show = function () {
-    var lg = $('login'); var _fg = $('forgot'); if (!(_fg && !_fg.classList.contains('hidden'))) { lg.classList.remove('hidden'); lg.style.display = ''; }
+    var lg = $('login'); var _fg = $('forgot'); if (!(_fg && !_fg.classList.contains('hidden'))) { lg.classList.remove('hidden'); lg.style.display = ''; try { window.__keroWelcome(true); } catch (e) {} }
     try { var _sp = $('keroSplash'); if (_sp) _sp.style.display = 'none'; document.documentElement.classList.remove('kero-sess'); } catch (e) {}
     if (!window.keroHasSbSession()) {
       // stale uid with no saved session: sign out locally so the login screen is the only way in
@@ -2932,6 +2975,7 @@ $('acPw').onclick = async function () {
       if (p && p.track) state.track = p.track;
       if (p && Array.isArray(p.electives)) state.electives = p.electives;
       saveUser();
+      try { keroRememberWho(sess.user.email, state.name); } catch (e) {}
       try { await loadSections(); await secCheckAdmin(sess.user.id);
         try {
           var mdEl = (sess.user.user_metadata || {}).electives;
