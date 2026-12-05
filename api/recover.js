@@ -257,6 +257,77 @@ module.exports = async (req, res) => {
       return msgFor(res, 200, { ok: true, password: pw, name: name });
     }
 
+    // ---- الأدمن: قايمة كل الحسابات (اسم + إيميل) ----
+    if (action === 'admin-users') {
+      if (limited(ip, 60)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
+      const me = await userFromToken(b.token);
+      if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
+      if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
+      const k = secret();
+      const users = [];
+      for (let page = 1; page <= 10; page++) {
+        let arr = [];
+        try {
+          const r = await fetch(SUPA + '/auth/v1/admin/users?page=' + page + '&per_page=1000', {
+            headers: { apikey: k, Authorization: 'Bearer ' + k }
+          });
+          if (!r.ok) break;
+          const j = await r.json();
+          arr = (j && j.users) || [];
+        } catch (e) { break; }
+        arr.forEach(function (u) {
+          users.push({
+            id: u.id,
+            email: u.email || '',
+            name: (u.user_metadata && u.user_metadata.name) || '',
+            created_at: u.created_at || ''
+          });
+        });
+        if (arr.length < 1000) break;
+      }
+      try {
+        const r2 = await rest('profiles?select=id,name&limit=5000');
+        if (r2.ok) {
+          const a2 = await r2.json();
+          const map = {};
+          (Array.isArray(a2) ? a2 : []).forEach(function (x) { if (x && x.id) map[x.id] = x.name || ''; });
+          users.forEach(function (u) { if (map[u.id]) u.name = map[u.id]; });
+        }
+      } catch (e) {}
+      return msgFor(res, 200, { ok: true, users: users });
+    }
+
+    // ---- الأدمن: تغيير اسم طالب ----
+    if (action === 'admin-rename') {
+      if (limited(ip, 60)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
+      const me = await userFromToken(b.token);
+      if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
+      if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
+      const userId = String(b.userId || '').trim();
+      if (!userId) return msgFor(res, 400, { ok: false, msg: 'اختار الطالب الأول.' });
+      const name = String(b.name == null ? '' : b.name).replace(/\s+/g, ' ').trim();
+      if (name.length < 2) return msgFor(res, 400, { ok: false, msg: 'الاسم قصير أوي.' });
+      if (name.length > 40) return msgFor(res, 400, { ok: false, msg: 'الاسم طويل أوي (٤٠ حرف كحد أقصى).' });
+      if (!normName(name)) return msgFor(res, 400, { ok: false, msg: 'الاسم لازم يبقى فيه حروف.' });
+      let patched = 0;
+      try {
+        const r = await rest('profiles?id=eq.' + encodeURIComponent(userId), {
+          method: 'PATCH', headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ name: name })
+        });
+        if (r.ok) { const a = await r.json(); patched = Array.isArray(a) ? a.length : 0; }
+      } catch (e) {}
+      if (!patched) {
+        try {
+          await rest('profiles', {
+            method: 'POST', headers: { Prefer: 'return=minimal' },
+            body: JSON.stringify([{ id: userId, name: name }])
+          });
+        } catch (e) {}
+      }
+      return msgFor(res, 200, { ok: true, name: name });
+    }
+
     return msgFor(res, 400, { ok: false, msg: 'طلب مش معروف.' });
   } catch (e) {
     return msgFor(res, 500, { ok: false, msg: 'حصلت مشكلة في السيرفر. جرب تاني.' });

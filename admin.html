@@ -86,6 +86,18 @@
   var TAB = 'over';
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // توحيد الاسم العربي للبحث: تشكيل، تطويل، همزات، ى/ي، ة/ه، مسافات وعلامات
+  function normAr(v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u064B-\u0652\u0670]/g, '')
+      .replace(/\u0640/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/[\u0649\u064A]/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/[\u0660-\u0669]/g, function (d) { return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)); })
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .toLowerCase();
+  }
   function blank() { root.innerHTML = ''; document.title = ''; }
   function notice(title, msg, btnLabel, btnHref, retry) {
     document.title = 'اللوحة';
@@ -275,6 +287,18 @@
     try { var r = await rpc('kero_admin_users', t); if (r.ok) { var a = await r.json(); out.list = Array.isArray(a) ? a : []; } } catch (e) {}
     try { var r2 = await rpc('kero_admin_pending', t); if (r2.ok) { var b = await r2.json(); out.pend = Array.isArray(b) ? b : []; } } catch (e) {}
     return out;
+  }
+  async function loadNames(t) {
+    var m = {};
+    try {
+      var r = await fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+        body: JSON.stringify({ action: 'admin-users', token: t }) });
+      if (r.ok) {
+        var j = await r.json();
+        if (j && j.ok && Array.isArray(j.users)) j.users.forEach(function (u) { if (u && u.id) m[u.id] = u; });
+      }
+    } catch (e) {}
+    return m;
   }
   async function loadBooks() {
     try {
@@ -522,6 +546,7 @@
 
   async function tabUsers(t) {
     var d = await loadUsers(t);
+    var M = await loadNames(t);
     var EL = await loadElectives(t);
     var h = '';
     h += '<h2>حسابات في انتظار الموافقة</h2>';
@@ -537,16 +562,35 @@
     h += '<button class="btn ghost" id="csvBtn">تنزيل ملف CSV بكل المستخدمين</button><p class="msg" id="csvMsg"></p>';
     if (!d.list.length) h += '<p class="empty">مفيش مستخدمين أو مش قادر أقراهم دلوقتي. جرّب تحديث الصفحة.</p>';
     else h += d.list.map(function (x) {
-      return '<div class="row' + (x.blocked ? ' done' : '') + '" data-uid="' + esc(x.id) + '"><div class="b">' + esc(x.name || 'من غير اسم') +
+      var nm = x.name || ((M[x.id] && M[x.id].name) || '');
+      var em = (M[x.id] && M[x.id].email) || '';
+      return '<div class="row' + (x.blocked ? ' done' : '') + '" data-uid="' + esc(x.id) + '" data-nm="' + esc(normAr(nm)) + '" data-em="' + esc(em.toLowerCase()) + '"><div class="b">' + esc(nm || 'من غير اسم') +
         (x.is_admin ? ' <span style="color:var(--accent);font-size:11.5px">(مسؤول)</span>' : '') + '</div>' +
-        '<div class="m">' + esc(x.track || '—') + ((EL[x.id] && EL[x.id].length) ? ' • مادته: ' + esc(EL[x.id].join('، ')) : '') + ' • اتسجل ' + esc(when(x.created_at)) + ' • ' + (x.blocked ? 'موقوف' : 'نشط') + '</div>' +
+        '<div class="m">' + (em ? esc(em) + ' • ' : '') + esc(x.track || '—') + ((EL[x.id] && EL[x.id].length) ? ' • مادته: ' + esc(EL[x.id].join('، ')) : '') + ' • اتسجل ' + esc(when(x.created_at)) + ' • ' + (x.blocked ? 'موقوف' : 'نشط') + '</div>' +
         (x.is_admin ? '' : '<div class="acts"><button class="' + (x.blocked ? 'ok' : 'del') + '" data-block="' + esc(x.id) + '" data-on="' + (x.blocked ? '1' : '') + '">' +
           (x.blocked ? 'فعّل الحساب' : 'احظر الحساب') + '</button>' +
           '<button data-note="' + esc(x.id) + '">تنبيه</button>' +
           '<button data-pw="' + esc(x.id) + '">🔑 باسورد جديد</button>' +
+          '<button data-rn="' + esc(x.id) + '">✏️ الاسم</button>' +
           '<button data-sec="' + esc(x.id) + '">القسم والمادة</button></div>') +
         '</div>';
     }).join('');
+    var knownIds = {};
+    d.list.forEach(function (x) { knownIds[x.id] = 1; });
+    var extra = Object.keys(M).filter(function (id) { return !knownIds[id]; });
+    if (extra.length) {
+      h += '<h2>حسابات من غير ملف طالب (' + extra.length + ')</h2>';
+      h += '<p class="m">دول حسابات موجودة في السيرفر بس مش ظاهرين في القايمة اللي فوق. اكتب الاسم أو الإيميل اللي تدوّر بيه.</p>';
+      h += extra.map(function (id) {
+        var u = M[id] || {};
+        var nm = u.name || '';
+        var em = u.email || '';
+        return '<div class="row" data-uid="' + esc(id) + '" data-nm="' + esc(normAr(nm)) + '" data-em="' + esc(em.toLowerCase()) + '"><div class="b">' + esc(nm || 'من غير اسم') +
+          '</div><div class="m">' + (em ? esc(em) + ' • ' : '') + 'من غير ملف طالب</div>' +
+          '<div class="acts"><button data-rn="' + esc(id) + '">✏️ الاسم</button>' +
+          '<button data-pw="' + esc(id) + '">🔑 باسورد جديد</button></div></div>';
+      }).join('');
+    }
     h += '<div class="row hidden" id="secBox"><div class="b" id="secWho">القسم والمادة</div>' +
       '<label class="f">القسم</label><select id="secSel"></select><label class="f" id="secElLbl">المادة</label><div class="chips" id="secEl"></div>' +
       '<button class="btn" id="secUserSave">حفظ</button><p class="msg" id="secUserMsg"></p></div>';
@@ -633,11 +677,50 @@
         try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       };
     });
+    root.querySelectorAll('[data-rn]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-rn');
+        var u = d.list.filter(function (x) { return x.id === id; })[0] || {};
+        var cur = u.name || ((M[id] && M[id].name) || '');
+        var nn = prompt('الاسم الجديد للطالب:', cur);
+        if (nn === null) return;
+        nn = String(nn).replace(/\s+/g, ' ').trim();
+        var m1 = document.getElementById('usersMsg');
+        if (nn.length < 2) { if (m1) flash(m1, 'الاسم قصير أوي.', true); return; }
+        b.disabled = true;
+        var out = null;
+        try {
+          var r = await fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+            body: JSON.stringify({ action: 'admin-rename', token: t, userId: id, name: nn }) });
+          out = await r.json();
+        } catch (e) { out = null; }
+        b.disabled = false;
+        if (!out || !out.ok) { if (m1) flash(m1, (out && out.msg) || 'مش قادر أغيّر الاسم دلوقتي. جرب تاني.', true); return; }
+        u.name = out.name;
+        if (!M[id]) M[id] = {};
+        M[id].name = out.name;
+        var rw = root.querySelector('.row[data-uid="' + id + '"]');
+        if (rw) {
+          var bb = rw.querySelector('.b');
+          if (bb) bb.textContent = out.name;
+          rw.setAttribute('data-nm', normAr(out.name));
+        }
+        if (m1) flash(m1, 'اتغيّر الاسم لـ ' + out.name + ' ✅', false);
+      };
+    });
     var sb = document.getElementById('userSearch');
     if (sb) sb.oninput = function () {
-      var q = (sb.value || '').trim();
+      var raw = (sb.value || '').trim();
+      var q = normAr(raw);
+      var em = raw.toLowerCase();
       root.querySelectorAll('main .row[data-uid]').forEach(function (r) {
-        r.style.display = (!q || (r.textContent || '').indexOf(q) >= 0) ? '' : 'none';
+        var hit = !raw;
+        if (!hit) {
+          var nm = r.getAttribute('data-nm') || '';
+          var ad = r.getAttribute('data-em') || '';
+          hit = (q && nm.indexOf(q) >= 0) || (em && ad.indexOf(em) >= 0) || ((r.textContent || '').indexOf(raw) >= 0);
+        }
+        r.style.display = hit ? '' : 'none';
       });
     };
     var secCfg = await loadSecCfg(t), secFor = '', secPick = [];
