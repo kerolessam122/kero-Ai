@@ -622,7 +622,15 @@ function addImageFile(file) {
   img.src = url;
 }
 // build 98: no subject in the greeting - he teaches every subject now, not one.
-function greet() { add('model', 'أهلاً! أنا مساعدك الذكي. اسألني في أي حاجة وهساعدك فيها.'); }
+// build 114: one greeting per chat, never two. greet() used to append a bubble every time any path
+// ran it (boot finishing, the first open, a subject switch and its ensureSubject callback, a saved
+// history that already has one), so two paths firing stacked two identical bubbles. Now it only
+// seeds an empty chat and does nothing once the chat has any message.
+function greet() {
+  var m = $('msgs');
+  if (!m || m.querySelectorAll('p.m').length) return;
+  add('model', 'أهلاً! أنا مساعدك الذكي. اسألني في أي حاجة وهساعدك فيها.');
+}
 function drawLib() {
   var box = $('lib'); box.innerHTML = '';
   var h = document.createElement('h3'); h.textContent = 'المكتبة: ' + state.subject; box.appendChild(h);
