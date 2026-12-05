@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 <link rel="preload" as="script" href="app-core.js">
-<style>#keroSplash{display:none;position:fixed;inset:0;z-index:99990;background:#0b0b0e;color:#e8e2e2;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:Tahoma,Arial,sans-serif}html.kero-sess #keroSplash{display:flex}#keroSplash h1{color:#f5b83d;margin:0 0 6px;font-size:28px}#keroSplash p{color:#a89fa1;margin:0 0 22px;font-size:14px}#keroSplash i{width:34px;height:34px;border:3px solid #2a2a30;border-top-color:#f5b83d;border-radius:50%;animation:keroSpin .8s linear infinite}@keyframes keroSpin{to{transform:rotate(360deg)}}</style>
+<style>html.keroGate .wrap>#forgot:not(.hidden){display:block!important}#keroSplash{display:none;position:fixed;inset:0;z-index:99990;background:#0b0b0e;color:#e8e2e2;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:Tahoma,Arial,sans-serif}html.kero-sess #keroSplash{display:flex}#keroSplash h1{color:#f5b83d;margin:0 0 6px;font-size:28px}#keroSplash p{color:#a89fa1;margin:0 0 22px;font-size:14px}#keroSplash i{width:34px;height:34px;border:3px solid #2a2a30;border-top-color:#f5b83d;border-radius:50%;animation:keroSpin .8s linear infinite}@keyframes keroSpin{to{transform:rotate(360deg)}}</style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2316161c%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2258%22%20height%3D%2258%22%20rx%3D%2212%22%20fill%3D%22none%22%20stroke%3D%22%23f5b83d%22%20stroke-width%3D%222%22%20stroke-opacity%3D%22.5%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2243%22%20font-family%3D%22Tahoma%2CArial%2Csans-serif%22%20font-size%3D%2234%22%20font-weight%3D%22bold%22%20fill%3D%22%23f5b83d%22%20text-anchor%3D%22middle%22%3EK%3C%2Ftext%3E%3C%2Fsvg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -823,7 +823,7 @@ function tab(which) {
   $('tabS').classList.toggle('on', which === 'sums');
 }
 function route() {
-  var inChat = location.hash === '#chat' && !$('app').classList.contains('hidden');
+  var inChat = location.hash === '#chat' && !!$('app') && !$('app').classList.contains('hidden');
   $('chatView').classList.toggle('hidden', !inChat);
   // build 96: #chatView is fixed over the whole screen, so it covered the page footer and its link
   // could not be tapped. The footer follows the chat view (see placeFooter below).
@@ -2758,7 +2758,7 @@ async function codeAskOnce() {
   var fl = $('forgotLink');
   if (fl) fl.onclick = function (e) {
     e.preventDefault();
-    $('login').classList.add('hidden'); $('app').classList.add('hidden');
+    $('login').classList.add('hidden'); var _ap = $('app'); if (_ap) _ap.classList.add('hidden');
     $('forgot').classList.remove('hidden');
     $('fgErr').textContent = ''; $('fgOk').textContent = '';
     $('fgId').value = ($('emL') && $('emL').value) || '';
