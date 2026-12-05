@@ -92,7 +92,10 @@ function fail(res, status, message) {
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return fail(res, 405, 'الطلب لازم يبقى POST.');
-  const key = process.env.GEMINI_API_KEY;
+  // One key is enough; GEMINI_API_KEY_2 / GEMINI_API_KEY_3 are optional extras used when a key hits its quota.
+  const KEYS = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2, process.env.GEMINI_API_KEY_3]
+    .map(k => String(k || '').trim()).filter((k, i, a) => k && a.indexOf(k) === i);
+  const key = KEYS[0];
   if (!key) { console.error('GEMINI_API_KEY is missing'); return fail(res, 503, 'المدرس مش متاح دلوقتي، جرب تاني بعد لحظة.'); }
 
   const ip = String((req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim();
@@ -162,6 +165,7 @@ module.exports = async (req, res) => {
     || /^(اكتب نفس الإجابة دي|قيّم إجابة الطالب|قيّم إجاب|قيّم|لخّص|استخرج|حلّل)/.test(firstUserText);
   const isFirstTurn = contents.length === 1 && !INTERNAL_CALL;
   const sysBase = isExtract ? extractPrompt(subject, unit, lesson, from, to) : systemPrompt(subject, (typeof track === 'string' ? track.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : ''), isFirstTurn);
+  const T0 = Date.now();
   const callModel = async (extra) => {
   const reqBody = JSON.stringify({
     systemInstruction: { parts: [{ text: extra ? (sysBase + '\n' + extra) : sysBase }] },
@@ -170,22 +174,32 @@ module.exports = async (req, res) => {
   });
   // Retry with backoff on provider overload (5xx / 429) and network errors, rotating through the model chain.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const waits = [0, 400, 900, 1500, 2200];
-  const dead = {};
+  // Up to 8 tries, backing off a little more each time, but never starting a new try after ~8.5s in total.
+  const waits = [0, 400, 900, 1500, 2200, 2800, 3200, 3600];
+  const dead = {}, deadKey = {};
   let upstream = null, lastStatus = 0, turn = 0;
   for (let attempt = 0; attempt < waits.length; attempt++) {
+    if (Date.now() - T0 + waits[attempt] > 8500) break;
     if (waits[attempt]) await sleep(waits[attempt]);
     const live = CHAIN.filter(m => !dead[m]);
-    if (!live.length) break;
-    const model = live[turn % live.length]; turn++;
+    const liveKeys = KEYS.filter(k => !deadKey[k]);
+    if (!live.length || !liveKeys.length) break;
+    const model = live[turn % live.length];
+    const useKey = liveKeys[(turn + Math.floor(turn / live.length)) % liveKeys.length]; turn++;
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': useKey },
         body: reqBody,
       });
       lastStatus = r.status;
       if (r.ok) { upstream = r; break; }
+      if ((r.status === 401 || r.status === 403) && liveKeys.length > 1) {
+        console.error('chat upstream key rejected', r.status); // a bad extra key: skip that key, keep the model
+        deadKey[useKey] = true;
+        if (attempt + 1 < waits.length) waits[attempt + 1] = 0;
+        continue;
+      }
       if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) {
         console.error('chat upstream config error', r.status, model);
         dead[model] = true; // skip this model from now on, try the next one right away
