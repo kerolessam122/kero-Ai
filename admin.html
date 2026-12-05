@@ -124,6 +124,84 @@
     return null;
   }
   function hdr(t) { return { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; }
+
+  // The panel can stay open for hours but a login token lasts about an hour, so a save made later
+  // came back 401. Every request to Supabase or /api now goes through here first: if the token is
+  // close to expiring it is renewed with the refresh token (and stored back, so the main site's
+  // login stays valid too), and the request is sent with the fresh one.
+  var _tokRef = null;
+  function rawSession() {
+    var keys = [TOKKEY];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^sb-.*-auth-token/.test(k) && k.indexOf('.') < 0 && keys.indexOf(k) < 0) keys.push(k);
+      }
+    } catch (e) {}
+    for (var j = 0; j < keys.length; j++) {
+      try {
+        var raw = localStorage.getItem(keys[j]), chunked = false;
+        if (!raw && localStorage.getItem(keys[j] + '.0') != null) {
+          var parts = [], n = 0;
+          while (localStorage.getItem(keys[j] + '.' + n) != null) { parts.push(localStorage.getItem(keys[j] + '.' + n)); n++; }
+          raw = parts.join(''); chunked = n;
+        }
+        if (!raw) continue;
+        var o = JSON.parse(raw);
+        if (o && o.access_token) return { key: keys[j], obj: o, chunked: chunked };
+      } catch (e) {}
+    }
+    return null;
+  }
+  async function freshToken() {
+    var rs = rawSession();
+    if (!rs) return '';
+    var o = rs.obj, exp = (o.expires_at || 0) * 1000;
+    if (exp - Date.now() > 120000) return o.access_token;
+    if (_tokRef) return _tokRef;
+    if (!o.refresh_token) return o.access_token;
+    _tokRef = (async function () {
+      try {
+        var r = await window.__origFetch(SUPA + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: o.refresh_token })
+        });
+        if (!r.ok) return o.access_token;
+        var n = await r.json();
+        if (!n || !n.access_token) return o.access_token;
+        o.access_token = n.access_token;
+        if (n.refresh_token) o.refresh_token = n.refresh_token;
+        o.expires_in = n.expires_in;
+        o.expires_at = n.expires_at || (Math.floor(Date.now() / 1000) + (n.expires_in || 3600));
+        if (n.user) o.user = n.user;
+        try {
+          localStorage.setItem(rs.key, JSON.stringify(o));
+          if (rs.chunked) { for (var c = 0; c < rs.chunked; c++) localStorage.removeItem(rs.key + '.' + c); }
+        } catch (e) {}
+        return o.access_token;
+      } catch (e) { return o.access_token; }
+      finally { setTimeout(function () { _tokRef = null; }, 1500); }
+    })();
+    return _tokRef;
+  }
+  if (!window.__origFetch) {
+    window.__origFetch = window.fetch.bind(window);
+    window.fetch = async function (url, init) {
+      try {
+        var u = typeof url === 'string' ? url : (url && url.url) || '';
+        var a = init && init.headers && init.headers.Authorization;
+        if (a && /^Bearer /.test(a) && (u.indexOf(SUPA) === 0 || u.indexOf('/api/') === 0) && u.indexOf('/auth/v1/') < 0) {
+          var ft = await freshToken();
+          if (ft && a !== 'Bearer ' + ft) {
+            var h2 = {}; for (var k2 in init.headers) h2[k2] = init.headers[k2];
+            h2.Authorization = 'Bearer ' + ft;
+            init = Object.assign({}, init, { headers: h2 });
+          }
+        }
+      } catch (e) {}
+      return window.__origFetch(url, init);
+    };
+  }
   function hdrUp(t) { var h = hdr(t); h.Prefer = 'resolution=merge-duplicates,return=representation'; return h; }
   function api(path, opts) { return fetch(SUPA + '/rest/v1/' + path, opts); }
   function rpc(name, t) { return api('rpc/' + name, { method: 'POST', headers: hdr(t), body: '{}' }); }
@@ -1126,6 +1204,19 @@
         flash(m, 'اختار ملف الكتاب الأول (أو حطّ لينك ملف).', true);
         return;
       }
+      // the same file pasted for a different book is the one mistake that is easy to make by hand:
+      // stop once and name the book that already has this link
+      var _same = null;
+      (rows || []).forEach(function (r0) {
+        if (_same || !r0 || !r0.url) return;
+        var a0 = driveId(r0.url), b0 = driveId(url);
+        if ((a0 && a0 === b0) || normUrl(r0.url) === normUrl(url)) _same = r0;
+      });
+      if (_same && window.__bkDupOk !== url) {
+        window.__bkDupOk = url;
+        flash(m, 'اللينك ده نفسه متضاف قبل كده في كتاب «' + _same.title + '». لو ده كتاب تاني، انسخ لينكه هو وحطه. لو متأكد، دوس «ضيف الكتاب» تاني.', true, true);
+        return;
+      }
       var lk = linkKind(url);
       if (lk !== 'file' && lk !== 'b2' && lk !== 'drive' && lk !== 'onedrive') {
         var why2 = linkNote(url).replace(/^(ok|bad):/, '');
@@ -1902,6 +1993,7 @@
     document.title = 'اللوحة';
     if (!root.innerHTML) root.innerHTML = '<p class="note" style="padding:24px;text-align:center">بتحميل…</p>';
     var s = session();
+    if (!s && hadExpired) { try { await freshToken(); } catch (e) {} s = session(); }
     if (!s) {
       if (hadExpired) notice('محتاج تسجيل دخول', 'الجلسة انتهت. سجّل دخول من الموقع الأول، وبعدين افتح اللوحة دي تاني.', 'افتح الموقع', '/');
       else notice('محتاج تسجيل دخول', 'الصفحة دي بتفتح بعد تسجيل الدخول من الموقع.', 'افتح الموقع', '/');
