@@ -388,23 +388,80 @@ var NPHX = [
 })();
 function svgEsc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function wrapChars(t, n) { var words = t.split(' '), out = [], cur = ''; for (var i = 0; i < words.length; i++) { var x = cur ? cur + ' ' + words[i] : words[i]; if (x.length > n && cur) { out.push(cur); cur = words[i]; } else cur = x; } if (cur) out.push(cur); return out; }
+/* build 113: نص عقدة الخريطة كان بيتكتب في سطر واحد، فأي نقطة طويلة كانت تخرج من الصندوق
+   وتتقص على الموبايل (الألماني/الفرنسي/الإيطالي والكيمياء والمحاسبة أكثرهم). بقى النص بيلف على
+   عرض الصندوق والصندوق بيطول على قدّه. لو السطر قصير الشكل بالظبط زي الأول. */
+var __mapCtx = null;
+function mapTextW(t, fs, bold) {
+  try {
+    if (!__mapCtx) __mapCtx = document.createElement('canvas').getContext('2d');
+    __mapCtx.font = (bold ? 'bold ' : '') + fs + 'px Tahoma, Arial, sans-serif';
+    var w = __mapCtx.measureText(String(t)).width;
+    if (w > 0) return w;
+  } catch (e) {}
+  return String(t).length * fs * 0.55;
+}
+function mapWrap(t, maxW, fs, bold) {
+  var words = String(t).split(/\s+/), out = [], cur = '';
+  for (var i = 0; i < words.length; i++) {
+    var cand = cur ? cur + ' ' + words[i] : words[i];
+    if (cur && mapTextW(cand, fs, bold) > maxW) { out.push(cur); cur = words[i]; }
+    else cur = cand;
+  }
+  if (cur) out.push(cur);
+  var fin = [];
+  out.forEach(function (ln) { mapFit(ln, maxW, fs, bold).forEach(function (x) { fin.push(x); }); });
+  return fin.length ? fin : [''];
+}
+// سطر واحد طويل أوي (كلمة واحدة أطول من الصندوق) بيتقسم بالحرف
+function mapFit(ln, maxW, fs, bold) {
+  if (mapTextW(ln, fs, bold) <= maxW) return [ln];
+  var fin = [], part = '';
+  for (var k = 0; k < ln.length; k++) {
+    var nx = part + ln.charAt(k);
+    if (part && mapTextW(nx, fs, bold) > maxW) { fin.push(part); part = ln.charAt(k); }
+    else part = nx;
+  }
+  if (part) fin.push(part);
+  return fin.length ? fin : [ln];
+}
+// اتجاه السطر بيتحدد من النقطة كلها مش من السطر لوحده: نقطة لاتينية أكتر من عربي تتكتب ltr
+// (زي German اللي فيها «و» بين الجمل)، وإلا rtl. كده ترتيب الكلام ما يتلغبطش عند لف السطر.
+function mapDir(t) {
+  var ar = (String(t).match(/[\u0600-\u06FF]/g) || []).length;
+  var la = (String(t).match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+  return la > ar ? ' direction="ltr"' : ' direction="rtl"';
+}
 function buildMapSVG(mp) {
   var W = 420, x0 = 14, bw = W - x0 * 2, cx = W / 2;
-  var y = 14, rh = 52, s = '';
+  var avail = bw - 40, y = 14, s = '';
+  var rl = mapWrap(mp.root, avail - 8, 19, true), rd = mapDir(mp.root);
+  var rh = Math.max(52, rl.length * 25 + 18);
   s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + rh + '" rx="26" fill="#e5484d"/>';
-  s += '<text x="' + cx + '" y="' + (y + rh / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(mp.root) + '</text>';
+  var rb = y + (rh - (rl.length - 1) * 25) / 2;
+  rl.forEach(function (ln, i) {
+    s += '<text x="' + cx + '" y="' + (rb + i * 25) + '" text-anchor="middle" dominant-baseline="middle"' + rd + ' font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(ln) + '</text>';
+  });
   y += rh;
   mp.branches.forEach(function (b) {
     s += '<line x1="' + cx + '" y1="' + y + '" x2="' + cx + '" y2="' + (y + 22) + '" stroke="#f0b429" stroke-width="4"/>';
     s += '<polygon points="' + (cx - 8) + ',' + (y + 18) + ' ' + (cx + 8) + ',' + (y + 18) + ' ' + cx + ',' + (y + 30) + '" fill="#f0b429"/>';
     y += 30;
-    var h = 40 + b.pts.length * 27 + 12;
+    var tl = mapWrap(b.t, avail, 18, true), td = mapDir(b.t);
+    var lastTitle = y + 30 + (tl.length - 1) * 23;
+    var py = lastTitle + 30, rows = [];
+    (b.pts || []).forEach(function (p2, i) {
+      var ls = mapWrap(p2, avail, 16.5, false), pd = mapDir(p2);
+      if (i > 0) py += 27;
+      for (var j = 0; j < ls.length; j++) { if (j > 0) py += 24; rows.push([ls[j], py, pd]); }
+    });
+    var h = Math.max(52, (rows.length ? rows[rows.length - 1][1] : lastTitle) - y + 19);
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="14" fill="#211b1c" stroke="#3a3435"/>';
-    s += '<text x="' + cx + '" y="' + (y + 30) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(b.t) + '</text>';
-    var ty = y + 60;
-    b.pts.forEach(function (p2) {
-      s += '<text x="' + cx + '" y="' + ty + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" fill="#f7f0f0">' + svgEsc(p2) + '</text>';
-      ty += 27;
+    tl.forEach(function (ln, i) {
+      s += '<text x="' + cx + '" y="' + (y + 30 + i * 23) + '" text-anchor="middle"' + td + ' font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(ln) + '</text>';
+    });
+    rows.forEach(function (r) {
+      s += '<text x="' + cx + '" y="' + r[1] + '" text-anchor="middle"' + r[2] + ' font-family="Tahoma, Arial, sans-serif" font-size="16.5" fill="#f7f0f0">' + svgEsc(r[0]) + '</text>';
     });
     y += h;
   });
@@ -417,22 +474,31 @@ function buildTableSVG(tb) {
   var colW = (bw - 2) / (hasC ? 3 : 2);
   var ax = W - x0 - colW, bx = hasC ? (W - x0 - colW * 2) : x0, cxx = x0;
   var y = 14, s = '';
-  s += '<text x="' + (W / 2) + '" y="' + (y + 20) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(tb.caption) + '</text>';
-  y += 38;
-  function thead(tx, label) {
-    s += '<rect x="' + tx + '" y="' + y + '" width="' + colW + '" height="34" rx="10" fill="#e5484d"/>';
-    s += '<text x="' + (tx + colW / 2) + '" y="' + (y + 17) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" font-weight="bold" fill="#ffffff">' + svgEsc(label) + '</text>';
+  var cap = mapWrap(tb.caption, bw - 20, 18, true);
+  cap.forEach(function (ln, i) {
+    s += '<text x="' + (W / 2) + '" y="' + (y + 20 + i * 24) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(ln) + '</text>';
+  });
+  y += 38 + (cap.length - 1) * 24;
+  var hA = mapWrap(tb.colA, colW - 12, 16.5, true), hB = mapWrap(tb.colB, colW - 12, 16.5, true);
+  var hC = hasC ? mapWrap(tb.colC, colW - 12, 16.5, true) : [];
+  var hh = Math.max(34, Math.max(hA.length, hB.length, hC.length) * 22 + 12);
+  function thead(tx, lines) {
+    s += '<rect x="' + tx + '" y="' + y + '" width="' + colW + '" height="' + hh + '" rx="10" fill="#e5484d"/>';
+    lines.forEach(function (ln, i) {
+      s += '<text x="' + (tx + colW / 2) + '" y="' + (y + hh / 2 + (i - (lines.length - 1) / 2) * 22) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" font-weight="bold" fill="#ffffff">' + svgEsc(ln) + '</text>';
+    });
   }
-  thead(ax, tb.colA); thead(bx, tb.colB); if (hasC) thead(cxx, tb.colC);
-  y += 42;
+  thead(ax, hA); thead(bx, hB); if (hasC) thead(cxx, hC);
+  y += hh + 8;
   tb.rows.forEach(function (r) {
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="30" rx="9" fill="#2a2325"/>';
     s += '<text x="' + (W / 2) + '" y="' + (y + 15) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16" font-weight="bold" fill="#f0b429">' + svgEsc(r.label) + '</text>';
     y += 34;
-    var lim = hasC ? 11 : 17, aa = [], bb = [], cc = [];
-    r.a.forEach(function (l) { wrapChars(l, lim).forEach(function (w) { aa.push(w); }); });
-    r.b.forEach(function (l) { wrapChars(l, lim).forEach(function (w) { bb.push(w); }); });
-    if (hasC) (r.c || []).forEach(function (l) { wrapChars(l, lim).forEach(function (w) { cc.push(w); }); });
+    var lim = hasC ? 11 : 17, cw = colW - 14, aa = [], bb = [], cc = [];
+    function cellPush(arr, l) { wrapChars(l, lim).forEach(function (w) { mapFit(w, cw, 15.5, false).forEach(function (x) { arr.push(x); }); }); }
+    r.a.forEach(function (l) { cellPush(aa, l); });
+    r.b.forEach(function (l) { cellPush(bb, l); });
+    if (hasC) (r.c || []).forEach(function (l) { cellPush(cc, l); });
     var cellH = Math.max(aa.length, bb.length, cc.length) * 24 + 16;
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + cellH + '" rx="10" fill="#211b1c" stroke="#3a3435"/>';
     s += '<line x1="' + (hasC ? ax : (W / 2)) + '" y1="' + (y + 6) + '" x2="' + (hasC ? ax : (W / 2)) + '" y2="' + (y + cellH - 6) + '" stroke="#3a3435" stroke-width="1.5"/>';
@@ -1247,21 +1313,34 @@ function svgEsc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 function wrapChars(t, n) { var words = t.split(' '), out = [], cur = ''; for (var i = 0; i < words.length; i++) { var x = cur ? cur + ' ' + words[i] : words[i]; if (x.length > n && cur) { out.push(cur); cur = words[i]; } else cur = x; } if (cur) out.push(cur); return out; }
 function buildMapSVG(mp) {
   var W = 420, x0 = 14, bw = W - x0 * 2, cx = W / 2;
-  var y = 14, rh = 52, s = '';
+  var avail = bw - 40, y = 14, s = '';
+  var rl = mapWrap(mp.root, avail - 8, 19, true), rd = mapDir(mp.root);
+  var rh = Math.max(52, rl.length * 25 + 18);
   s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + rh + '" rx="26" fill="#e5484d"/>';
-  s += '<text x="' + cx + '" y="' + (y + rh / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(mp.root) + '</text>';
+  var rb = y + (rh - (rl.length - 1) * 25) / 2;
+  rl.forEach(function (ln, i) {
+    s += '<text x="' + cx + '" y="' + (rb + i * 25) + '" text-anchor="middle" dominant-baseline="middle"' + rd + ' font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(ln) + '</text>';
+  });
   y += rh;
   mp.branches.forEach(function (b) {
     s += '<line x1="' + cx + '" y1="' + y + '" x2="' + cx + '" y2="' + (y + 22) + '" stroke="#f0b429" stroke-width="4"/>';
     s += '<polygon points="' + (cx - 8) + ',' + (y + 18) + ' ' + (cx + 8) + ',' + (y + 18) + ' ' + cx + ',' + (y + 30) + '" fill="#f0b429"/>';
     y += 30;
-    var h = 40 + b.pts.length * 27 + 12;
+    var tl = mapWrap(b.t, avail, 18, true), td = mapDir(b.t);
+    var lastTitle = y + 30 + (tl.length - 1) * 23;
+    var py = lastTitle + 30, rows = [];
+    (b.pts || []).forEach(function (p2, i) {
+      var ls = mapWrap(p2, avail, 16.5, false), pd = mapDir(p2);
+      if (i > 0) py += 27;
+      for (var j = 0; j < ls.length; j++) { if (j > 0) py += 24; rows.push([ls[j], py, pd]); }
+    });
+    var h = Math.max(52, (rows.length ? rows[rows.length - 1][1] : lastTitle) - y + 19);
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="14" fill="#211b1c" stroke="#3a3435"/>';
-    s += '<text x="' + cx + '" y="' + (y + 30) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(b.t) + '</text>';
-    var ty = y + 60;
-    b.pts.forEach(function (p2) {
-      s += '<text x="' + cx + '" y="' + ty + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" fill="#f7f0f0">' + svgEsc(p2) + '</text>';
-      ty += 27;
+    tl.forEach(function (ln, i) {
+      s += '<text x="' + cx + '" y="' + (y + 30 + i * 23) + '" text-anchor="middle"' + td + ' font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(ln) + '</text>';
+    });
+    rows.forEach(function (r) {
+      s += '<text x="' + cx + '" y="' + r[1] + '" text-anchor="middle"' + r[2] + ' font-family="Tahoma, Arial, sans-serif" font-size="16.5" fill="#f7f0f0">' + svgEsc(r[0]) + '</text>';
     });
     y += h;
   });
@@ -1274,22 +1353,31 @@ function buildTableSVG(tb) {
   var colW = (bw - 2) / (hasC ? 3 : 2);
   var ax = W - x0 - colW, bx = hasC ? (W - x0 - colW * 2) : x0, cxx = x0;
   var y = 14, s = '';
-  s += '<text x="' + (W / 2) + '" y="' + (y + 20) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(tb.caption) + '</text>';
-  y += 38;
-  function thead(tx, label) {
-    s += '<rect x="' + tx + '" y="' + y + '" width="' + colW + '" height="34" rx="10" fill="#e5484d"/>';
-    s += '<text x="' + (tx + colW / 2) + '" y="' + (y + 17) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" font-weight="bold" fill="#ffffff">' + svgEsc(label) + '</text>';
+  var cap = mapWrap(tb.caption, bw - 20, 18, true);
+  cap.forEach(function (ln, i) {
+    s += '<text x="' + (W / 2) + '" y="' + (y + 20 + i * 24) + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="18" font-weight="bold" fill="#e5484d">' + svgEsc(ln) + '</text>';
+  });
+  y += 38 + (cap.length - 1) * 24;
+  var hA = mapWrap(tb.colA, colW - 12, 16.5, true), hB = mapWrap(tb.colB, colW - 12, 16.5, true);
+  var hC = hasC ? mapWrap(tb.colC, colW - 12, 16.5, true) : [];
+  var hh = Math.max(34, Math.max(hA.length, hB.length, hC.length) * 22 + 12);
+  function thead(tx, lines) {
+    s += '<rect x="' + tx + '" y="' + y + '" width="' + colW + '" height="' + hh + '" rx="10" fill="#e5484d"/>';
+    lines.forEach(function (ln, i) {
+      s += '<text x="' + (tx + colW / 2) + '" y="' + (y + hh / 2 + (i - (lines.length - 1) / 2) * 22) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16.5" font-weight="bold" fill="#ffffff">' + svgEsc(ln) + '</text>';
+    });
   }
-  thead(ax, tb.colA); thead(bx, tb.colB); if (hasC) thead(cxx, tb.colC);
-  y += 42;
+  thead(ax, hA); thead(bx, hB); if (hasC) thead(cxx, hC);
+  y += hh + 8;
   tb.rows.forEach(function (r) {
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="30" rx="9" fill="#2a2325"/>';
     s += '<text x="' + (W / 2) + '" y="' + (y + 15) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="16" font-weight="bold" fill="#f0b429">' + svgEsc(r.label) + '</text>';
     y += 34;
-    var lim = hasC ? 11 : 17, aa = [], bb = [], cc = [];
-    r.a.forEach(function (l) { wrapChars(l, lim).forEach(function (w) { aa.push(w); }); });
-    r.b.forEach(function (l) { wrapChars(l, lim).forEach(function (w) { bb.push(w); }); });
-    if (hasC) (r.c || []).forEach(function (l) { wrapChars(l, lim).forEach(function (w) { cc.push(w); }); });
+    var lim = hasC ? 11 : 17, cw = colW - 14, aa = [], bb = [], cc = [];
+    function cellPush(arr, l) { wrapChars(l, lim).forEach(function (w) { mapFit(w, cw, 15.5, false).forEach(function (x) { arr.push(x); }); }); }
+    r.a.forEach(function (l) { cellPush(aa, l); });
+    r.b.forEach(function (l) { cellPush(bb, l); });
+    if (hasC) (r.c || []).forEach(function (l) { cellPush(cc, l); });
     var cellH = Math.max(aa.length, bb.length, cc.length) * 24 + 16;
     s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + cellH + '" rx="10" fill="#211b1c" stroke="#3a3435"/>';
     s += '<line x1="' + (hasC ? ax : (W / 2)) + '" y1="' + (y + 6) + '" x2="' + (hasC ? ax : (W / 2)) + '" y2="' + (y + cellH - 6) + '" stroke="#3a3435" stroke-width="1.5"/>';
@@ -1376,8 +1464,12 @@ function visualCanvas(subj, title, svgEl, cb) {
     var PAD = 40, head = 190, foot = 90;
     var sw = 1640 - PAD * 2, sh = Math.round(sw * vb.height / vb.width);
     var W = 1640, H = head + sh + foot;
-    var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
-    var x = c.getContext('2d'); x.scale(2, 2);
+    // build 113: الخريطة بقت أطول بعد ما النص بقى بيلف، فبنحافظ على سقف مساحة الـcanvas
+    // (المتصفح بيرفض اللي أكبر منه والـPNG/PDF يطلع فاضي). الخرايط القديمة كلها بتفضل 2x زي ما هي.
+    var SC = 2, MAXPX = 100000000;
+    if (W * SC * H * SC > MAXPX) SC = Math.max(0.5, Math.floor(Math.sqrt(MAXPX / (W * H)) * 100) / 100);
+    var c = document.createElement('canvas'); c.width = Math.round(W * SC); c.height = Math.round(H * SC);
+    var x = c.getContext('2d'); x.scale(SC, SC);
     var g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#131013'); g.addColorStop(1, '#211b1c');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -1407,20 +1499,29 @@ function shotMapPdf(subj, title, svgEl) {
 }
 function buildFlowSVG(fl) {
   var W = 420, x0 = 14, bw = W - x0 * 2, cx = W / 2;
-  var y = 14, rh = 52, s = '';
+  var avail = bw - 40, y = 14, s = '';
+  var rl = mapWrap(fl.root, avail - 8, 19, true), rd = mapDir(fl.root);
+  var rh = Math.max(52, rl.length * 25 + 18);
   s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + rh + '" rx="26" fill="#e5484d"/>';
-  s += '<text x="' + cx + '" y="' + (y + rh / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(fl.root) + '</text>';
+  var rb = y + (rh - (rl.length - 1) * 25) / 2;
+  rl.forEach(function (ln, i) {
+    s += '<text x="' + cx + '" y="' + (rb + i * 25) + '" text-anchor="middle" dominant-baseline="middle"' + rd + ' font-family="Tahoma, Arial, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">' + svgEsc(ln) + '</text>';
+  });
   y += rh;
-  fl.steps.forEach(function (st) {
+  (fl.steps || []).forEach(function (st) {
     s += '<line x1="' + cx + '" y1="' + y + '" x2="' + cx + '" y2="' + (y + 22) + '" stroke="#f0b429" stroke-width="4"/>';
     s += '<polygon points="' + (cx - 8) + ',' + (y + 18) + ' ' + (cx + 8) + ',' + (y + 18) + ' ' + cx + ',' + (y + 30) + '" fill="#f0b429"/>';
     y += 30;
-    var h = 20 + st.length * 28 + 12;
-    s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="14" fill="#211b1c" stroke="#3a3435"/>';
-    var ty = y + 30;
+    var rows = [], py = y + 30;
     st.forEach(function (ln, ix) {
-      s += '<text x="' + cx + '" y="' + ty + '" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="17.5" ' + (ix === 0 ? 'font-weight="bold" fill="#f0b429"' : 'fill="#f7f0f0"') + '>' + svgEsc(ln) + '</text>';
-      ty += 28;
+      var ls = mapWrap(ln, avail, 17.5, ix === 0), ld = mapDir(ln);
+      if (ix > 0) py += 28;
+      for (var j = 0; j < ls.length; j++) { if (j > 0) py += 24; rows.push([ls[j], py, ix === 0, ld]); }
+    });
+    var h = (rows.length ? rows[rows.length - 1][1] : y + 30) - y + 30;
+    s += '<rect x="' + x0 + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="14" fill="#211b1c" stroke="#3a3435"/>';
+    rows.forEach(function (r) {
+      s += '<text x="' + cx + '" y="' + r[1] + '" text-anchor="middle"' + r[3] + ' font-family="Tahoma, Arial, sans-serif" font-size="17.5" ' + (r[2] ? 'font-weight="bold" fill="#f0b429"' : 'fill="#f7f0f0"') + '>' + svgEsc(r[0]) + '</text>';
     });
     y += h;
   });
