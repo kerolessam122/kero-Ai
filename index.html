@@ -92,6 +92,13 @@ a.book { display: inline-block; background: var(--nav); border: 1px solid var(--
 #chatView .send { padding: 6px 14px; }
 #chatView .err, #chatView .note { padding: 0 14px; margin-top: 2px; }
 #chatView footer { flex: 0 0 auto; padding: 8px 12px calc(10px + env(safe-area-inset-bottom,0px)); font-size: 12px; }
+/* build 118: inside the chat the page footer (credit, two numbers, four icons = ~180px) took half of a phone screen,
+   so the message list was a thin strip that scrolled with its first bubble cut. Keep only the copyright + credit line
+   there (the full footer stays on the other pages) and hide the floating back pill, the chat has its own «رجوع». */
+#chatView footer { padding: 4px 12px calc(6px + env(safe-area-inset-bottom,0px)); line-height: 1.5; }
+#chatView footer a.devcredit { margin-left: 0; max-width: none; }
+#chatView footer > div.devcredit, #chatView footer #devSocials { display: none !important; }
+body:has(#chatView:not(.hidden)) #keroBackPill { display: none !important; }
 /* build 98: the reader's floating back pill (#keroBackPill, fixed bottom-left) sat on top of the
    developer credit, hiding its first word. On phone widths the credit clears the pill and wraps. */
 @media (max-width: 520px) {
