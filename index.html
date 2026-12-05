@@ -1730,6 +1730,36 @@ window.__KERO_APP_READY = false;
   } catch (e) {}
 })();
 </script>
+<script>
+// recovery code: the live signup is owned by app-core.js (keroSignUp67), so hook around it instead of replacing it
+(function () {
+  var pending = '';
+  function el(i) { return document.getElementById(i); }
+  function shown(m) { var e = el('signupErr'); if (e) { e.style.color = ''; e.textContent = m; } }
+  var mk = el('make');
+  if (mk) mk.addEventListener('click', function (ev) {
+    pending = '';
+    var k1 = ((el('codeS') || {}).value || '').trim(), k2 = ((el('codeS2') || {}).value || '').trim();
+    if (!/^[0-9]{6}$/.test(k1)) { ev.stopImmediatePropagation(); ev.preventDefault(); shown('كود الاسترجاع لازم ٦ أرقام.'); return; }
+    if (k1 !== k2) { ev.stopImmediatePropagation(); ev.preventDefault(); shown('تأكيد كود الاسترجاع مش مطابق.'); return; }
+    pending = k1;
+  }, true);
+  var origPost = window.keroPostLogin;
+  if (typeof origPost === 'function' && !origPost.__rec) {
+    var w = async function (user, prof) {
+      if (prof && pending) {
+        var ok = false;
+        try { var r = await window.keroSetCode(pending); ok = !!(r && r.ok); } catch (e) {}
+        if (!ok) { try { localStorage.setItem('keroNeedCode', '1'); } catch (e) {} }
+        pending = '';
+      }
+      return origPost.apply(this, arguments);
+    };
+    w.__rec = 1;
+    window.keroPostLogin = w;
+  }
+})();
+</script>
 </body>
 </html>
 <script>
