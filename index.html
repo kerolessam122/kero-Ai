@@ -185,6 +185,7 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <input id="pwL" type="password" dir="auto" autocomplete="current-password">
     <p class="err" id="loginErr" role="alert"></p>
     <button id="enter" class="primary">دخول</button>
+    <p style="margin:10px 0 0"><button id="forgotLink" type="button" style="background:none;border:0;color:#e05252;font-size:13.5px;padding:6px 0;cursor:pointer;text-decoration:underline">نسيت كلمة السر؟</button></p>
   </div>
   <div id="paneUp" class="hidden">
     <label for="name">اسمك</label>
@@ -193,13 +194,36 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <input id="emS" type="email" dir="auto" autocomplete="email">
     <label for="pwS">كلمة السر (٦ حروف أو أكتر)</label>
     <input id="pwS" type="password" dir="auto" autocomplete="new-password">
+    <label for="codeS">كود الاسترجاع (٦ أرقام)</label>
+    <input id="codeS" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off" placeholder="مثال: 123456">
+    <label for="codeS2">تأكيد كود الاسترجاع</label>
+    <input id="codeS2" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off">
+    <p class="note" style="color:#d9a05b">الكود ده هو طريقتك الوحيدة ترجع حسابك لو نسيت كلمة السر. متنساهوش ومتقولوش لحد.</p>
     <label>مسارك</label>
     <div class="row" id="tracks"></div>
     <div id="elWrap" class="hidden"><label id="elLbl">اختار مادتك</label><div class="row" id="elChips"></div></div>
     <p class="err" id="signupErr" role="alert"></p>
     <button id="make" class="primary">إنشاء الحساب</button>
-    <p class="note">بإنشاء الحساب، محادثاتك بتتحفظ في حسابك وبتفتح من أي جهاز، ومحدش غيرك يقدر يشوفها. مفيش رسائل تأكيد ولا استعادة: لو نسيت كلمة السر مش هتقدر ترجع الحساب، فاحفظها كويس.</p>
+    <p class="note">بإنشاء الحساب، محادثاتك بتتحفظ في حسابك وبتفتح من أي جهاز، ومحدش غيرك يقدر يشوفها. مفيش رسائل تأكيد ولا إيميلات: لو نسيت كلمة السر بترجع حسابك بكود الاسترجاع اللي اخترته فوق.</p>
   </div>
+</div>
+
+<div id="forgot" class="card hidden">
+  <h2>نسيت كلمة السر</h2>
+  <p class="note">اكتب إيميلك (أو اسمك) والكود الـ٦ أرقام اللي اخترته وقت التسجيل، وبعدها حدد كلمة سر جديدة. مفيش إيميل ولا رسائل.</p>
+  <label for="fgId">إيميلك أو اسمك</label>
+  <input id="fgId" type="text" dir="auto" autocomplete="username">
+  <label for="fgCode">كود الاسترجاع (٦ أرقام)</label>
+  <input id="fgCode" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off">
+  <label for="fgPw1">كلمة سر جديدة</label>
+  <input id="fgPw1" type="password" dir="auto" autocomplete="new-password">
+  <label for="fgPw2">تأكيد كلمة السر الجديدة</label>
+  <input id="fgPw2" type="password" dir="auto" autocomplete="new-password">
+  <p class="err" id="fgErr" role="alert"></p>
+  <p id="fgOk" style="color:#7fd67f;font-size:13.5px;margin:4px 0"></p>
+  <button id="fgGo" class="primary" type="button">غيّر كلمة السر</button>
+  <p style="margin:10px 0 0"><button id="fgBack" type="button" style="background:none;border:0;color:#9a9a9a;font-size:13.5px;padding:6px 0;cursor:pointer">رجوع لتسجيل الدخول</button></p>
+  <p class="note" id="fgHelp">مش لاقي كودك أو إيميلك؟ <a href="https://wa.me/201287859755?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D9%86%D8%B3%D9%8A%D8%AA%20%D9%83%D9%84%D9%85%D8%A9%20%D8%B3%D8%B1%20%D8%AD%D8%B3%D8%A7%D8%A8%D9%8A%20%D8%B9%D9%84%D9%89%20Kero%20AI" target="_blank" rel="noopener" style="color:#e05252">كلم كيرو على واتساب</a></p>
 </div>
 
 <div id="app" class="hidden">
@@ -221,7 +245,11 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <label for="acPw2">تأكيد كلمة السر الجديدة</label>
     <input id="acPw2" type="password" dir="auto" autocomplete="new-password">
     <button id="acPw" class="primary">غيّر كلمة السر</button>
-    <p class="note">تغيير كلمة السر بيحصل فورًا من غير أي رسائل. لو نسيتها بعد كده مش هتقدر ترجع الحساب.</p>
+    <p class="note">تغيير كلمة السر بيحصل فورًا من غير أي رسائل.</p>
+    <hr style="border-color:#2a2725;margin:14px 0">
+    <label>كود الاسترجاع</label>
+    <p class="note" id="acCodeState">كود من ٦ أرقام بترجع بيه حسابك لو نسيت كلمة السر.</p>
+    <button id="acCode" class="primary" type="button">حدد / غيّر كود الاسترجاع</button>
   </div>
   <div class="card">
     <button id="subjBtn" class="picks"></button>
@@ -2639,6 +2667,103 @@ window.keroSec = { load: loadSections, apply: applyScope, allowed: secAllowed, l
 setInterval(function () { try { applyScope(); } catch (e) {} }, 5000);
 loadSections();
 
+// ---- استرجاع الحساب بكود ٦ أرقام (من غير أي إيميل) ----
+function recApi(body) {
+  return fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().catch(function () { return {}; }); })
+    .catch(function () { return { ok: false, msg: 'مش قادرين نتصل بالسيرفر دلوقتي. جرب تاني.' }; });
+}
+async function recToken() { try { var s = await keroAuth.session(); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+function codeShape(c) { return /^[0-9]{6}$/.test(String(c == null ? '' : c).trim()); }
+window.keroSetCode = async function (code) {
+  var t = await recToken();
+  if (!t) return { ok: false, msg: 'مفيش جلسة.' };
+  return recApi({ action: 'set', token: t, code: String(code).trim() });
+};
+
+function codeCard(once) {
+  if (document.getElementById('keroCodeAsk')) return;
+  var ov = document.createElement('div'); ov.id = 'keroCodeAsk';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+  var card = document.createElement('div'); card.className = 'card';
+  card.style.cssText = 'max-width:420px;width:100%;text-align:right;margin:auto';
+  card.innerHTML = '<h2 style="margin-top:0">كود الاسترجاع</h2>' +
+    '<p class="note">اختار كود من ٦ أرقام. الكود ده هو طريقتك الوحيدة ترجع حسابك لو نسيت كلمة السر، ومتقولوش لحد.</p>' +
+    '<label for="kCode1">الكود (٦ أرقام)</label><input id="kCode1" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off">' +
+    '<label for="kCode2">تأكيد الكود</label><input id="kCode2" type="text" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="off">' +
+    '<p class="err" id="kCodeErr" role="alert"></p><p id="kCodeOk" style="color:#7fd67f;font-size:13.5px;margin:4px 0"></p>' +
+    '<button class="primary" id="kCodeSave" type="button">احفظ الكود</button>' +
+    (once ? '<p style="margin:10px 0 0"><button type="button" id="kCodeSkip" style="background:none;border:0;color:#9a9a9a;font-size:13.5px;padding:6px 0;cursor:pointer">بعدين</button></p>' : '<p style="margin:10px 0 0"><button type="button" id="kCodeSkip" style="background:none;border:0;color:#9a9a9a;font-size:13.5px;padding:6px 0;cursor:pointer">قفل</button></p>');
+  ov.appendChild(card); document.body.appendChild(ov);
+  var close = function () { try { ov.remove(); } catch (e) {} };
+  var skip = $('kCodeSkip');
+  if (skip) skip.onclick = function () { try { localStorage.setItem('keroCodeSkip', String(Date.now())); } catch (e) {} close(); };
+  $('kCodeSave').onclick = async function () {
+    var e1 = $('kCodeErr'), ok = $('kCodeOk'); e1.textContent = ''; ok.textContent = '';
+    var c1 = $('kCode1').value.trim(), c2 = $('kCode2').value.trim();
+    if (!codeShape(c1)) { e1.textContent = 'الكود لازم ٦ أرقام.'; return; }
+    if (c1 !== c2) { e1.textContent = 'التأكيد مش مطابق الكود.'; return; }
+    $('kCodeSave').disabled = true;
+    var r = await window.keroSetCode(c1);
+    $('kCodeSave').disabled = false;
+    if (!r || !r.ok) { e1.textContent = (r && r.msg) || 'مش قادرين نحفظ الكود دلوقتي. جرب تاني.'; return; }
+    ok.textContent = 'اتحفظ ✅';
+    try { localStorage.removeItem('keroNeedCode'); } catch (e) {}
+    var st = $('acCodeState'); if (st) st.textContent = 'الكود متسجل على حسابك ✅';
+    setTimeout(close, 900);
+  };
+}
+
+async function codeAskOnce() {
+  try {
+    if (!window.keroHasSbSession()) return;
+    var t = await recToken(); if (!t) return;
+    var s = await recApi({ action: 'status', token: t });
+    if (!s || !s.ok) return;
+    if (s.hasCode) { try { localStorage.removeItem('keroNeedCode'); } catch (e) {} return; }
+    // «بعدين» معناها منزعجوش كل مرة: نسأله تاني بعد أسبوع
+    try { var last = Number(localStorage.getItem('keroCodeSkip') || 0); if (last && Date.now() - last < 7 * 864e5) return; } catch (e) {}
+    codeCard(true);
+  } catch (e) {}
+}
+
+(function wireRecovery() {
+  var fl = $('forgotLink');
+  if (fl) fl.onclick = function (e) {
+    e.preventDefault();
+    $('login').classList.add('hidden'); $('app').classList.add('hidden');
+    $('forgot').classList.remove('hidden');
+    $('fgErr').textContent = ''; $('fgOk').textContent = '';
+    $('fgId').value = ($('emL') && $('emL').value) || '';
+    try { window.scrollTo(0, 0); } catch (e2) {}
+  };
+  var fb = $('fgBack');
+  if (fb) fb.onclick = function () {
+    $('forgot').classList.add('hidden'); $('login').classList.remove('hidden');
+    $('fgErr').textContent = ''; $('fgOk').textContent = '';
+  };
+  var fg = $('fgGo');
+  if (fg) fg.onclick = async function () {
+    var err = $('fgErr'), ok = $('fgOk'); err.textContent = ''; ok.textContent = '';
+    var ident = $('fgId').value.trim(), c = $('fgCode').value.trim();
+    var p1 = $('fgPw1').value, p2 = $('fgPw2').value;
+    if (!ident) { err.textContent = 'اكتب إيميلك أو اسمك.'; return; }
+    if (!codeShape(c)) { err.textContent = 'الكود لازم ٦ أرقام.'; return; }
+    if (p1.length < 6) { err.textContent = 'كلمة السر لازم ٦ حروف أو أرقام على الأقل.'; return; }
+    if (p1 !== p2) { err.textContent = 'تأكيد كلمة السر مش مطابق.'; return; }
+    $('fgGo').disabled = true;
+    var r = await recApi({ action: 'forgot', ident: ident, code: c, password: p1 });
+    $('fgGo').disabled = false;
+    if (!r || !r.ok) { err.textContent = (r && r.msg) || 'مش قادرين دلوقتي. جرب تاني.'; return; }
+    ok.textContent = 'اتغيرت ✅ ادخل بكلمة السر الجديدة.';
+    if (ident.indexOf('@') > -1 && $('emL')) $('emL').value = ident.toLowerCase();
+    $('pwL').value = ''; $('fgCode').value = ''; $('fgPw1').value = ''; $('fgPw2').value = '';
+    setTimeout(function () { $('forgot').classList.add('hidden'); $('login').classList.remove('hidden'); }, 1700);
+  };
+  var ac = $('acCode');
+  if (ac) ac.onclick = function () { codeCard(false); };
+})();
+
 // auth UI + boot
 window.keroSignIn = async function () {
   var err = $('loginErr'); err.textContent = '';
@@ -2656,10 +2781,15 @@ window.keroSignUp = async function () {
   if (!state.track) { err.textContent = 'اختار مسارك.'; return; }
   var scU = secOf(state.track);
   if (scU && scU.options.length && state.electives.length < scU.pick) { err.textContent = scU.pick > 1 ? 'اختار ' + scU.pick + ' مواد.' : 'اختار مادتك.'; return; }
+  var k1 = ($('codeS').value || '').trim(), k2 = ($('codeS2').value || '').trim();
+  if (!codeShape(k1)) { err.textContent = 'كود الاسترجاع لازم ٦ أرقام.'; return; }
+  if (k1 !== k2) { err.textContent = 'تأكيد كود الاسترجاع مش مطابق.'; return; }
   $('make').disabled = true;
   try {
     var r = await keroAuth.signUp($('emS').value, $('pwS').value, nm, state.track, state.electives);
     if (!r.ok) { err.textContent = r.error; $('make').disabled = false; return; }
+    var setc = await window.keroSetCode(k1);
+    if (!setc || !setc.ok) { try { localStorage.setItem('keroNeedCode', '1'); } catch (e) {} }
     keroPostLogin(r.user, { name: nm, track: state.track, electives: state.electives });
   } catch (e) { err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني.'; $('make').disabled = false; }
 };
@@ -2787,6 +2917,7 @@ $('acPw').onclick = async function () {
       enterApp(state.name);
       keroAuth.syncAll();
       setTimeout(secAskOnce, 1200);
+      setTimeout(codeAskOnce, 1600);
       return;
     }
     // an empty answer is not proof he signed out: the token may not have refreshed yet.
@@ -2993,3 +3124,4 @@ $('acPw').onclick = async function () {
   setInterval(function () { if (document.getElementById('examOv')) polish(); }, 600);
 })();
 </script>
+

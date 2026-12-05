@@ -543,6 +543,7 @@
         (x.is_admin ? '' : '<div class="acts"><button class="' + (x.blocked ? 'ok' : 'del') + '" data-block="' + esc(x.id) + '" data-on="' + (x.blocked ? '1' : '') + '">' +
           (x.blocked ? 'فعّل الحساب' : 'احظر الحساب') + '</button>' +
           '<button data-note="' + esc(x.id) + '">تنبيه</button>' +
+          '<button data-pw="' + esc(x.id) + '">🔑 باسورد جديد</button>' +
           '<button data-sec="' + esc(x.id) + '">القسم والمادة</button></div>') +
         '</div>';
     }).join('');
@@ -552,6 +553,12 @@
     h += '<div class="row hidden" id="noteBox"><div class="b">تنبيه لطالب</div>' +
       '<label class="f">الرسالة</label><textarea id="noteTxt" placeholder="رسالة تظهر للطالب فوق الصفحة لحد ما يقفلها"></textarea>' +
       '<button class="btn" id="noteSend">ابعت التنبيه</button><p class="msg" id="noteMsg"></p></div>';
+    h += '<div class="row hidden" id="pwBox"><div class="b" id="pwWho">باسورد جديد</div>' +
+      '<div class="m">الباسورد ده بيظهر مرة واحدة هنا. ابعتُه للطالب على واتساب وقوله يدخل بيه ويغيّره من «حسابي».</div>' +
+      '<div class="m" style="font-size:19px;font-weight:700;letter-spacing:2px;direction:ltr;text-align:left" id="pwVal"></div>' +
+      '<div class="acts"><button class="btn" id="pwCopy">انسخ</button>' +
+      '<a class="btn" id="pwWa" target="_blank" rel="noopener" style="text-decoration:none">واتساب</a></div>' +
+      '<p class="msg" id="pwMsg"></p></div>';
     shell(h);
 
     var setStatus = async function (id, st) {
@@ -589,6 +596,41 @@
         }
         var why = r ? ('كود ' + r.status) : 'مفيش اتصال';
         if (m) flash(m, (on ? 'مش قادر أفك الحظر' : 'مش قادر أحظر الحساب') + ' — السيرفر رفض العملية (' + why + '). شغّل ملف الـSQL بتاع صلاحيات الأدمن.', true);
+      };
+    });
+    root.querySelectorAll('[data-pw]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-pw');
+        var u = d.list.filter(function (x) { return x.id === id; })[0] || {};
+        if (!confirm('أعمل باسورد جديد لـ ' + (u.name || 'الطالب') + '؟ الباسورد القديم هيبطل شغل فورًا.')) return;
+        var m0 = document.getElementById('usersMsg');
+        b.disabled = true;
+        var out = null;
+        try {
+          var r = await fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+            body: JSON.stringify({ action: 'admin-reset', token: t, userId: id }) });
+          out = await r.json();
+        } catch (e) { out = null; }
+        b.disabled = false;
+        if (!out || !out.ok || !out.password) {
+          if (m0) flash(m0, (out && out.msg) || 'مش قادر أغيّر الباسورد دلوقتي. جرب تاني.', true);
+          return;
+        }
+        var box = document.getElementById('pwBox');
+        if (!box) return;
+        document.getElementById('pwWho').textContent = 'باسورد جديد لـ ' + (out.name || u.name || 'الطالب');
+        document.getElementById('pwVal').textContent = out.password;
+        var txt = 'أهلاً ' + (out.name || u.name || '') + '، ده باسورد حسابك الجديد على Kero AI: ' + out.password +
+          '\nادخل بيه من الموقع وغيّره من «حسابي».';
+        document.getElementById('pwWa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+        document.getElementById('pwCopy').onclick = function () {
+          try {
+            navigator.clipboard.writeText(out.password);
+            flash(document.getElementById('pwMsg'), 'اتنسخ ✅', false);
+          } catch (e) { flash(document.getElementById('pwMsg'), 'انسخه بإيدك من فوق.', true); }
+        };
+        box.classList.remove('hidden');
+        try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       };
     });
     var sb = document.getElementById('userSearch');
@@ -2038,3 +2080,4 @@
 </script>
 </body>
 </html>
+
