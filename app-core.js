@@ -2099,6 +2099,10 @@ try { keroMigrateHistory(); } catch (e) {}
     '#examsCard .hrow .hm,#myExamsCard .hrow .hm{font-size:12px;color:var(--muted) !important;margin-top:4px;line-height:1.6}' +
     '#examsCard .hrow .hs,#myExamsCard .hrow .hs{float:left;font-weight:bold;color:var(--accent) !important;font-size:13px;margin-top:2px;display:inline-block;direction:ltr;unicode-bidi:isolate}' +
     '#examsCard .hempty,#myExamsCard .hempty{background:var(--card) !important;border:1px solid var(--border) !important;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.9;color:#d8cfd0 !important}' +
+    '#booksCard,#bkOnlyCard{min-width:0;max-width:100%;overflow-x:hidden}' +
+    '.bk{min-width:0;max-width:100%;box-sizing:border-box}' +
+    '.bk b,.bk span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}' +
+    '.bk b{display:-webkit-box !important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-overflow:ellipsis}' +
     '#booksCard .bk{display:block;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:8px 0;color:var(--text);text-decoration:none;font-size:14px;line-height:1.7}' +
     '#booksCard .bk b{color:var(--accent);font-weight:bold;display:block;font-size:14.5px}' +
     '#booksCard .bk span{display:block;font-size:12px;color:var(--muted);margin-top:2px}' +
@@ -2286,7 +2290,7 @@ try { keroMigrateHistory(); } catch (e) {}
         }
         var lbl = /drive\.google\.com|docs\.google\.com/i.test(bu) ? 'Google Drive — اضغط للفتح'
           : (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(bu) ? 'OneDrive — اضغط للفتح' : 'PDF — اضغط للتحميل');
-        return '<a class="bk" href="' + escB(bkLink(openForm(b.url))) + '" target="_blank" rel="noopener"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
+        return '<a class="bk" href="' + escB(bkLink(openForm(b.url))) + '" target="_blank" rel="noopener" title="' + escB(b.title || 'كتاب') + '"><b>' + escB(b.title || 'كتاب') + '</b><span>' + lbl + '</span></a>';
       }).join('');
       host.innerHTML = out || EXT_EMPTY;
     }
