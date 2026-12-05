@@ -549,6 +549,9 @@
     var M = await loadNames(t);
     var EL = await loadElectives(t);
     var h = '';
+    h += '<h2>ابحث عن أي طالب</h2>';
+    h += '<input id="allSearch" type="search" placeholder="اكتب اسم الطالب أو إيميله" style="margin:0 0 8px">';
+    h += '<p class="msg" id="allMsg"></p><div id="allRes"></div>';
     h += '<h2>حسابات في انتظار الموافقة</h2>';
     if (!d.pend.length) h += '<p class="empty">مفيش حسابات مستنية.</p>';
     else h += d.pend.map(function (x) {
@@ -575,22 +578,6 @@
           '<button data-sec="' + esc(x.id) + '">القسم والمادة</button></div>') +
         '</div>';
     }).join('');
-    var knownIds = {};
-    d.list.forEach(function (x) { knownIds[x.id] = 1; });
-    var extra = Object.keys(M).filter(function (id) { return !knownIds[id]; });
-    if (extra.length) {
-      h += '<h2>حسابات من غير ملف طالب (' + extra.length + ')</h2>';
-      h += '<p class="m">دول حسابات موجودة في السيرفر بس مش ظاهرين في القايمة اللي فوق. اكتب الاسم أو الإيميل اللي تدوّر بيه.</p>';
-      h += extra.map(function (id) {
-        var u = M[id] || {};
-        var nm = u.name || '';
-        var em = u.email || '';
-        return '<div class="row" data-uid="' + esc(id) + '" data-nm="' + esc(normAr(nm)) + '" data-em="' + esc(em.toLowerCase()) + '"><div class="b">' + esc(nm || 'من غير اسم') +
-          '</div><div class="m">' + (em ? esc(em) + ' • ' : '') + 'من غير ملف طالب</div>' +
-          '<div class="acts"><button data-rn="' + esc(id) + '">✏️ الاسم</button>' +
-          '<button data-pw="' + esc(id) + '">🔑 باسورد جديد</button></div></div>';
-      }).join('');
-    }
     h += '<div class="row hidden" id="secBox"><div class="b" id="secWho">القسم والمادة</div>' +
       '<label class="f">القسم</label><select id="secSel"></select><label class="f" id="secElLbl">المادة</label><div class="chips" id="secEl"></div>' +
       '<button class="btn" id="secUserSave">حفظ</button><p class="msg" id="secUserMsg"></p></div>';
@@ -677,37 +664,68 @@
         try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       };
     });
-    root.querySelectorAll('[data-rn]').forEach(function (b) {
-      b.onclick = async function () {
-        var id = b.getAttribute('data-rn');
-        var u = d.list.filter(function (x) { return x.id === id; })[0] || {};
-        var cur = u.name || ((M[id] && M[id].name) || '');
-        var nn = prompt('الاسم الجديد للطالب:', cur);
-        if (nn === null) return;
-        nn = String(nn).replace(/\s+/g, ' ').trim();
-        var m1 = document.getElementById('usersMsg');
-        if (nn.length < 2) { if (m1) flash(m1, 'الاسم قصير أوي.', true); return; }
-        b.disabled = true;
+    root.addEventListener('click', async function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-rn]') : null;
+      if (!b) return;
+      ev.preventDefault();
+      var id = b.getAttribute('data-rn');
+      var u = d.list.filter(function (x) { return x.id === id; })[0] || (M[id] || {});
+      var cur = u.name || '';
+      var nn = prompt('الاسم الجديد للطالب:', cur);
+      if (nn === null) return;
+      nn = String(nn).replace(/\s+/g, ' ').trim();
+      var m1 = document.getElementById('usersMsg') || document.getElementById('allMsg');
+      if (nn.length < 2) { if (m1) flash(m1, 'الاسم قصير أوي.', true); return; }
+      b.disabled = true;
+      var out = null;
+      try {
+        var r = await fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+          body: JSON.stringify({ action: 'admin-rename', token: t, userId: id, name: nn }) });
+        out = await r.json();
+      } catch (e) { out = null; }
+      b.disabled = false;
+      if (!out || !out.ok) { if (m1) flash(m1, (out && out.msg) || 'مش قادر أغيّر الاسم دلوقتي. جرب تاني.', true); return; }
+      if (!M[id]) M[id] = {};
+      M[id].name = out.name;
+      var rw = root.querySelector('.row[data-uid="' + id + '"]');
+      if (rw) {
+        var bb = rw.querySelector('.b');
+        if (bb) bb.textContent = out.name;
+        rw.setAttribute('data-nm', normAr(out.name));
+      }
+      if (m1) flash(m1, 'اتغيّر الاسم لـ ' + out.name + ' ✅', false);
+    });
+    var asb = document.getElementById('allSearch');
+    if (asb) {
+      var tmr = null, seq = 0;
+      var runSearch = async function () {
+        var q = (asb.value || '').trim();
+        var box = document.getElementById('allRes');
+        var msg = document.getElementById('allMsg');
+        var mine = ++seq;
+        if (!q) { if (box) box.innerHTML = ''; if (msg) msg.textContent = ''; return; }
+        if (msg) msg.textContent = 'بيدوّر...';
         var out = null;
         try {
           var r = await fetch('/api/recover', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
-            body: JSON.stringify({ action: 'admin-rename', token: t, userId: id, name: nn }) });
+            body: JSON.stringify({ action: 'admin-users', token: t, q: q }) });
           out = await r.json();
         } catch (e) { out = null; }
-        b.disabled = false;
-        if (!out || !out.ok) { if (m1) flash(m1, (out && out.msg) || 'مش قادر أغيّر الاسم دلوقتي. جرب تاني.', true); return; }
-        u.name = out.name;
-        if (!M[id]) M[id] = {};
-        M[id].name = out.name;
-        var rw = root.querySelector('.row[data-uid="' + id + '"]');
-        if (rw) {
-          var bb = rw.querySelector('.b');
-          if (bb) bb.textContent = out.name;
-          rw.setAttribute('data-nm', normAr(out.name));
-        }
-        if (m1) flash(m1, 'اتغيّر الاسم لـ ' + out.name + ' ✅', false);
+        if (mine !== seq || !box) return;
+        if (!out || !out.ok) { if (msg) flash(msg, (out && out.msg) || 'البحث مش شغال دلوقتي. جرب تاني.', true); return; }
+        if (msg) msg.textContent = out.count ? (out.count + ' نتيجة من ' + out.total + ' حساب') : 'مفيش نتيجة.';
+        if (!out.count) { box.innerHTML = '<p class="empty">مفيش طالب بالاسم أو الإيميل ده.</p>'; return; }
+        box.innerHTML = out.users.map(function (u) {
+          var nm = u.name || '', em = u.email || '';
+          if (u.id) { M[u.id] = M[u.id] || {}; M[u.id].name = nm; M[u.id].email = em; }
+          return '<div class="row" data-uid="' + esc(u.id) + '" data-nm="' + esc(normAr(nm)) + '" data-em="' + esc(em.toLowerCase()) + '"><div class="b">' + esc(nm || 'من غير اسم') + '</div>' +
+            '<div class="m">' + (em ? esc(em) + ' • ' : '') + 'اتسجل ' + esc(when(u.created_at)) + '</div>' +
+            '<div class="acts"><button data-rn="' + esc(u.id) + '">✏️ الاسم</button></div></div>';
+        }).join('');
       };
-    });
+      asb.oninput = function () { clearTimeout(tmr); tmr = setTimeout(runSearch, 350); };
+      asb.onchange = runSearch;
+    }
     var sb = document.getElementById('userSearch');
     if (sb) sb.oninput = function () {
       var raw = (sb.value || '').trim();

@@ -88,6 +88,45 @@ async function setPassword(userId, password) {
   } catch (e) { return false; }
 }
 
+let USER_CACHE = { at: 0, list: null };
+
+async function allAuthUsers() {
+  if (USER_CACHE.list && (Date.now() - USER_CACHE.at) < 120000) return USER_CACHE.list;
+  const k = secret();
+  const users = [];
+  for (let page = 1; page <= 20; page++) {
+    let arr = [];
+    try {
+      const r = await fetch(SUPA + '/auth/v1/admin/users?page=' + page + '&per_page=1000', {
+        headers: { apikey: k, Authorization: 'Bearer ' + k }
+      });
+      if (!r.ok) break;
+      const j = await r.json();
+      arr = (j && j.users) || [];
+    } catch (e) { break; }
+    arr.forEach(function (u) {
+      users.push({
+        id: u.id,
+        email: u.email || '',
+        name: (u.user_metadata && u.user_metadata.name) || '',
+        created_at: u.created_at || ''
+      });
+    });
+    if (arr.length < 1000) break;
+  }
+  try {
+    const r2 = await rest('profiles?select=id,name&limit=10000');
+    if (r2.ok) {
+      const a2 = await r2.json();
+      const map = {};
+      (Array.isArray(a2) ? a2 : []).forEach(function (x) { if (x && x.id) map[x.id] = x.name || ''; });
+      users.forEach(function (u) { if (map[u.id]) u.name = map[u.id]; });
+    }
+  } catch (e) {}
+  if (users.length) USER_CACHE = { at: Date.now(), list: users };
+  return users;
+}
+
 async function isAdmin(userId) {
   try {
     const r = await rest('admins?select=user_id&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
@@ -257,44 +296,25 @@ module.exports = async (req, res) => {
       return msgFor(res, 200, { ok: true, password: pw, name: name });
     }
 
-    // ---- الأدمن: قايمة كل الحسابات (اسم + إيميل) ----
+    // ---- الأدمن: قايمة كل الحسابات (اسم + إيميل) مع بحث ----
     if (action === 'admin-users') {
-      if (limited(ip, 60)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
+      if (limited(ip, 150)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
       const me = await userFromToken(b.token);
       if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
       if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
-      const k = secret();
-      const users = [];
-      for (let page = 1; page <= 10; page++) {
-        let arr = [];
-        try {
-          const r = await fetch(SUPA + '/auth/v1/admin/users?page=' + page + '&per_page=1000', {
-            headers: { apikey: k, Authorization: 'Bearer ' + k }
-          });
-          if (!r.ok) break;
-          const j = await r.json();
-          arr = (j && j.users) || [];
-        } catch (e) { break; }
-        arr.forEach(function (u) {
-          users.push({
-            id: u.id,
-            email: u.email || '',
-            name: (u.user_metadata && u.user_metadata.name) || '',
-            created_at: u.created_at || ''
-          });
+      const all = await allAuthUsers();
+      const q = String(b.q == null ? '' : b.q).trim();
+      let out = all;
+      if (q) {
+        const nq = normName(q);
+        const eq = q.toLowerCase();
+        out = all.filter(function (u) {
+          if (nq && normName(u.name).indexOf(nq) >= 0) return true;
+          if (eq && String(u.email || '').toLowerCase().indexOf(eq) >= 0) return true;
+          return false;
         });
-        if (arr.length < 1000) break;
       }
-      try {
-        const r2 = await rest('profiles?select=id,name&limit=5000');
-        if (r2.ok) {
-          const a2 = await r2.json();
-          const map = {};
-          (Array.isArray(a2) ? a2 : []).forEach(function (x) { if (x && x.id) map[x.id] = x.name || ''; });
-          users.forEach(function (u) { if (map[u.id]) u.name = map[u.id]; });
-        }
-      } catch (e) {}
-      return msgFor(res, 200, { ok: true, users: users });
+      return msgFor(res, 200, { ok: true, total: all.length, count: out.length, users: out.slice(0, 60) });
     }
 
     // ---- الأدمن: تغيير اسم طالب ----
