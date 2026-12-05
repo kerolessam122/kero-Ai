@@ -210,6 +210,8 @@ window.keroKey = function (b) { var u = ''; try { u = localStorage.getItem('kero
     <input id="acName" type="text" autocomplete="off">
     <label>مسارك</label>
     <div class="row" id="acTracks"></div>
+    <label id="acElLbl" class="hidden">مادة التخصص</label>
+    <div class="row hidden" id="acElectives"></div>
     <p class="err" id="acErr" role="alert"></p>
     <p id="acOk" style="color:#7fd67f;font-size:13px;margin:4px 0"></p>
     <button id="acSave" class="primary">احفظ التعديلات</button>
@@ -2600,7 +2602,7 @@ function secAskOnce() {
   var ov = document.createElement('div'); ov.id = 'keroElPick';
   ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px';
   var card = document.createElement('div'); card.className = 'card'; card.style.cssText = 'max-width:420px;width:100%;text-align:right';
-  card.innerHTML = '<h2 style="margin-top:0">اختار مادتك</h2><p class="note" id="keroElTxt"></p><div class="row" id="keroElChips"></div><p class="err" id="keroElErr"></p><button class="primary" id="keroElOk" type="button">تأكيد</button><p class="note">بعد التأكيد مش هتقدر تغيّرها بنفسك، المسؤول بس اللي بيغيّرها.</p>';
+  card.innerHTML = '<h2 style="margin-top:0">اختار مادتك</h2><p class="note" id="keroElTxt"></p><div class="row" id="keroElChips"></div><p class="err" id="keroElErr"></p><button class="primary" id="keroElOk" type="button">تأكيد</button><p class="note">تقدر تغيّرها بعد كده من حسابي.</p>';
   ov.appendChild(card); document.body.appendChild(ov);
   var pick = [];
   $('keroElTxt').textContent = 'قسمك: ' + state.track + (sc.pick > 1 ? '. اختار ' + sc.pick + ' مواد.' : '. اختار المادة اللي هتذاكرها مع العربي والإنجليزي والتاريخ.');
@@ -2667,7 +2669,26 @@ window.keroPostLogin = async function (user, prof) {
   location.reload();
 };
 var acctTrack = '';
-function drawAcTracks() { chips($('acTracks'), TRACKS, acctTrack, function (t) { acctTrack = t; drawAcTracks(); }); }
+var acctElectives = [];
+function drawAcElectives() {
+  var lbl = $('acElLbl'), box = $('acElectives'); if (!box) return;
+  var sc = secOf(acctTrack);
+  if (!sc || !sc.options.length) { box.classList.add('hidden'); if (lbl) lbl.classList.add('hidden'); return; }
+  box.classList.remove('hidden'); if (lbl) { lbl.classList.remove('hidden'); lbl.textContent = sc.pick > 1 ? 'مواد التخصص (اختار ' + sc.pick + ')' : 'مادة التخصص'; }
+  box.innerHTML = '';
+  sc.options.forEach(function (o) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (acctElectives.indexOf(o) >= 0 ? ' on' : ''); b.textContent = o;
+    b.onclick = function () {
+      var i = acctElectives.indexOf(o);
+      if (i >= 0) acctElectives.splice(i, 1);
+      else { if (sc.pick === 1) acctElectives = [o]; else if (acctElectives.length < sc.pick) acctElectives.push(o); }
+      drawAcElectives();
+    };
+    box.appendChild(b);
+  });
+}
+function drawAcTracks() { chips($('acTracks'), TRACKS, acctTrack, function (t) { if (acctTrack !== t) acctElectives = []; acctTrack = t; drawAcTracks(); drawAcElectives(); }); }
 $('themeBtn').onclick = function (e) { e.preventDefault(); e.stopPropagation(); $('themeMenu').classList.toggle('hidden'); };
 document.addEventListener('click', function (e) {
   var m = $('themeMenu');
@@ -2681,23 +2702,31 @@ $('acctBtn').onclick = function (e) {
   $('acErr').textContent = ''; $('acOk').textContent = '';
   $('acPw1').value = ''; $('acPw2').value = '';
   drawAcTracks();
-  try {
-    if (secLocked() || (!SEC_ADMIN && secOf(state.track) && secOf(state.track).options.length)) {
-      $('acTracks').innerHTML = '<p class="note" style="margin:4px 0">القسم: ' + state.track + (state.electives.length ? ' • المادة: ' + state.electives.join('، ') : '') + '<br>القسم والمادة بيتغيّروا من المسؤول بس.</p>';
-    }
-  } catch (e) {}
+  acctElectives = (state.electives || []).slice(); drawAcElectives();
   $('acct').classList.toggle('hidden');
 };
 $('acSave').onclick = async function () {
   var nm = $('acName').value.trim();
   if (!nm) { $('acErr').textContent = 'اكتب اسمك الأول.'; return; }
   if (!acctTrack) { $('acErr').textContent = 'اختار مسارك.'; return; }
+  var scA = secOf(acctTrack);
+  var needEl = !!(scA && scA.options.length);
+  if (needEl && acctElectives.length < scA.pick) { $('acErr').textContent = scA.pick > 1 ? 'اختار ' + scA.pick + ' مواد.' : 'اختار مادة التخصص.'; return; }
+  var els = needEl ? acctElectives.slice() : [];
+  var changed = acctTrack !== state.track || els.join('|') !== (state.electives || []).join('|');
+  if (changed && !confirm('هتتغير المواد اللي بتظهرلك حسب المسار والمادة الجداد. تقدمك واللي ذاكرته محفوظ ومش هيضيع. تكمّل؟')) return;
   $('acErr').textContent = ''; $('acOk').textContent = ''; $('acSave').disabled = true;
-  var r = await keroAuth.updateProfile(nm, acctTrack);
+  var r = await keroAuth.updateProfile(nm, state.track);
+  if (r.ok && changed) {
+    var ok2 = false;
+    try { var rr = await keroAuth.client().rpc('kero_change_my_section', { p_track: acctTrack, p_electives: els }); ok2 = !(rr && rr.error); } catch (e) {}
+    if (!ok2) r = { ok: false, error: 'مش قادرين نغيّر المسار والمادة دلوقتي. جرب تاني بعد شوية.' };
+  }
   $('acSave').disabled = false;
   if (!r.ok) { $('acErr').textContent = r.error; return; }
-  state.name = nm; state.track = acctTrack; saveUser();
+  state.name = nm; state.track = acctTrack; state.electives = els; saveUser();
   $('hello').textContent = 'أهلاً بيك يا ' + nm;
+  try { applyScope(); } catch (e) {}
   drawSubjectBtn(); drawLib(); drawQuiz(); drawTracks();
   $('acOk').textContent = 'اتحفظت ✅';
 };
