@@ -2833,13 +2833,32 @@ window.keroSignUp = async function () {
   if (!codeShape(k1)) { err.textContent = 'كود الاسترجاع لازم ٦ أرقام.'; return; }
   if (k1 !== k2) { err.textContent = 'تأكيد كود الاسترجاع مش مطابق.'; return; }
   $('make').disabled = true;
-  try {
+  var _retried = false;
+  function _isQuota(e) { return /quota/i.test(String((e && e.name) || '') + ' ' + String((e && e.message) || '')); }
+  async function _attempt() {
     var r = await keroAuth.signUp($('emS').value, $('pwS').value, nm, state.track, state.electives);
     if (!r.ok) { err.textContent = r.error; $('make').disabled = false; return; }
     var setc = await window.keroSetCode(k1);
     if (!setc || !setc.ok) { try { localStorage.setItem('keroNeedCode', '1'); } catch (e) {} }
     keroPostLogin(r.user, { name: nm, track: state.track, electives: state.electives });
-  } catch (e) { err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني.'; $('make').disabled = false; }
+  }
+  try {
+    try { await _attempt(); }
+    catch (e1) {
+      // storage full: clear only the throw-away keys (never chats or progress) and try once more
+      if (!_isQuota(e1) || _retried) throw e1;
+      _retried = true;
+      try { ['keroSB', 'keroApproved', 'keroName', 'keroCodeSkip', 'keroNeedCode'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e2) {}
+      await _attempt();
+    }
+  } catch (e) {
+    var en = String((e && e.name) || ''), em = String((e && e.message) || '');
+    try { localStorage.setItem('keroLastSignupErr', en + ' | ' + em + ' | ' + new Date().toISOString()); } catch (e3) {}
+    if (/quota/i.test(en + ' ' + em)) err.textContent = 'مساحة المتصفح مليانة، امسح بيانات الموقع من إعدادات المتصفح وجرب تاني.';
+    else if (en === 'TypeError' || /undefined/i.test(em)) err.textContent = 'المتصفح مش قادر يحمّل الموقع كامل، جرب تحدّث الصفحة. (كود: ' + (en || 'Error') + ')';
+    else err.textContent = 'حصلت مشكلة في الاتصال. جرب تاني. (كود: ' + (en || 'Error') + ')';
+    $('make').disabled = false;
+  }
 };
 window.keroPostLogin = async function (user, prof) {
   window.keroEpoch++;
