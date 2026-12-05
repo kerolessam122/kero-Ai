@@ -720,7 +720,7 @@
         } catch (e) { out = null; }
         if (mine !== seq || !box) return;
         if (!out || !out.ok) { if (msg) flash(msg, whyOf(out, 'البحث مش شغال دلوقتي. جرب تاني.'), true); return; }
-        if (msg) msg.textContent = out.count ? (out.count + ' نتيجة من ' + out.total + ' حساب') : 'مفيش نتيجة.';
+        if (msg) msg.textContent = out.count ? (out.count + ' نتيجة من ' + out.total + ' حساب') : ('مفيش نتيجة من أصل ' + out.total + ' حساب (auth ' + (out.auth || 0) + ' / profiles ' + (out.prof || 0) + ')');
         if (!out.count) { box.innerHTML = '<p class="empty">مفيش طالب بالاسم أو الإيميل ده.</p>'; return; }
         box.innerHTML = out.users.map(function (u) {
           var nm = u.name || '', em = u.email || '';

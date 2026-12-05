@@ -96,7 +96,8 @@ let USER_CACHE = { at: 0, list: null };
 async function allAuthUsers() {
   if (USER_CACHE.list && (Date.now() - USER_CACHE.at) < 120000) return USER_CACHE.list;
   const k = secret();
-  const users = [];
+  const byId = {};
+  let authN = 0, profN = 0;
   for (let page = 1; page <= 20; page++) {
     let arr = [];
     try {
@@ -108,25 +109,34 @@ async function allAuthUsers() {
       arr = (j && j.users) || [];
     } catch (e) { break; }
     arr.forEach(function (u) {
-      users.push({
+      byId[u.id] = {
         id: u.id,
         email: u.email || '',
         name: (u.user_metadata && u.user_metadata.name) || '',
         created_at: u.created_at || ''
-      });
+      };
+      authN++;
     });
     if (arr.length < 1000) break;
   }
   try {
-    const r2 = await rest('profiles?select=id,name&limit=10000');
+    const r2 = await rest('profiles?select=id,name,created_at&limit=10000');
     if (r2.ok) {
       const a2 = await r2.json();
-      const map = {};
-      (Array.isArray(a2) ? a2 : []).forEach(function (x) { if (x && x.id) map[x.id] = x.name || ''; });
-      users.forEach(function (u) { if (map[u.id]) u.name = map[u.id]; });
+      (Array.isArray(a2) ? a2 : []).forEach(function (x) {
+        if (!x || !x.id) return;
+        profN++;
+        if (byId[x.id]) {
+          if (!byId[x.id].name && x.name) byId[x.id].name = x.name;
+        } else {
+          byId[x.id] = { id: x.id, email: '', name: x.name || '', created_at: x.created_at || '' };
+        }
+      });
     }
   } catch (e) {}
-  if (users.length) USER_CACHE = { at: Date.now(), list: users };
+  const users = Object.keys(byId).map(function (id) { return byId[id]; });
+  users.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+  if (users.length) USER_CACHE = { at: Date.now(), list: users, authN: authN, profN: profN };
   return users;
 }
 
@@ -355,7 +365,11 @@ module.exports = async (req, res) => {
           return false;
         });
       }
-      return msgFor(res, 200, { ok: true, total: all.length, count: out.length, users: out.slice(0, 60) });
+      return msgFor(res, 200, {
+        ok: true, total: all.length, count: out.length,
+        auth: USER_CACHE.authN || 0, prof: USER_CACHE.profN || 0,
+        users: out.slice(0, 60)
+      });
     }
 
     // ---- الأدمن: تغيير اسم طالب ----
