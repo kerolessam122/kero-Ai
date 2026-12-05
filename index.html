@@ -2714,7 +2714,12 @@ $('acSave').onclick = async function () {
   if (needEl && acctElectives.length < scA.pick) { $('acErr').textContent = scA.pick > 1 ? 'اختار ' + scA.pick + ' مواد.' : 'اختار مادة التخصص.'; return; }
   var els = needEl ? acctElectives.slice() : [];
   var changed = acctTrack !== state.track || els.join('|') !== (state.electives || []).join('|');
-  if (changed && !confirm('هتتغير المواد اللي بتظهرلك حسب المسار والمادة الجداد. تقدمك واللي ذاكرته محفوظ ومش هيضيع. تكمّل؟')) return;
+  var sigA = acctTrack + '|' + els.join('|');
+  if (changed && window.__acPend !== sigA) {
+    window.__acPend = sigA; $('acErr').textContent = ''; $('acOk').textContent = 'هتتغير المواد اللي بتظهرلك حسب المسار والمادة الجداد. تقدمك محفوظ ومش هيضيع. دوس «احفظ التعديلات» تاني للتأكيد.';
+    return;
+  }
+  window.__acPend = '';
   $('acErr').textContent = ''; $('acOk').textContent = ''; $('acSave').disabled = true;
   var r = await keroAuth.updateProfile(nm, state.track);
   if (r.ok && changed) {
