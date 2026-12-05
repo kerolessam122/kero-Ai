@@ -2913,7 +2913,7 @@ $('acPw').onclick = async function () {
 };
 (function boot() {
   var show = function () {
-    var lg = $('login'); lg.classList.remove('hidden'); lg.style.display = '';
+    var lg = $('login'); var _fg = $('forgot'); if (!(_fg && !_fg.classList.contains('hidden'))) { lg.classList.remove('hidden'); lg.style.display = ''; }
     try { var _sp = $('keroSplash'); if (_sp) _sp.style.display = 'none'; document.documentElement.classList.remove('kero-sess'); } catch (e) {}
     if (!window.keroHasSbSession()) {
       // stale uid with no saved session: sign out locally so the login screen is the only way in
