@@ -457,7 +457,19 @@ function arExplNode(txt) {
   d.style.cssText = 'direction:rtl;text-align:right;font-size:.87em;line-height:1.8;color:#f2c46b;' +
     'background:rgba(240,180,41,.09);border:1px solid rgba(240,180,41,.22);border-radius:9px;' +
     'padding:7px 10px;margin:9px 0 1px;font-weight:400';
-  d.textContent = txt;
+  // keep each Latin/Italian/French/German phrase as one left-to-right block so it does not scramble inside the RTL line
+  var re = /[A-Za-z\u00C0-\u00FF0-9][A-Za-z\u00C0-\u00FF0-9'\u2019\-\/.]*(?:[ ,;:+]+[A-Za-z\u00C0-\u00FF0-9'\u2019][A-Za-z\u00C0-\u00FF0-9'\u2019\-\/.]*)*[?!]?/g;
+  var last = 0, m, str = String(txt);
+  while ((m = re.exec(str)) !== null) {
+    if (m.index > last) d.appendChild(document.createTextNode(str.slice(last, m.index)));
+    var sp = document.createElement('span');
+    sp.setAttribute('dir', 'ltr');
+    sp.style.cssText = 'unicode-bidi:isolate;display:inline-block;max-width:100%';
+    sp.textContent = m[0];
+    d.appendChild(sp);
+    last = m.index + m[0].length;
+  }
+  if (last < str.length) d.appendChild(document.createTextNode(str.slice(last)));
   return d;
 }
 function subjHasAr(subj){ try{ var L=(window.__KB&&__KB.REV&&__KB.REV[subj]&&__KB.REV[subj].lessons)||[]; for(var i=0;i<L.length;i++){ if(L[i]&&L[i].sumAr&&L[i].sumAr.length) return true; } }catch(e){} return false; }
@@ -1137,6 +1149,10 @@ function kmDraw(ctx, pp, rx, y, LH, font) {
   });
   ctx.font = font; ctx.textAlign = oldAlign;
 }
+// wrap each Latin phrase in a left-to-right isolate so the canvas keeps it whole and puts ? and , on the right side
+function isoLatin(s) {
+  return String(s).replace(/[A-Za-z\u00C0-\u00FF0-9][A-Za-z\u00C0-\u00FF0-9'\u2019\-\/.]*(?:[ ,;:+]+[A-Za-z\u00C0-\u00FF0-9'\u2019][A-Za-z\u00C0-\u00FF0-9'\u2019\-\/.]*)*[?!]?/g, function (m) { return '\u2066' + m + '\u2069'; });
+}
 function summaryCanvas(subj, lesson) {
   var W = 1080, PAD = 64, maxW = W - PAD * 2;
   var IT_FONT = '34px Tahoma, Arial, sans-serif';
@@ -1155,7 +1171,7 @@ function summaryCanvas(subj, lesson) {
       g.itH.push(math ? 100 : 56);
     });
     var a = hasAr ? (lesson.sumAr[bi] || '') : '';
-    if (a) { mc.font = AR_FONT; wrapLines(mc, String(a), maxW - 56).forEach(function (l) { g.ar.push(l); }); }
+    if (a) { mc.font = AR_FONT; wrapLines(mc, String(a), maxW - 56).forEach(function (l) { g.ar.push(isoLatin(l)); }); }
     groups.push(g);
   });
   function gh(g) { var h = 0; g.itH.forEach(function (x) { h += x; }); if (g.ar.length) h += 24 + g.ar.length * AR_LH; return h; }
