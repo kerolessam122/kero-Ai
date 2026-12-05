@@ -87,6 +87,11 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   // توحيد الاسم العربي للبحث: تشكيل، تطويل، همزات، ى/ي، ة/ه، مسافات وعلامات
+  function whyOf(out, dflt) {
+    var m = (out && out.msg) || dflt;
+    if (out && out.diag) m += ' [' + out.diag + ']';
+    return m;
+  }
   function normAr(v) {
     return String(v == null ? '' : v)
       .replace(/[\u064B-\u0652\u0670]/g, '')
@@ -629,10 +634,10 @@
         if (m) flash(m, (on ? 'مش قادر أفك الحظر' : 'مش قادر أحظر الحساب') + ' — السيرفر رفض العملية (' + why + '). شغّل ملف الـSQL بتاع صلاحيات الأدمن.', true);
       };
     });
-    root.querySelectorAll('[data-pw]').forEach(function (b) {
-      b.onclick = async function () {
+    var pwRun = async function (b) {
+      await (async function () {
         var id = b.getAttribute('data-pw');
-        var u = d.list.filter(function (x) { return x.id === id; })[0] || {};
+        var u = d.list.filter(function (x) { return x.id === id; })[0] || (M[id] || {});
         if (!confirm('أعمل باسورد جديد لـ ' + (u.name || 'الطالب') + '؟ الباسورد القديم هيبطل شغل فورًا.')) return;
         var m0 = document.getElementById('usersMsg');
         b.disabled = true;
@@ -662,9 +667,11 @@
         };
         box.classList.remove('hidden');
         try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-      };
-    });
+      })();
+    };
     root.addEventListener('click', async function (ev) {
+      var pwb = ev.target && ev.target.closest ? ev.target.closest('[data-pw]') : null;
+      if (pwb) { ev.preventDefault(); pwRun(pwb); return; }
       var b = ev.target && ev.target.closest ? ev.target.closest('[data-rn]') : null;
       if (!b) return;
       ev.preventDefault();
@@ -684,7 +691,7 @@
         out = await r.json();
       } catch (e) { out = null; }
       b.disabled = false;
-      if (!out || !out.ok) { if (m1) flash(m1, (out && out.msg) || 'مش قادر أغيّر الاسم دلوقتي. جرب تاني.', true); return; }
+      if (!out || !out.ok) { if (m1) flash(m1, whyOf(out, 'مش قادر أغيّر الاسم دلوقتي. جرب تاني.'), true); return; }
       if (!M[id]) M[id] = {};
       M[id].name = out.name;
       var rw = root.querySelector('.row[data-uid="' + id + '"]');
@@ -712,7 +719,7 @@
           out = await r.json();
         } catch (e) { out = null; }
         if (mine !== seq || !box) return;
-        if (!out || !out.ok) { if (msg) flash(msg, (out && out.msg) || 'البحث مش شغال دلوقتي. جرب تاني.', true); return; }
+        if (!out || !out.ok) { if (msg) flash(msg, whyOf(out, 'البحث مش شغال دلوقتي. جرب تاني.'), true); return; }
         if (msg) msg.textContent = out.count ? (out.count + ' نتيجة من ' + out.total + ' حساب') : 'مفيش نتيجة.';
         if (!out.count) { box.innerHTML = '<p class="empty">مفيش طالب بالاسم أو الإيميل ده.</p>'; return; }
         box.innerHTML = out.users.map(function (u) {
@@ -720,7 +727,8 @@
           if (u.id) { M[u.id] = M[u.id] || {}; M[u.id].name = nm; M[u.id].email = em; }
           return '<div class="row" data-uid="' + esc(u.id) + '" data-nm="' + esc(normAr(nm)) + '" data-em="' + esc(em.toLowerCase()) + '"><div class="b">' + esc(nm || 'من غير اسم') + '</div>' +
             '<div class="m">' + (em ? esc(em) + ' • ' : '') + 'اتسجل ' + esc(when(u.created_at)) + '</div>' +
-            '<div class="acts"><button data-rn="' + esc(u.id) + '">✏️ الاسم</button></div></div>';
+            '<div class="acts"><button data-rn="' + esc(u.id) + '">✏️ الاسم</button>' +
+            '<button data-pw="' + esc(u.id) + '">🔑 باسورد جديد</button></div></div>';
         }).join('');
       };
       asb.oninput = function () { clearTimeout(tmr); tmr = setTimeout(runSearch, 350); };

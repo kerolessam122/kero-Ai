@@ -8,6 +8,9 @@ const crypto = require('crypto');
 const SUPA = 'https://avurkgprptfpyxmyvrif.supabase.co';
 const PUB = 'sb_publishable_rK4v7yQAXdXFF70i0oarUw_BpdJHVR-';
 
+// بصمة إيميل الأدمن الأساسي (sha256) — الإيميل نفسه مش مكتوب في الكود عشان الريبو عام
+const ADMIN_EMAIL_SHA = 'a23ac80c697de0a2f416f0c7ca73c360cf78715d08e38a90ee5cbb7ed656dcde';
+
 const MAX_FAILS = 5;          // محاولات غلط قبل القفل
 const LOCK_MINUTES = 15;      // مدة القفل
 const PW_MIN = 6;
@@ -125,6 +128,42 @@ async function allAuthUsers() {
   } catch (e) {}
   if (users.length) USER_CACHE = { at: Date.now(), list: users };
   return users;
+}
+
+async function adminCheck(userId, me) {
+  const out = { ok: false, diag: '' };
+  // app_metadata بس آمن لأنه مش بيتكتب من المتصفح. user_metadata مرفوض: أي طالب يقدر يحطه لنفسه.
+  const am = (me && me.app_metadata) || {};
+  if (am.is_admin === true || am.role === 'admin') { out.ok = true; out.diag = 'meta'; return out; }
+  try {
+    const em = normEmail(me && me.email);
+    if (em && crypto.createHash('sha256').update(em).digest('hex') === ADMIN_EMAIL_SHA) {
+      out.ok = true; out.diag = 'owner'; return out;
+    }
+    out.diag += 'email:no;';
+  } catch (e) { out.diag += 'email:err;'; }
+  try {
+    const r = await rest('admins?select=user_id&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
+    if (r.ok) {
+      const a = await r.json();
+      if (Array.isArray(a) && a.length) { out.ok = true; out.diag = 'admins.user_id'; return out; }
+      out.diag += 'admins:' + a.length + ';';
+    } else out.diag += 'admins:' + r.status + ';';
+  } catch (e) { out.diag += 'admins:err;'; }
+  try {
+    const r = await rest('admins?select=*&limit=50');
+    if (r.ok) {
+      const a = await r.json();
+      const arr = Array.isArray(a) ? a : [];
+      const hit = arr.some(function (row) {
+        if (!row) return false;
+        return row.id === userId || row.uid === userId || row.user === userId || row.admin_id === userId;
+      });
+      if (hit) { out.ok = true; out.diag += 'admins.other'; return out; }
+      out.diag += 'adminsAll:' + arr.length + ';';
+    } else out.diag += 'adminsAll:' + r.status + ';';
+  } catch (e) { out.diag += 'adminsAll:err;'; }
+  return out;
 }
 
 async function isAdmin(userId) {
@@ -277,7 +316,8 @@ module.exports = async (req, res) => {
       if (limited(ip, 30)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
       const me = await userFromToken(b.token);
       if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
-      if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
+      const ad2 = await adminCheck(me.id, me);
+      if (!ad2.ok) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.', diag: ad2.diag });
       const userId = String(b.userId || '').trim();
       if (!userId) return msgFor(res, 400, { ok: false, msg: 'اختار الطالب الأول.' });
       const pw = (typeof b.password === 'string' && b.password.length >= PW_MIN) ? b.password : genPassword();
@@ -301,7 +341,8 @@ module.exports = async (req, res) => {
       if (limited(ip, 150)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
       const me = await userFromToken(b.token);
       if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
-      if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
+      const ad0 = await adminCheck(me.id, me);
+      if (!ad0.ok) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.', diag: ad0.diag });
       const all = await allAuthUsers();
       const q = String(b.q == null ? '' : b.q).trim();
       let out = all;
@@ -322,7 +363,8 @@ module.exports = async (req, res) => {
       if (limited(ip, 60)) return msgFor(res, 429, { ok: false, msg: 'محاولات كتير.' });
       const me = await userFromToken(b.token);
       if (!me) return msgFor(res, 401, { ok: false, msg: 'الجلسة انتهت. اعمل تحديث للصفحة.' });
-      if (!(await isAdmin(me.id))) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.' });
+      const ad1 = await adminCheck(me.id, me);
+      if (!ad1.ok) return msgFor(res, 403, { ok: false, msg: 'الحساب ده مش أدمن.', diag: ad1.diag });
       const userId = String(b.userId || '').trim();
       if (!userId) return msgFor(res, 400, { ok: false, msg: 'اختار الطالب الأول.' });
       const name = String(b.name == null ? '' : b.name).replace(/\s+/g, ' ').trim();
